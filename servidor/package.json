@@ -1,0 +1,13 @@
+{
+  "name": "brazil-road-simulator-servidor",
+  "version": "1.0.0",
+  "description": "Servidor do modo online do Brazil Road Simulator (serve o jogo e repassa as posições dos jogadores)",
+  "main": "servidor.js",
+  "private": true,
+  "scripts": {
+    "start": "node servidor.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

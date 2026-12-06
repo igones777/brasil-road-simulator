@@ -1,0 +1,28 @@
+// Teste do servidor online: serve o jogo e repassa as posições entre dois jogadores
+import { spawn } from "node:child_process";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
+const srv = spawn(process.execPath, [join(RAIZ, "servidor", "servidor.js")], { env: { ...process.env, PORT: "8095" }, stdio: ["ignore", "pipe", "inherit"] });
+let log = ""; srv.stdout.on("data", (d) => (log += d));
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+await espera(800);
+let falhas = 0; const ok = (c, m) => { console.log((c ? "OK   " : "FALHA") + " " + m); if (!c) falhas++; };
+const html = await (await fetch("http://localhost:8095/")).text();
+ok(/Brazil Road Simulator/.test(html), "servidor entrega o index.html");
+ok((await fetch("http://localhost:8095/servidor/servidor.js")).status === 403, "não entrega os arquivos do servidor");
+ok((await fetch("http://localhost:8095/js/fisica.js")).status === 200, "entrega os scripts do jogo");
+const cliente = (nome) => new Promise((r) => { const ws = new WebSocket("ws://localhost:8095/ws"); const recebidas = []; ws.onmessage = (e) => recebidas.push(JSON.parse(e.data)); ws.onopen = () => { ws.send(JSON.stringify({ t: "oi", id: nome.toLowerCase(), nome, cor: "#ff0000" })); r({ ws, recebidas }); }; });
+const a = await cliente("Ana"), b = await cliente("Beto");
+await espera(300);
+a.ws.send(JSON.stringify({ t: "estado", nome: "Ana", cor: "#ff0000", x: 10, z: 20, ang: 1, v: 5, seta: 1 }));
+await espera(300);
+const recebida = b.recebidas.find((m) => m.t === "estado");
+ok(recebida && recebida.x === 10 && recebida.nome === "Ana" && recebida.id === "ana", "Beto recebe a posição da Ana");
+ok(!a.recebidas.some((m) => m.t === "estado"), "Ana não recebe a própria posição");
+a.ws.close(); await espera(300);
+ok(b.recebidas.some((m) => m.t === "saiu" && m.id === "ana"), "Beto fica sabendo que a Ana saiu");
+b.ws.close(); srv.kill();
+console.log(log.trim());
+console.log(falhas ? falhas + " FALHA(S)" : "TUDO OK");
+process.exit(falhas ? 1 : 0);

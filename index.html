@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Brazil Road Simulator — Interior Paulista</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b6b3a'/%3E%3Cpath d='M7 2h2l2 12H5z' fill='%23333'/%3E%3Cpath d='M7.6 4h.8v2h-.8zm0 3.5h.8v2h-.8zm0 3.5h.8v2h-.8z' fill='%23ffd200'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <div id="palco"></div>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="escondida">
+    <div id="hTopo" class="vidro">
+      <div><span class="rotulo">Dinheiro</span><b id="hDinheiro">R$ 0</b></div>
+      <div><span class="rotulo">Hora</span><b id="hHora">07:00</b></div>
+      <div><span class="rotulo">Local</span><b id="hLocal">—</b></div>
+    </div>
+    <div id="hTrabalho" class="vidro escondida"></div>
+    <div id="hGps" class="vidro">
+      <div id="hInstrucao">Sem destino — aperte <kbd>G</kbd></div>
+      <div id="hRotaInfo"></div>
+    </div>
+    <canvas id="minimapa" width="220" height="220" class="vidro"></canvas>
+    <div id="hDirecao" class="vidro">
+      <div class="linhaVel"><span id="hVel">0</span><small>km/h</small><span id="hMarcha" class="marcha">N</span><span id="hLimite" class="limite">80</span></div>
+      <div class="barraRpm"><i id="hRpm"></i></div>
+      <div class="indicadores">
+        <span id="iSetaE" class="ind">◀</span><span id="iEmb" class="ind">EMBR</span><span id="iFreio" class="ind">FREIO</span>
+        <span id="iMotor" class="ind">MOTOR</span><span id="iFarol" class="ind">FAROL</span><span id="iSetaD" class="ind">▶</span>
+      </div>
+      <div class="barras">
+        <div><span class="rotulo">⛽ <b id="hComb">0 L</b></span><div class="barra"><i id="hCombBar"></i></div></div>
+        <div><span class="rotulo">Dano <b id="hDano">0%</b></span><div class="barra"><i id="hDanoBar"></i></div></div>
+      </div>
+      <div id="hCam" class="rotulo"></div>
+    </div>
+    <div id="hInteracao" class="vidro escondida"></div>
+    <div id="avisos"></div>
+    <div id="hOnline" class="vidro escondida"></div>
+  </div>
+
+  <!-- ================= MENU PRINCIPAL ================= -->
+  <div id="telaMenu" class="tela fundoMenu">
+    <div class="caixa menu">
+      <div class="logo"><span>BRAZIL ROAD</span><span>SIMULATOR</span><small>Interior Paulista</small></div>
+      <div class="botoesMenu">
+        <button class="botao" id="mContinuar">Continuar</button>
+        <button class="botao" id="mNovo">Novo jogo</button>
+        <button class="botao sec" id="mOnline">Jogar online</button>
+        <button class="botao sec" id="mMapa">Mapa</button>
+        <button class="botao sec" id="mConfig">Configurações</button>
+        <button class="botao sec" id="mEstat">Estatísticas</button>
+        <button class="botao sec" id="mCreditos">Créditos</button>
+      </div>
+      <p class="sub" id="mSave"></p>
+    </div>
+  </div>
+
+  <!-- Novo jogo: criação do motorista -->
+  <div id="telaNovo" class="tela escondida">
+    <div class="caixa">
+      <h1>Novo jogo</h1>
+      <p class="sub">Você começa em Artur Nogueira com R$ 5.000 e um hatch 1.0 usado.</p>
+      <div class="cfgLinha"><span>Seu nome</span><input type="text" id="nNome" maxlength="16" value="Motorista"></div>
+      <div class="cfgLinha"><span>Cor do carro</span><input type="color" id="nCor" value="#c0392b"></div>
+      <div class="cfgLinha"><span>Câmbio</span><select id="nCambio"><option value="manual">Manual (embreagem Q, sobe E, reduz W, ré R)</option><option value="auto">Automático</option></select></div>
+      <p class="aviso" id="nAviso"></p>
+      <div class="botoes"><button class="botao" id="nComecar">Começar</button><button class="botao sec" id="nVoltar">Voltar</button></div>
+    </div>
+  </div>
+
+  <!-- Online -->
+  <div id="telaOnline" class="tela escondida">
+    <div class="caixa">
+      <h1>Jogar online</h1>
+      <p class="sub">Um amigo roda o servidor (pasta <code>servidor</code>, comando <code>npm start</code>) e todo mundo usa o mesmo endereço. Você vê o carro dos outros na estrada.</p>
+      <div class="cfgLinha"><span>Endereço do servidor</span><input type="text" id="oEndereco" spellcheck="false"></div>
+      <p class="aviso" id="oAviso"></p>
+      <div class="botoes">
+        <button class="botao" id="oConectar">Conectar e jogar</button>
+        <button class="botao sec" id="oLocal">Testar com outra aba</button>
+        <button class="botao sec" id="oVoltar">Voltar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pausa -->
+  <div id="telaPausa" class="tela escondida">
+    <div class="caixa">
+      <h1>Pausado</h1>
+      <div class="botoes coluna">
+        <button class="botao" id="pContinuar">Continuar (Esc)</button>
+        <button class="botao sec" id="pSalvar">Salvar agora</button>
+        <button class="botao sec" id="pGuincho">Chamar guincho</button>
+        <button class="botao sec" id="pConfig">Configurações</button>
+        <button class="botao sec" id="pEstat">Estatísticas</button>
+        <button class="botao sec" id="pControles">Controles</button>
+        <button class="botao sec" id="pMenu">Salvar e sair para o menu</button>
+      </div>
+      <p class="aviso" id="pAviso"></p>
+    </div>
+  </div>
+
+  <!-- Painel genérico (posto, trabalhos, GPS, estatísticas, créditos, controles) -->
+  <div id="telaPainel" class="tela escondida">
+    <div class="caixa larga">
+      <h1 id="painelTitulo"></h1>
+      <div id="painelCorpo"></div>
+      <div class="botoes"><button class="botao sec" id="painelFechar">Fechar (Esc)</button></div>
+    </div>
+  </div>
+
+  <!-- Mapa grande -->
+  <div id="telaMapa" class="tela escondida">
+    <div class="mapaBox">
+      <canvas id="mapaGrande"></canvas>
+      <div class="mapaLegenda">Clique numa cidade para traçar a rota no GPS · <kbd>M</kbd> ou <kbd>Esc</kbd> fecha · roda do mouse: zoom</div>
+    </div>
+  </div>
+
+  <div id="carregando" class="tela escondida"><div class="caixa"><h1>Carregando o interior paulista…</h1><p class="sub">Gerando estradas, cidades e canaviais.</p></div></div>
+  <pre id="diagnostico"></pre>
+
+  <script src="libs/three.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/config-ui.js"></script>
+  <script src="js/fisica.js"></script>
+  <script src="js/mapa.js"></script>
+  <script src="js/economia.js"></script>
+  <script src="js/gps.js"></script>
+  <script src="js/trafego.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/salvar.js"></script>
+  <script src="js/rede.js"></script>
+  <script src="js/modelos.js"></script>
+  <script src="js/cockpit.js"></script>
+  <script src="js/cena.js"></script>
+  <script src="js/jogo.js"></script>
+</body>
+</html>

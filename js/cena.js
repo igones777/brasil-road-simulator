@@ -1,0 +1,585 @@
+// =====================================================================
+//  CENA 3D — desenha o mapa (estradas, rotatórias, cidades, campos,
+//  placas, semáforos, postos), o carro do jogador com o cockpit, o
+//  trânsito, os jogadores online, o dia/noite e as câmeras.
+//  Ela só DESENHA: a lógica fica em fisica.js, trafego.js, gps.js e jogo.js.
+//  Coordenadas: 3D (x, altura, z) = (x, y, z) da física; rotation.y = -ang.
+// =====================================================================
+(function (global) {
+  "use strict";
+  const MD = Modelos, T = MD.T, PI = Math.PI;
+  const { fundir, caixaGeo, uvMundo, mat, tex, texturaCanvas, texTexto, texFachada } = MD;
+
+  // ---------- texto em placas ----------
+  function texPlaca(largura, altura, desenhar) {
+    return texturaCanvas(largura, altura, (g, w, h) => { g.textBaseline = "middle"; desenhar(g, w, h); });
+  }
+  function placaDirecao(p) {
+    const n = p.linhas.length;
+    return texPlaca(512, 128 + n * 70, (g, w, h) => {
+      g.fillStyle = "#0b6b3a"; g.fillRect(0, 0, w, h);
+      g.strokeStyle = "#fff"; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
+      g.fillStyle = "#fff"; g.font = "bold 40px Arial"; g.textAlign = "left";
+      if (p.sigla) { g.fillStyle = "#fff"; g.fillRect(24, 24, 150, 56); g.fillStyle = "#111"; g.font = "bold 36px Arial"; g.textAlign = "center"; g.fillText(p.sigla, 99, 54); }
+      g.fillStyle = "#e8f5e9"; g.textAlign = "left"; g.font = "bold 28px Arial"; g.fillText(p.sigla ? "" : p.rodovia.slice(0, 26), 30, 54);
+      p.linhas.forEach((l, i) => {
+        const y = 120 + i * 70;
+        g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "bold 46px Arial"; g.fillText(l.nome.toUpperCase(), 30, y);
+        g.textAlign = "right"; g.fillText(String(l.km).replace(".", ",") + " km", w - 30, y);
+      });
+    });
+  }
+  const texVelocidade = {};
+  function placaVelocidade(v) {
+    if (texVelocidade[v]) return texVelocidade[v];
+    texVelocidade[v] = texPlaca(128, 128, (g) => {
+      g.fillStyle = "#c8102e"; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill();
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(64, 64, 49, 0, 7); g.fill();
+      g.fillStyle = "#111"; g.font = "bold " + (v >= 100 ? 46 : 54) + "px Arial"; g.textAlign = "center"; g.fillText(v, 64, 68);
+    });
+    return texVelocidade[v];
+  }
+
+  function criar(container, M, op) {
+    op = op || {};
+    const q = op.graficos || "medio";
+    const renderer = new T.WebGLRenderer({ antialias: q !== "baixo", powerPreference: "high-performance", preserveDrawingBuffer: !!op.capturavel });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q === "alto" ? 2 : q === "medio" ? 1.25 : 0.85));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = q !== "baixo";
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    container.appendChild(renderer.domElement);
+    const VISTA = q === "alto" ? 1400 : q === "medio" ? 1000 : 650;
+
+    const scene = new T.Scene();
+    scene.fog = new T.Fog(0xcfdde8, VISTA * 0.35, VISTA);
+    scene.background = new T.Color(0xa9cbee);
+    const mundo = new T.Group(); scene.add(mundo);
+    const malha = (geos, material, sombra, recebe, pai) => {
+      if (!geos.length) return null;
+      const m = new T.Mesh(fundir(geos), material);
+      m.castShadow = !!sombra && q === "alto"; m.receiveShadow = recebe !== false;
+      (pai || mundo).add(m);
+      return m;
+    };
+    const plano = (w, h, x, y, z, ang) => { const g = new T.PlaneGeometry(w, h); g.rotateX(-PI / 2); if (ang) g.rotateY(-ang); g.translate(x, y, z); return g; };
+
+    // ---------- céu, sol, luzes ----------
+    const ceuMat = new T.MeshBasicMaterial({ color: 0x9fc6ee, side: T.BackSide, fog: false, depthWrite: false });
+    const ceu = new T.Mesh(new T.SphereGeometry(VISTA * 1.2, 24, 12), ceuMat);
+    scene.add(ceu);
+    const estrelasGeo = new T.BufferGeometry(), ev = [];
+    for (let i = 0; i < 700; i++) { const a = Math.random() * 2 * PI, b = Math.random() * 0.45 * PI + 0.05; ev.push(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)); }
+    estrelasGeo.setAttribute("position", new T.Float32BufferAttribute(ev.map((v) => v * VISTA * 1.1), 3));
+    const estrelasMat = new T.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false });
+    const estrelas = new T.Points(estrelasGeo, estrelasMat); scene.add(estrelas);
+    const hemi = new T.HemisphereLight(0xcfe3ff, 0x6b6256, 1.1); scene.add(hemi);
+    const sol = new T.DirectionalLight(0xfff1dc, 2.6); scene.add(sol, sol.target);
+    sol.castShadow = q !== "baixo";
+    Object.assign(sol.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 300 });
+    sol.shadow.mapSize.set(q === "alto" ? 2048 : 1024, q === "alto" ? 2048 : 1024);
+    sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.04;
+    const solBola = new T.Mesh(new T.SphereGeometry(30, 16, 8), new T.MeshBasicMaterial({ color: 0xfff3c4, fog: false }));
+    scene.add(solBola);
+
+    // ---------- chão ----------
+    const L = M.limites, cx = (L.x0 + L.x1) / 2, cz = (L.z0 + L.z1) / 2;
+    const mGrama = mat("grama").clone(); mGrama.map = mGrama.map.clone(); mGrama.map.needsUpdate = true;
+    mGrama.map.repeat.set((L.x1 - L.x0 + 4000) / 12, (L.z1 - L.z0 + 4000) / 12);
+    const chao = new T.Mesh(new T.PlaneGeometry(L.x1 - L.x0 + 4000, L.z1 - L.z0 + 4000), mGrama);
+    chao.rotation.x = -PI / 2; chao.position.set(cx, -0.02, cz); chao.receiveShadow = true;
+    mundo.add(chao);
+
+    // ---------- estradas ----------
+    const mAsfalto = mat("asfalto").clone(); mAsfalto.map = mAsfalto.map.clone(); mAsfalto.map.needsUpdate = true; mAsfalto.map.repeat.set(1, 1);
+    mAsfalto.polygonOffset = true; mAsfalto.polygonOffsetFactor = -1;
+    const mLinha = new T.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
+    const mAmarela = new T.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
+    const mCanteiro = new T.MeshStandardMaterial({ map: mGrama.map, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
+    function fita(e, o0, o1, y, uvEsc) {
+      const pos = [], uv = [], idx = [];
+      e.pts.forEach((p, i) => {
+        pos.push(p.x + p.nx * o0, y, p.z + p.nz * o0, p.x + p.nx * o1, y, p.z + p.nz * o1);
+        uv.push(0, p.s / uvEsc, (o1 - o0) / uvEsc, p.s / uvEsc);
+        if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      });
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+      g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx); g.computeVertexNormals();
+      return g.toNonIndexed();
+    }
+    // linha ao longo da estrada (cheia ou tracejada)
+    function linha(e, off, larg, traco, vazio, lista) {
+      const passo = traco + (vazio || 0);
+      for (let s = 2; s < e.L - 2; s += vazio ? passo : 6) {
+        const s1 = Math.min(e.L - 1, s + (vazio ? traco : 6.05));
+        const a = M.pontoEm(e, s), b = M.pontoEm(e, s1);
+        const ax = a.x + a.nx * off, az = a.z + a.nz * off, bx = b.x + b.nx * off, bz = b.z + b.nz * off;
+        const comp = Math.hypot(bx - ax, bz - az);
+        const g = new T.PlaneGeometry(comp, larg); g.rotateX(-PI / 2); g.rotateY(-Math.atan2(bz - az, bx - ax)); g.translate((ax + bx) / 2, 0.03, (az + bz) / 2);
+        lista.push(g);
+      }
+    }
+    const asf = [], brancas = [], amarelas = [], canteiros = [];
+    for (const e of M.estradas) {
+      asf.push(fita(e, -e.hw, e.hw, 0.02, 8));
+      for (const lado of [-1, 1]) linha(e, lado * (e.hwPista + 0.1), 0.15, 6, 0, brancas);              // bordas
+      if (e.faixas > 1) {
+        canteiros.push(fita(e, -e.med + 0.4, e.med - 0.4, 0.035, 8));
+        for (const lado of [-1, 1]) {
+          linha(e, lado * (e.med + 0.15), 0.12, 6, 0, amarelas);                                              // borda esquerda (amarela)
+          for (let k = 1; k < e.faixas; k++) linha(e, lado * (e.med + k * M.LW), 0.12, 4, 8, brancas);        // entre faixas
+        }
+      } else {
+        // eixo: amarela dupla — tracejada nas retas (pode ultrapassar), contínua nas curvas
+        for (let s = 2; s < e.L - 6; s += 12) {
+          const a = M.pontoEm(e, s), b = M.pontoEm(e, s + 12);
+          const curva = Math.abs(a.tx * b.tz - a.tz * b.tx) > 0.012 || M.urbano(e, s);
+          for (const off of [-0.12, 0.12]) {
+            const ax = a.x + a.nx * off, az = a.z + a.nz * off;
+            const fim = M.pontoEm(e, s + (curva ? 12.05 : 4));
+            const bx = fim.x + fim.nx * off, bz = fim.z + fim.nz * off;
+            const comp = Math.hypot(bx - ax, bz - az);
+            const g = new T.PlaneGeometry(comp, 0.1); g.rotateX(-PI / 2); g.rotateY(-Math.atan2(bz - az, bx - ax)); g.translate((ax + bx) / 2, 0.03, (az + bz) / 2);
+            amarelas.push(g);
+          }
+        }
+      }
+    }
+    // faixas de pedestre e linhas de retenção dos semáforos
+    for (const sm of M.semaforos) {
+      const e = sm.e, p = M.pontoEm(e, sm.s), ang = Math.atan2(p.tz, p.tx);
+      for (let o = -e.hwPista + 0.5; o < e.hwPista; o += 1.0) brancas.push(plano(3.2, 0.5, p.x + p.nx * o, 0.031, p.z + p.nz * o, ang));
+      for (const dir of [1, -1]) {
+        const l = M.pontoEm(e, sm.linhas[dir]);
+        const meio = dir * (e.hwPista / 2 + e.med / 2);
+        brancas.push(plano(0.4, e.hwPista - e.med, l.x + l.nx * meio, 0.031, l.z + l.nz * meio, ang));
+      }
+    }
+    malha(asf, mAsfalto);
+    malha(brancas, mLinha);
+    malha(amarelas, mAmarela);
+    malha(canteiros, mCanteiro);
+
+    // ---------- rotatórias ----------
+    const discos = [], ilhas = [], guias = [];
+    for (const c of M.cidades) {
+      const d = new T.CircleGeometry(M.R_ROT + 4, 48); d.rotateX(-PI / 2); d.translate(c.x, 0.015, c.z); discos.push(d);
+      const il = new T.CylinderGeometry(M.ILHA - 0.3, M.ILHA - 0.3, 0.3, 40); il.translate(c.x, 0.15, c.z); ilhas.push(il);
+      const gu = new T.CylinderGeometry(M.ILHA, M.ILHA, 0.25, 40, 1, true); gu.translate(c.x, 0.12, c.z); guias.push(gu);
+    }
+    malha(discos, mAsfalto);
+    malha(ilhas, mat("grama"));
+    malha(guias, new T.MeshStandardMaterial({ color: 0xe6e2da, side: T.DoubleSide, roughness: 0.8 }));
+    // monumento com o nome da cidade no meio da rotatória
+    for (const c of M.cidades) {
+      const tx = texTexto(c.nome.toUpperCase(), "#ffffff", "#1d4f91", 1024, 160, 96);
+      const g = new T.Group(); g.position.set(c.x, 0, c.z);
+      const base = new T.Mesh(new T.BoxGeometry(9, 1.6, 0.6), mat("concreto")); base.position.y = 1.1; g.add(base);
+      for (const lado of [1, -1]) {
+        const pl = new T.Mesh(new T.PlaneGeometry(8.6, 1.35), new T.MeshBasicMaterial({ map: tx, toneMapped: false }));
+        pl.position.set(0, 1.1, lado * 0.31); if (lado < 0) pl.rotation.y = PI; g.add(pl);
+      }
+      g.rotation.y = -c.estradas[0].ang + PI / 2;
+      mundo.add(g);
+    }
+
+    // ---------- pátios: postos e centros de entrega ----------
+    const patios = [];
+    for (const a of M.postos.concat(M.lotes)) patios.push(plano(a.comp, a.larg + 2, a.x, 0.025, a.z, a.ang));
+    // ligação do pátio até o acostamento
+    for (const a of M.postos.concat(M.lotes)) {
+      const p = M.pontoEm(a.e, a.s), off = a.e.hw * a.lado * (a.lado ? 1 : 1);
+      const meioX = (a.x + p.x + p.nx * off * 1) / 2, meioZ = (a.z + p.z + p.nz * off) / 2;
+      const dist = Math.hypot(a.x - (p.x + p.nx * off), a.z - (p.z + p.nz * off));
+      patios.push(plano(a.comp * 0.8, dist, meioX, 0.022, meioZ, Math.atan2(p.tz, p.tx)));
+    }
+    malha(patios, mat("concreto"));
+    // vagas pintadas
+    const linhasVaga = [];
+    for (const l of M.lotes) {
+      const fx = Math.cos(l.ang), fz = Math.sin(l.ang);
+      for (let k = 0; k <= 5; k++) {
+        const a = -14 + k * 5.6;
+        const rx = -fz * l.lado, rz = fx * l.lado;
+        linhasVaga.push(plano(0.12, 5.4, l.x + fx * a + rx * 4, 0.035, l.z + fz * a + rz * 4, l.ang));
+      }
+    }
+    malha(linhasVaga, mLinha);
+
+    // ---------- postos ----------
+    const precoTex = texPlaca(256, 384, (g, w, h) => {
+      g.fillStyle = "#0b6b3a"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#ffd200"; g.fillRect(0, 0, w, 90);
+      g.fillStyle = "#0b6b3a"; g.font = "bold 50px Arial"; g.textAlign = "center"; g.fillText("POSTO", w / 2, 48);
+      const pr = Precos.lista();
+      pr.forEach((p, i) => {
+        g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "bold 30px Arial"; g.fillText(p.nome.toUpperCase(), 14, 135 + i * 85);
+        g.fillStyle = "#ffd200"; g.textAlign = "right"; g.font = "bold 40px Arial"; g.fillText(p.preco.toFixed(2).replace(".", ","), w - 12, 172 + i * 85);
+      });
+    });
+    for (const p of M.postos) {
+      const g = new T.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = -p.ang;
+      const teto = new T.Mesh(new T.BoxGeometry(26, 0.6, 12), new T.MeshStandardMaterial({ color: 0xf4f4f4 })); teto.position.y = 5.4; teto.castShadow = true; g.add(teto);
+      const faixa = new T.Mesh(new T.BoxGeometry(26.1, 0.35, 12.1), new T.MeshStandardMaterial({ color: 0x0b6b3a })); faixa.position.y = 5.4; g.add(faixa);
+      const amarelo = new T.Mesh(new T.BoxGeometry(26.12, 0.1, 12.12), new T.MeshStandardMaterial({ color: 0xffd200 })); amarelo.position.y = 5.65; g.add(amarelo);
+      for (const x of [-11, 11]) for (const z of [-4.5, 4.5]) { const c = new T.Mesh(new T.BoxGeometry(0.4, 5.2, 0.4), mat("metal")); c.position.set(x, 2.6, z * p.lado); g.add(c); }
+      const luz = new T.Mesh(new T.BoxGeometry(22, 0.05, 9), mat("lampada").clone()); luz.position.y = 5.08; g.add(luz); p.luzMat = luz.material;
+      for (const b of p.bombas) {
+        const bomba = new T.Group();
+        const corpo = new T.Mesh(new T.BoxGeometry(1.2, 1.7, 0.8), new T.MeshStandardMaterial({ color: 0xdedede })); corpo.position.y = 0.95; bomba.add(corpo);
+        const ilha = new T.Mesh(new T.BoxGeometry(4.2, 0.2, 1.4), mat("concreto")); ilha.position.y = 0.1; bomba.add(ilha);
+        const visor = new T.Mesh(new T.BoxGeometry(1.22, 0.4, 0.5), new T.MeshStandardMaterial({ color: 0x0b6b3a, emissive: 0x0b6b3a, emissiveIntensity: 0.5 })); visor.position.y = 1.5; bomba.add(visor);
+        bomba.position.set(b.x, 0, b.z); bomba.rotation.y = -b.ang + PI / 2; mundo.add(bomba);
+      }
+      const lj = p.loja;
+      const loja = new T.Mesh(new T.BoxGeometry(lj.comp, lj.alt, lj.larg), new T.MeshStandardMaterial({ color: 0xeeeeee })); loja.position.set(lj.x, lj.alt / 2, lj.z); loja.rotation.y = -lj.ang; loja.castShadow = true; mundo.add(loja);
+      const letreiro = new T.Mesh(new T.PlaneGeometry(10, 1.2), new T.MeshBasicMaterial({ map: texTexto("CONVENIÊNCIA 24h", "#fff", "#c0392b", 1024, 128, 80), toneMapped: false }));
+      const fx = Math.cos(lj.ang), fz = Math.sin(lj.ang), rx = fz * p.lado, rz = -fx * p.lado;
+      letreiro.position.set(lj.x + rx * (lj.larg / 2 + 0.05), lj.alt - 0.8, lj.z + rz * (lj.larg / 2 + 0.05));
+      letreiro.rotation.y = Math.atan2(rx, rz); mundo.add(letreiro);
+      // totem com os preços
+      const tq = M.pontoEm(p.e, p.s), tOff = (p.e.hw + 3) * p.lado;
+      const totem = new T.Group(); totem.position.set(tq.x + tq.nx * tOff + Math.cos(p.ang) * -16, 0, tq.z + tq.nz * tOff + Math.sin(p.ang) * -16);
+      const haste = new T.Mesh(new T.BoxGeometry(0.4, 6, 0.4), mat("metal")); haste.position.y = 3; totem.add(haste);
+      for (const lado of [1, -1]) { const pl = new T.Mesh(new T.PlaneGeometry(2.2, 3.3), new T.MeshBasicMaterial({ map: precoTex, toneMapped: false })); pl.position.set(0, 4.6, lado * 0.22); if (lado < 0) pl.rotation.y = PI; totem.add(pl); }
+      totem.rotation.y = -p.ang; mundo.add(totem);
+      mundo.add(g);
+    }
+    // centros de entrega
+    for (const l of M.lotes) {
+      const gp = l.galpao;
+      const gal = new T.Mesh(new T.BoxGeometry(gp.comp, gp.alt, gp.larg), new T.MeshStandardMaterial({ color: 0x9aa3ab, roughness: 0.7 }));
+      gal.position.set(gp.x, gp.alt / 2, gp.z); gal.rotation.y = -gp.ang; gal.castShadow = true; mundo.add(gal);
+      const fx = Math.cos(l.ang), fz = Math.sin(l.ang), rx = -fz * l.lado, rz = fx * l.lado;
+      const let2 = new T.Mesh(new T.PlaneGeometry(14, 1.6), new T.MeshBasicMaterial({ map: texTexto("ENTREGAS · " + l.cidade.nome.toUpperCase(), "#fff", "#e67e22", 1024, 120, 64), toneMapped: false }));
+      let2.position.set(gp.x - rx * (gp.larg / 2 + 0.05), gp.alt - 1.2, gp.z - rz * (gp.larg / 2 + 0.05));
+      let2.rotation.y = Math.atan2(-rx, -rz); mundo.add(let2);
+    }
+    for (const c of M.estacionados) {
+      const v = MD.criarVeiculo(c.modelo, c.cor); v.grupo.position.set(c.x, 0, c.z); v.grupo.rotation.y = -c.ang; mundo.add(v.grupo);
+    }
+
+    // ---------- prédios (5 variantes, geometria junta) ----------
+    const porVar = {};
+    for (const b of M.predios) (porVar[b.variante] = porVar[b.variante] || []).push(uvMundo(caixaGeo(b.comp, b.alt, b.larg, b.x, b.alt / 2, b.z, 0, -b.ang), 12, true));
+    const matsPredio = [];
+    for (const v in porVar) {
+      const dia = texFachada(Number(v), false), noite = texFachada(Number(v), true);
+      const m = new T.MeshStandardMaterial({ map: dia.map, emissiveMap: noite.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.85 });
+      matsPredio.push(m);
+      malha(porVar[v], m, true);
+    }
+
+    // ---------- campos ----------
+    const canaLados = [], canaTopo = [], pastos = [], terras = [];
+    for (const f of M.campos) {
+      if (f.tipo === "cana") { canaLados.push(uvMundo(caixaGeo(f.comp, 2.4, f.larg, f.x, 1.2, f.z), 8)); canaTopo.push(uvMundo(plano(f.comp, f.larg, f.x, 2.41, f.z), 16)); }
+      else if (f.tipo === "pasto" || f.tipo === "laranja") pastos.push(uvMundo(plano(f.comp, f.larg, f.x, 0.01, f.z), 20));
+      else terras.push(uvMundo(plano(f.comp, f.larg, f.x, 0.01, f.z), 20));
+    }
+    malha(canaLados, mat("cana"), false);
+    malha(canaTopo, mat("canaTopo"), false);
+    malha(pastos, mat("pasto"), false);
+    malha(terras, mat("terra"), false);
+
+    // ---------- árvores (instâncias) ----------
+    const dummy = new T.Object3D();
+    const tiposArvore = {
+      comum: { tronco: new T.CylinderGeometry(0.14, 0.22, 2.4, 6).translate(0, 1.2, 0), copa: fundir([new T.IcosahedronGeometry(1.7, 0).translate(0, 3.3, 0), new T.IcosahedronGeometry(1.2, 0).translate(0.6, 4.1, 0.3)]), mt: "tronco", mc: "folhas" },
+      laranja: { tronco: new T.CylinderGeometry(0.1, 0.15, 0.9, 5).translate(0, 0.45, 0), copa: new T.IcosahedronGeometry(1.5, 0).scale(1, 0.85, 1).translate(0, 1.8, 0), mt: "tronco", mc: "laranjeira" },
+      eucalipto: { tronco: new T.CylinderGeometry(0.12, 0.2, 11, 5).translate(0, 5.5, 0), copa: new T.IcosahedronGeometry(1.6, 0).scale(1, 2.2, 1).translate(0, 11, 0), mt: "troncoClaro", mc: "eucalipto" },
+    };
+    for (const tipo in tiposArvore) {
+      const lista = M.arvores.filter((a) => a.tipo === tipo);
+      if (!lista.length) continue;
+      const t = tiposArvore[tipo];
+      const tr = new T.InstancedMesh(t.tronco, mat(t.mt), lista.length), cp = new T.InstancedMesh(t.copa, mat(t.mc), lista.length);
+      lista.forEach((a, i) => {
+        dummy.position.set(a.x, 0, a.z); dummy.rotation.set(0, (i * 1.7) % 6.28, 0); dummy.scale.setScalar(a.s); dummy.updateMatrix();
+        tr.setMatrixAt(i, dummy.matrix); cp.setMatrixAt(i, dummy.matrix);
+      });
+      for (const im of [tr, cp]) { im.castShadow = q === "alto"; im.computeBoundingSphere && im.computeBoundingSphere(); mundo.add(im); }
+    }
+
+    // ---------- postes de luz ----------
+    const postesGeo = [], lampadasGeo = [];
+    for (const p of M.postes) {
+      const fx = Math.cos(p.ang), fz = Math.sin(p.ang);
+      postesGeo.push(new T.CylinderGeometry(0.09, 0.13, 8, 6).translate(p.x, 4, p.z));
+      postesGeo.push(caixaGeo(2.2, 0.1, 0.1, p.x + fx * 1.0, 7.9, p.z + fz * 1.0, 0, -p.ang));
+      lampadasGeo.push(caixaGeo(0.7, 0.15, 0.35, p.x + fx * 2.0, 7.8, p.z + fz * 2.0, 0, -p.ang));
+    }
+    malha(postesGeo, mat("metalEscuro"), true);
+    const matLampada = new T.MeshStandardMaterial({ color: 0xdddddd, emissive: 0xffd9a0, emissiveIntensity: 0 });
+    malha(lampadasGeo, matLampada);
+    // 4 luzes de verdade que acompanham os postes mais próximos (à noite)
+    const luzesPoste = [0, 1, 2, 3].map(() => { const l = new T.PointLight(0xffd7a0, 0, 32, 2); scene.add(l); return l; });
+
+    // ---------- placas ----------
+    const hastes = [];
+    for (const p of M.placas) {
+      const phi = -p.ang + PI / 2;      // frente da placa virada para quem chega
+      let tx, w, h, y;
+      if (p.tipo === "direcao") { tx = placaDirecao(p); w = 6; h = w * (tx.image.height / tx.image.width); y = 3.6; }
+      else if (p.tipo === "velocidade") { tx = placaVelocidade(p.valor); w = h = 1.0; y = 2.4; }
+      else if (p.tipo === "cidade") { tx = texTexto(p.nome.toUpperCase(), "#ffffff", "#1d4f91", 768, 160, 84); w = 5; h = 1.05; y = 2.6; }
+      else if (p.tipo === "radar") {
+        tx = texPlaca(256, 256, (g, W, H) => { g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.strokeStyle = "#111"; g.lineWidth = 8; g.strokeRect(6, 6, W - 12, H - 12); g.fillStyle = "#111"; g.font = "bold 26px Arial"; g.textAlign = "center"; g.fillText("FISCALIZAÇÃO", W / 2, 52); g.fillText("ELETRÔNICA", W / 2, 84); g.fillStyle = "#c8102e"; g.beginPath(); g.arc(W / 2, 165, 62, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(W / 2, 165, 48, 0, 7); g.fill(); g.fillStyle = "#111"; g.font = "bold 46px Arial"; g.fillText(p.valor, W / 2, 168); });
+        w = h = 1.5; y = 2.6;
+      } else { tx = texTexto(p.texto, "#ffffff", "#0b6b3a", 768, 96, 44); w = 3.2; h = 0.4; y = 2.0; }
+      const pl = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: tx, roughness: 0.6, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.05 }));
+      pl.position.set(p.x, y, p.z); pl.rotation.y = phi; mundo.add(pl);
+      const costas = new T.Mesh(new T.PlaneGeometry(w, h), mat("metal")); costas.position.set(p.x, y, p.z); costas.rotation.y = phi + PI; costas.translateZ(0.01); mundo.add(costas);
+      const fx = Math.cos(p.ang + PI / 2), fz = Math.sin(p.ang + PI / 2);
+      if (p.tipo === "direcao") for (const o of [-w / 2 + 0.3, w / 2 - 0.3]) hastes.push(new T.CylinderGeometry(0.08, 0.08, y, 6).translate(p.x + fx * o, y / 2, p.z + fz * o));
+      else hastes.push(new T.CylinderGeometry(0.05, 0.05, y, 6).translate(p.x, y / 2 - h / 4, p.z));
+    }
+    // radares (poste com câmera)
+    for (const r of M.radares) {
+      hastes.push(new T.CylinderGeometry(0.12, 0.12, 5.5, 8).translate(r.x, 2.75, r.z));
+      const cam = new T.Mesh(new T.BoxGeometry(0.9, 0.45, 0.45), new T.MeshStandardMaterial({ color: 0xf2f2f2 }));
+      cam.position.set(r.x, 5.3, r.z); cam.rotation.y = -r.ang; mundo.add(cam);
+    }
+
+    // ---------- semáforos ----------
+    const semaforos3D = [];
+    const lampada = new T.SphereGeometry(0.13, 10, 8);
+    for (const sm of M.semaforos) {
+      const mats = {}, cores = { vermelho: 0xff2020, amarelo: 0xffb000, verde: 0x20ff60 };
+      for (const cor in cores) mats[cor] = new T.MeshStandardMaterial({ color: 0x222222, emissive: cores[cor], emissiveIntensity: 0 });
+      for (const dir of [1, -1]) {
+        const p = M.pontoEm(sm.e, sm.linhas[dir] + dir * 1.5), off = (sm.e.hw + 0.6) * dir;
+        const x = p.x + p.nx * off, z = p.z + p.nz * off, ang = Math.atan2(p.tz * dir, p.tx * dir);
+        hastes.push(new T.CylinderGeometry(0.09, 0.11, 4.2, 8).translate(x, 2.1, z));
+        const cx2 = x - p.nx * dir * 1.4, cz2 = z - p.nz * dir * 1.4;
+        hastes.push(caixaGeo(1.6, 0.1, 0.1, (x + cx2) / 2, 4.15, (z + cz2) / 2, 0, -Math.atan2(cz2 - z, cx2 - x)));
+        const caixa = new T.Mesh(new T.BoxGeometry(0.32, 1.0, 0.34), mat("escuro")); caixa.position.set(cx2, 3.55, cz2); caixa.rotation.y = -ang; mundo.add(caixa);
+        ["vermelho", "amarelo", "verde"].forEach((cor, k) => {
+          const l = new T.Mesh(lampada, mats[cor]);
+          l.position.set(cx2 - Math.cos(ang) * 0.18, 3.87 - k * 0.32, cz2 - Math.sin(ang) * 0.18); mundo.add(l);
+        });
+      }
+      semaforos3D.push({ sm, mats, estado: "" });
+    }
+    malha(hastes, mat("metal"), true);
+
+    // ---------- carro do jogador + cockpit ----------
+    const jogador = MD.criarVeiculo("hatch", op.cor || "#c0392b", { jogador: true, proprios: true });
+    scene.add(jogador.grupo);
+    const cockpit = Cockpit.criar(jogador, q);
+    const farol = new T.SpotLight(0xfff4e0, 0, 90, 0.5, 0.55, 1.6);
+    farol.position.set(1.9, 0.75, 0); farol.target.position.set(25, -1.2, 0);
+    jogador.grupo.add(farol, farol.target);
+    const luzRe = new T.PointLight(0xffffff, 0, 8, 2); luzRe.position.set(-2.4, 0.8, 0); jogador.grupo.add(luzRe);
+
+    // ---------- marcador da vaga de entrega/coleta ----------
+    const marcador = new T.Group(); marcador.visible = false; scene.add(marcador);
+    const mMarca = new T.MeshBasicMaterial({ color: 0xffc400, transparent: true, opacity: 0.3, depthWrite: false });
+    const fundoMarca = new T.Mesh(new T.PlaneGeometry(5.4, 2.9), mMarca); fundoMarca.rotation.x = -PI / 2; fundoMarca.position.y = 0.04; marcador.add(fundoMarca);
+    const feixe = new T.Mesh(new T.CylinderGeometry(1, 1, 6, 4, 1, true).rotateY(PI / 4), new T.MeshBasicMaterial({ map: tex("feixe"), color: 0xffc400, transparent: true, opacity: 0.35, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }));
+    feixe.scale.set(5.4 / Math.SQRT2, 1, 2.9 / Math.SQRT2); feixe.position.y = 3; marcador.add(feixe);
+    function definirMarcador(v) {
+      marcador.visible = !!v;
+      if (v) { marcador.position.set(v.x, 0, v.z); marcador.rotation.y = -v.ang; }
+    }
+
+    // ---------- veículos do trânsito e jogadores online ----------
+    const veiculos = new Map();
+    function sincronizar(lista, prefixo) {
+      const vistos = new Set();
+      for (const m of lista) {
+        const k = prefixo + m.id;
+        vistos.add(k);
+        let o = veiculos.get(k);
+        if (!o) {
+          o = MD.criarVeiculo(m.modelo, m.cor, { proprios: true, giroflex: m.giroflex });
+          if (m.nome) {
+            const sp = new T.Sprite(new T.SpriteMaterial({ map: texTexto(m.nome, "#ffffff", "rgba(0,0,0,0.55)", 256, 64, 34), depthTest: false }));
+            sp.scale.set(3, 0.75, 1); sp.position.y = 2.6; o.grupo.add(sp);
+          }
+          scene.add(o.grupo); veiculos.set(k, o);
+        }
+        o.grupo.position.set(m.x, 0, m.z);
+        o.grupo.rotation.y = -m.ang;
+        o.rodas.forEach((r) => (r.rotation.z = -(m.andou || 0) / 0.33));
+        if (o.pivos) o.pivos.forEach((pv) => (pv.rotation.y = -(m.direcao || 0)));
+        o.estado = m;
+      }
+      for (const [k, o] of veiculos) if (k.startsWith(prefixo) && !vistos.has(k)) { scene.remove(o.grupo); veiculos.delete(k); }
+    }
+
+    // ---------- câmeras ----------
+    const aspecto = container.clientWidth / container.clientHeight;
+    const nova = (fov) => { const c = new T.PerspectiveCamera(fov, aspecto, 0.05, VISTA * 1.3); c.rotation.order = "YXZ"; return c; };
+    const camInterna = nova(70); jogador.grupo.add(camInterna); camInterna.position.copy(cockpit.olho);
+    const camCapo = nova(68); jogador.grupo.add(camCapo); camCapo.position.set(0.4, jogador.perfil.capo + 0.35, 0);
+    const camPara = nova(72); jogador.grupo.add(camPara); camPara.position.set(jogador.perfil.L / 2 + 0.1, 0.45, 0);
+    const camFora = nova(60), camLonge = nova(55), camAerea = nova(55), camCinema = nova(45);
+    const CAMERAS = [
+      { id: "interna", nome: "Interna (motorista)", cam: camInterna },
+      { id: "capo", nome: "Capô", cam: camCapo },
+      { id: "parachoque", nome: "Para-choque", cam: camPara },
+      { id: "perto", nome: "Atrás do carro", cam: camFora },
+      { id: "longe", nome: "Atrás (longe)", cam: camLonge },
+      { id: "cinema", nome: "Cinematográfica (beira da estrada)", cam: camCinema },
+      { id: "aerea", nome: "Aérea", cam: camAerea },
+    ];
+    function redimensionar() {
+      const w = container.clientWidth, h = container.clientHeight;
+      renderer.setSize(w, h);
+      CAMERAS.forEach((c) => { c.cam.aspect = w / h; c.cam.updateProjectionMatrix(); });
+    }
+    window.addEventListener("resize", redimensionar);
+
+    // ---------- dia e noite ----------
+    let noite = 0;
+    const corDia = new T.Color(0xa9cbee), corNoite = new T.Color(0x070b18), corPor = new T.Color(0xf0a060), tmp = new T.Color();
+    function ceuPelaHora(hora, px, pz) {
+      const a = ((hora - 6) / 24) * 2 * PI;                  // 6h nasce, 18h se põe
+      const alt = Math.sin(a), luz = Math.max(0, Math.min(1, alt * 3 + 0.25));
+      noite = 1 - luz;
+      const por = Math.max(0, 1 - Math.abs(alt) * 4) * (alt > -0.25 ? 1 : 0);
+      tmp.copy(corNoite).lerp(corDia, luz).lerp(corPor, por * 0.45);
+      scene.background.copy(tmp); scene.fog.color.copy(tmp); ceuMat.color.copy(tmp).multiplyScalar(0.95);
+      hemi.intensity = 0.18 + luz * 0.95;
+      sol.intensity = luz * 2.6;
+      sol.color.set(0xfff1dc).lerp(new T.Color(0xffa060), por);
+      const dx = Math.cos(a) * 0.6, dy = Math.max(0.08, alt), dz = 0.45;
+      sol.position.set(px + dx * 120, dy * 120, pz + dz * 120); sol.target.position.set(px, 0, pz); sol.target.updateMatrixWorld();
+      solBola.position.set(px + Math.cos(a) * VISTA, Math.sin(a) * VISTA, pz + 0.3 * VISTA); solBola.visible = alt > -0.05;
+      ceu.position.set(px, 0, pz); estrelas.position.set(px, 0, pz);
+      estrelasMat.opacity = Math.max(0, noite - 0.3);
+      matsPredio.forEach((m) => (m.emissiveIntensity = noite * 1.1));
+      matLampada.emissiveIntensity = noite > 0.5 ? 2.5 : 0;
+      M.postos.forEach((p) => p.luzMat && (p.luzMat.emissiveIntensity = noite > 0.5 ? 2.5 : 0.6));
+      return noite;
+    }
+
+    // ---------- atualizar tudo ----------
+    let tremor = 0, iniciouFora = false, cinemaPonto = null;
+    const alvo = new T.Vector3(), tmpV = new T.Vector3();
+    function atualizar(estado) {
+      const { carro: c, dt, hora, modo, olhar, pisca, trafego, remotos, tempoSemaforo } = estado;
+      const S = Fisica.ficha(c);
+      ceuPelaHora(hora, c.x, c.z);
+      // carro do jogador
+      jogador.grupo.position.set(c.x, 0, c.z);
+      jogador.grupo.rotation.y = -c.ang;
+      jogador.pivos.forEach((pv) => (pv.rotation.y = -c.direcao));
+      jogador.rodas.forEach((r) => (r.rotation.z = -c.giroRodas));
+      const lz = c.luzes, aceso = lz.farol > 0;
+      jogador.mats.lanterna.emissiveIntensity = c.freando ? 3.2 : aceso ? 1.1 : 0.15;
+      jogador.mats.re.emissiveIntensity = c.marcha === "R" ? 2.5 : 0;
+      jogador.mats.farol.emissiveIntensity = aceso ? (lz.alto ? 3 : 2) : 0.15;
+      jogador.mats.setaE.emissiveIntensity = (lz.seta < 0 || lz.alerta) && pisca ? 3 : 0;
+      jogador.mats.setaD.emissiveIntensity = (lz.seta > 0 || lz.alerta) && pisca ? 3 : 0;
+      farol.intensity = aceso ? (lz.alto ? 260 : 120) : 0;
+      farol.distance = lz.alto ? 160 : 75;
+      farol.angle = lz.alto ? 0.42 : 0.55;
+      farol.target.position.set(lz.alto ? 40 : 22, lz.alto ? 0 : -1.4, 0);
+      luzRe.intensity = c.marcha === "R" && noite > 0.4 ? 3 : 0;
+      cockpit.atualizar(c, { dt, pisca, hora: estado.horaTxt, limite: estado.limite });
+
+      // trânsito e online
+      sincronizar(trafego, "t");
+      sincronizar(remotos || [], "r");
+      for (const [, o] of veiculos) {
+        const m = o.estado;
+        o.mats.lanterna.emissiveIntensity = m.freando ? 3 : noite > 0.4 ? 1 : 0.15;
+        o.mats.farol.emissiveIntensity = noite > 0.4 || m.farol ? 2 : 0.15;
+        const sE = (m.seta < 0 || m.alerta) && pisca, sD = (m.seta > 0 || m.alerta) && pisca;
+        o.mats.setaE.emissiveIntensity = sE ? 3 : 0; o.mats.setaD.emissiveIntensity = sD ? 3 : 0;
+        if (o.giro) { const f = Math.floor(performance.now() / 160) % 2; o.giro.mA.emissiveIntensity = f ? 4 : 0; o.giro.mB.emissiveIntensity = f ? 0 : 4; }
+      }
+      // semáforos
+      for (const s3 of semaforos3D) {
+        const e = Mapa.estadoSemaforo(s3.sm, tempoSemaforo);
+        if (e === s3.estado) continue;
+        s3.estado = e;
+        for (const cor in s3.mats) s3.mats[cor].emissiveIntensity = cor === e ? 3.2 : 0;
+      }
+      // luzes dos postes mais perto (só à noite)
+      if (noite > 0.5) {
+        const perto = M.postes.map((p) => [p, (p.x - c.x) ** 2 + (p.z - c.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 4);
+        luzesPoste.forEach((l, i) => {
+          const p = perto[i] && perto[i][0];
+          if (!p) { l.intensity = 0; return; }
+          l.position.set(p.x + Math.cos(p.ang) * 2, 7.5, p.z + Math.sin(p.ang) * 2); l.intensity = 160;
+        });
+      } else luzesPoste.forEach((l) => (l.intensity = 0));
+      // marcador pulsa
+      if (marcador.visible) feixe.material.opacity = 0.25 + 0.12 * Math.sin(performance.now() / 300);
+
+      // ---- câmeras ----
+      tremor = Math.max(0, tremor - dt * 2.5);
+      const vib = c.motorLigado ? 0.0012 + (c.rpm / 6000) * 0.0015 : 0;
+      const fx = Math.cos(c.ang), fz = Math.sin(c.ang);
+      camInterna.rotation.y = -PI / 2 - olhar.yaw - (estado.olharTras ? PI : 0);
+      camInterna.rotation.x = -0.1 + olhar.pitch;
+      const inclina = Math.max(-1, Math.min(1, olhar.yaw / 1.5));
+      camInterna.position.set(cockpit.olho.x + (Math.random() - 0.5) * (tremor * 0.08 + vib), cockpit.olho.y + (Math.random() - 0.5) * (tremor * 0.08 + vib), cockpit.olho.z + inclina * 0.12);
+      camCapo.rotation.set(-0.04 + olhar.pitch, -PI / 2 - olhar.yaw - (estado.olharTras ? PI : 0), 0);
+      camPara.rotation.set(-0.02 + olhar.pitch * 0.5, -PI / 2 - olhar.yaw * 0.5, 0);
+      if (modo === "perto" || modo === "longe") {
+        const cam = modo === "perto" ? camFora : camLonge;
+        const dist = modo === "perto" ? 6.5 : 12, base = modo === "perto" ? 0.3 : 0.38;
+        const elev = Math.max(0.03, Math.min(1.3, base - olhar.pitch));
+        const a = c.ang + olhar.yaw + (estado.olharTras ? PI : 0);
+        tmpV.set(c.x - Math.cos(a) * dist * Math.cos(elev), 1.0 + Math.sin(elev) * dist, c.z - Math.sin(a) * dist * Math.cos(elev));
+        if (!iniciouFora) { cam.position.copy(tmpV); iniciouFora = true; }
+        cam.position.lerp(tmpV, 1 - Math.exp(-dt * 7));
+        alvo.set(c.x + fx * 2, 1.0, c.z + fz * 2);
+        cam.lookAt(alvo);
+      } else iniciouFora = false;
+      if (modo === "aerea") {
+        camAerea.position.set(c.x - fx * 6, 45, c.z - fz * 6);
+        camAerea.up.set(fx, 0, fz); camAerea.lookAt(c.x + fx * 4, 0, c.z + fz * 4);
+      }
+      if (modo === "cinema") {
+        // câmera parada na beira da estrada; quando o carro se afasta, pula para frente
+        if (!cinemaPonto || Math.hypot(cinemaPonto.x - c.x, cinemaPonto.z - c.z) > 90) {
+          const v = Math.max(5, Math.abs(c.v));
+          const lado = Math.random() < 0.5 ? 1 : -1;
+          cinemaPonto = { x: c.x + fx * v * 3 - fz * 9 * lado, z: c.z + fz * v * 3 + fx * 9 * lado };
+        }
+        camCinema.position.set(cinemaPonto.x, 1.6, cinemaPonto.z);
+        camCinema.lookAt(c.x, 0.9, c.z);
+      }
+      jogador.grupo.visible = true;
+    }
+
+    // ---------- desenhar ----------
+    let quadro = 0;
+    function renderizar(modo, carro) {
+      quadro++;
+      const cam = CAMERAS.find((c) => c.id === modo).cam;
+      const interna = modo === "interna";
+      cockpit.grupo.visible = interna || modo === "perto" || modo === "longe" || modo === "cinema";
+      if (interna) {
+        // um retrovisor por quadro (economiza processamento)
+        cockpit.espelhos.forEach((e) => (e.malha.visible = false));
+        cockpit.tela.visible = false;
+        const e = cockpit.espelhos[quadro % 3];
+        renderer.setRenderTarget(e.rt); renderer.render(scene, e.cam);
+        if (carro.marcha === "R" && quadro % 2 === 0) { renderer.setRenderTarget(cockpit.rtRe); renderer.render(scene, cockpit.camRe); }
+        cockpit.espelhos.forEach((e2) => (e2.malha.visible = true));
+        cockpit.tela.visible = true;
+        renderer.setRenderTarget(null);
+      }
+      cockpit.mostrarTela(carro.marcha === "R");
+      renderer.render(scene, cam);
+    }
+
+    return {
+      renderer, scene, CAMERAS, atualizar, renderizar, redimensionar, definirMarcador,
+      sacudir: (f) => (tremor = Math.min(1, tremor + f)),
+      cockpit, noite: () => noite,
+      info: () => ({ chamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }),
+    };
+  }
+
+  global.Cena = { criar };
+})(window);
