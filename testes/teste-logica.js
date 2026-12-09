@@ -1,5 +1,5 @@
 // Testes da lógica (sem 3D): física, mapa, GPS e trânsito
-require("../js/fisica.js"); require("../js/mapa.js"); require("../js/gps.js"); require("../js/trafego.js");
+require("../js/fisica.js"); require("../js/mapa.js"); require("../js/gps.js"); require("../js/trafego.js"); require("../js/economia.js");
 let falhas = 0; const ok = (c, m) => { console.log((c ? "OK   " : "FALHA") + " " + m); if (!c) falhas++; };
 const M = Mapa.criar();
 // ---- física: partida, 1ª, acelerar, trocar marchas ----
@@ -31,6 +31,22 @@ const a = Fisica.criarCarro({ x: 0, z: 0, ang: 0, automatico: true, freioMao: fa
 Fisica.ignicao(a); for (let t = 0; t < 1; t += 1 / 60) Fisica.atualizarCarro(a, {}, 1 / 60, {});
 Fisica.subirMarcha(a); for (let t = 0; t < 20; t += 1 / 60) Fisica.atualizarCarro(a, { acelerar: 1 }, 1 / 60, {});
 ok(Number(a.marcha) >= 4 && a.v * 3.6 > 100, "automático troca sozinho: marcha " + a.marcha + ", " + (a.v * 3.6).toFixed(0) + " km/h em 20 s");
+// assistência de embreagem: o jeito do jogador no teclado (freio de mão puxado, sem segurar embreagem)
+{
+  const s = Fisica.criarCarro({ x: 0, z: 0, ang: 0, assistencia: true, freioMao: true });
+  const p = (ent, seg) => { for (let t = 0; t < seg; t += 1 / 60) Fisica.atualizarCarro(s, ent, 1 / 60, {}); };
+  ok(Fisica.ignicao(s).ok, "assistência: dá partida sem segurar a embreagem"); p({}, 1);
+  ok(Fisica.subirMarcha(s).ok && s.marcha === "1", "assistência: engata a 1ª sem embreagem"); p({}, 1);
+  ok(s.motorLigado, "assistência: em 1ª com freio de mão o motor não morre");
+  p({ acelerar: 1 }, 0.5); ok(!s.freioMao, "acelerar engatado solta o freio de mão sozinho");
+  p({ acelerar: 1 }, 1.5); ok(s.v * 3.6 > 15, "assistência: sai em 1ª acelerando: " + (s.v * 3.6).toFixed(1) + " km/h em 2 s");
+  Fisica.subirMarcha(s); p({ acelerar: 1 }, 4); ok(s.marcha === "2" && s.v * 3.6 > 30, "assistência: troca para 2ª sem embreagem: " + (s.v * 3.6).toFixed(0) + " km/h");
+  p({ frear: 1 }, 8); ok(s.motorLigado && Math.abs(s.v) < 0.1, "assistência: parar em 2ª não deixa o motor morrer");
+  p({ acelerar: 0.6 }, 3); ok(s.v > 1.5, "assistência: sai de novo direto da 2ª (mais devagar): " + (s.v * 3.6).toFixed(1) + " km/h");
+  const s0 = Fisica.criarCarro({ x: 0, z: 0, ang: 0, assistencia: true, freioMao: false, motorLigado: true, marcha: "1" });
+  for (let t = 0; t < 3; t += 1 / 60) Fisica.atualizarCarro(s0, {}, 1 / 60, {});
+  ok(s0.v > 0.8 && s0.motorLigado, "assistência: em 1ª sem acelerar o carro anda devagarinho: " + (s0.v * 3.6).toFixed(1) + " km/h");
+}
 // consumo
 ok(c.combustivel < 30 && c.combustivel > 20, "consumo de combustível: " + c.combustivel.toFixed(2) + " L");
 // ---- GPS ----
@@ -58,5 +74,71 @@ const rot = tr.carros.filter((c) => c.andou > 0).length;
 let sobre = 0; for (const a1 of tr.carros) for (const b1 of tr.carros) if (a1.id < b1.id && Fisica.sat(Fisica.cantos(a1.x, a1.z, a1.ang, a1.comp, a1.larg), Fisica.cantos(b1.x, b1.z, b1.ang, b1.comp, b1.larg))) sobre++;
 ok(sobre <= 1, "carros não se atravessam (" + sobre + " sobreposições)");
 // semáforo: algum carro já parou num vermelho?
+// ---- trampos: app de corrida (nota do passageiro) e manobrista de hotel ----
+{
+  const ofMoto = Economia.gerarOfertas(M, 8, null, { veiculo: "moto" });
+  ok(ofMoto.length > 0 && ofMoto.every((o) => ["mototaxi", "documentos"].includes(o.tipo)), "de moto só aparecem moto-táxi e documentos: " + [...new Set(ofMoto.map((o) => o.tipo))]);
+  const ofEsp = Economia.gerarOfertas(M, 12, null, { veiculo: "esportivo", nota: 4.9 });
+  ok(ofEsp.some((o) => o.tipo === "black") && !ofEsp.some((o) => o.tipo === "corrida" || o.tipo === "autopecas"), "de esportivo aparece corrida Black");
+  ok(!Economia.gerarOfertas(M, 12, null, { veiculo: "esportivo", nota: 4.2 }).some((o) => o.tipo === "black"), "nota abaixo de 4,5 não libera Black");
+  // motorista suave: 5 estrelas e gorjeta de 20%
+  const calmo = Economia.criarAvaliacao(1);
+  for (let t = 0; t < 60; t += 0.1) Economia.avaliarPasso(calmo, { acelLong: 1.5, acelLat: 2, kmh: 80, limite: 80, t }, 0.1);
+  const e5 = Economia.estrelas(calmo, -30, 300);
+  ok(e5 === 5 && Economia.gorjeta(100, e5) === 20, "motorista suave: " + e5 + " estrelas e gorjeta de R$ 20 em R$ 100");
+  // barbeiro: freadas, curvas, excesso e batida
+  const bruto = Economia.criarAvaliacao(1.5); const falas = [];
+  for (let t = 0; t < 30; t += 0.1) {
+    const f = Economia.avaliarPasso(bruto, { acelLong: t % 6 < 0.5 ? -7 : 0, acelLat: t % 9 < 0.3 ? 6 : 0, kmh: 120, limite: 80, batida: Math.abs(t - 20) < 0.05, t }, 0.1);
+    if (f) falas.push(f);
+  }
+  const e1 = Economia.estrelas(bruto, 0, 300);
+  ok(e1 <= 2 && falas.length >= 5 && Economia.gorjeta(100, e1) === 0, "motorista barbeiro: " + e1 + " estrela(s), " + falas.length + " reclamações, sem gorjeta");
+  ok(falas.some((f) => /freada|banco/.test(f)) && falas.some((f) => /curva|enjoado/.test(f)) && falas.some((f) => /rápido|velocidade|pressa/.test(f)), "passageiro reclama de freada, curva e velocidade");
+  ok(Economia.estrelas(Economia.criarAvaliacao(1), 400, 300) <= 3, "chegar muito atrasado derruba a nota");
+  // manobrista
+  const rapido = Economia.pagamentoManobra({ classe: "esportivo", tempo: 20, prazo: 75, dano: 0, excesso: 0 });
+  const ralou = Economia.pagamentoManobra({ classe: "esportivo", tempo: 20, prazo: 75, dano: 3, excesso: 0 });
+  const correu = Economia.pagamentoManobra({ classe: "carro", tempo: 20, prazo: 75, dano: 0, excesso: 4 });
+  ok(rapido.total === 65 && rapido.gorjeta === 40, "manobrista rápido num esportivo: R$ " + rapido.total + " (gorjeta R$ " + rapido.gorjeta + ")");
+  ok(ralou.total < 0 && ralou.gorjeta === 0, "ralar o superesportivo do hóspede sai caro: R$ " + ralou.total);
+  ok(correu.gorjeta === 0, "correr no pátio perde a gorjeta");
+  // hotéis no mapa: um por cidade, pátio livre de obstáculos
+  ok(M.hoteis.length === M.cidades.length, M.hoteis.length + " hotéis (um por cidade)");
+  let livre = true;
+  for (const h of M.hoteis) {
+    for (const v of h.vagas.concat([h.vagaFunc, h.entrada])) {
+      if (M.ondeEsta(v.x, v.z).tipo !== "hotel") livre = false;
+      for (const o of M.caixas) if (o !== h.predio && Fisica.pontoNaCaixa(v.x, v.z, o, 3)) livre = false;
+      for (const o of M.circulos) if (Math.hypot(o.x - v.x, o.z - v.z) < o.r + 3.5) livre = false;
+    }
+  }
+  ok(livre, "vagas e portaria dos hotéis ficam no pátio, sem obstáculo em cima");
+  const rh = GPS.calcular(M, ini, { e: M.hoteis[3].e, s: M.hoteis[3].s });
+  ok(rh && rh.passos.length > 0, "GPS acha rota até o " + M.hoteis[3].nome);
+}
+// ---- carros novos, pedestres e ciclistas ----
+{
+  for (const id of ["besouro", "classico", "perua"]) {
+    const a4 = Fisica.criarCarro({ modelo: id, x: 0, z: 0, ang: 0, automatico: true, freioMao: false });
+    Fisica.ignicao(a4); for (let t = 0; t < 1; t += 1 / 60) Fisica.atualizarCarro(a4, {}, 1 / 60, {});
+    Fisica.subirMarcha(a4); for (let t = 0; t < 60; t += 1 / 60) Fisica.atualizarCarro(a4, { acelerar: 1 }, 1 / 60, {});
+    ok(a4.marcha === "4" && a4.v * 3.6 > 100, id + " (4 marchas) no automático chega na 4ª: " + (a4.v * 3.6).toFixed(0) + " km/h");
+  }
+  const freia = (id) => { const f = Fisica.criarCarro({ modelo: id, x: 0, z: 0, ang: 0, automatico: true, freioMao: false }); f.motorLigado = true; f.marcha = "3"; f.v = 100 / 3.6; let d = 0; for (let k = 0; k < 1200 && f.v > 0.1; k++) { const x0 = f.x; Fisica.atualizarCarro(f, { frear: 1 }, 1 / 60, {}); d += f.x - x0; } return d; };
+  ok(freia("perua") > freia("super") + 10, "a perua freia bem pior que o superesportivo (" + freia("perua").toFixed(0) + " m × " + freia("super").toFixed(0) + " m)");
+  require("../js/pedestres.js");
+  const cg = M.porId.ca, gente = Pedestres.criar(M, { rand: (() => { let s = 11; return () => (s = (s * 16807) % 2147483647) / 2147483647; })() });
+  const perto = { x: cg.x + 200, z: cg.z };
+  let atravessou = 0;
+  for (let t = 0; t < 240; t += 0.1) { gente.atualizar(0.1, perto, 12, t); atravessou += gente.lista.filter((p) => p.fase === "atravessando").length; }
+  const peds = gente.lista.filter((p) => p.tipo === "pedestre"), bikes = gente.lista.filter((p) => p.tipo === "bike");
+  ok(peds.length >= 10 && bikes.length >= 3, peds.length + " pedestres e " + bikes.length + " ciclistas perto de Campinas ao meio-dia");
+  const naCalcada = peds.filter((p) => p.fase === "andando").every((p) => { const l = M.localizar(p.x, p.z, 2); return l && l.dist > l.e.hw + 1.4 && l.dist < l.e.hw + 3.5; });
+  ok(naCalcada, "pedestres andam na calçada (fora da pista)");
+  const noAcost = bikes.every((p) => { const l = M.localizar(p.x, p.z, 2); return l && l.dist > l.e.hwPista - 0.2 && l.dist <= l.e.hw + 0.2; });
+  ok(noAcost, "ciclistas andam no acostamento");
+  ok(atravessou > 0, "pedestres atravessam na faixa do semáforo");
+}
 console.log(falhas ? "\n" + falhas + " FALHA(S)" : "\nTUDO OK");
 process.exit(falhas ? 1 : 0);

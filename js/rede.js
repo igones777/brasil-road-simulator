@@ -21,6 +21,7 @@
         if (!r) { r = { id: msg.id, amostras: [] }; remotos.set(msg.id, r); }
         r.nome = String(msg.nome || "Motorista").slice(0, 16);
         r.cor = /^#[0-9a-f]{6}$/i.test(msg.cor) ? msg.cor : "#888888";
+        r.modelo = typeof Fisica !== "undefined" && Fisica.CARROS[msg.modelo] ? msg.modelo : "hatch";
         r.visto = performance.now();
         r.amostras.push({ t: performance.now(), x: +msg.x, z: +msg.z, ang: +msg.ang, v: +msg.v, direcao: +msg.direcao || 0, freando: !!msg.freando, seta: msg.seta | 0, alerta: !!msg.alerta, farol: !!msg.farol });
         if (r.amostras.length > 6) r.amostras.shift();
@@ -50,7 +51,7 @@
       const agora = performance.now();
       if (agora - ultimoEnvio < 100) return;
       ultimoEnvio = agora;
-      const msg = { t: "estado", id: meuId, nome: perfil2.nome, cor: perfil2.cor, x: +c.x.toFixed(2), z: +c.z.toFixed(2), ang: +c.ang.toFixed(3), v: +c.v.toFixed(2), direcao: +c.direcao.toFixed(3), freando: c.freando, seta: c.luzes.seta, alerta: c.luzes.alerta, farol: c.luzes.farol > 0 };
+      const msg = { t: "estado", id: meuId, nome: perfil2.nome, cor: perfil2.cor, modelo: c.modeloId, x: +c.x.toFixed(2), z: +c.z.toFixed(2), ang: +c.ang.toFixed(3), v: +c.v.toFixed(2), direcao: +c.direcao.toFixed(3), freando: c.freando, seta: c.luzes.seta, alerta: c.luzes.alerta, farol: c.luzes.farol > 0 };
       if (canal) canal.postMessage(msg);
       else if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
     }
@@ -71,7 +72,8 @@
           }
         }
         o.andou = (o.andou || 0) + Math.abs(p.v) * 0.016;
-        r.push({ id, nome: o.nome, cor: o.cor, modelo: "hatch", comp: 4.0, larg: 1.75, x: p.x, z: p.z, ang: p.ang, v: p.v, direcao: p.direcao, freando: p.freando, seta: p.seta, alerta: p.alerta, farol: p.farol, andou: o.andou });
+        const S = Fisica.CARROS[o.modelo] || Fisica.CARROS.hatch;
+        r.push({ id, nome: o.nome, cor: o.cor, modelo: o.modelo || "hatch", comp: S.comp, larg: S.larg, x: p.x, z: p.z, ang: p.ang, v: p.v, direcao: p.direcao, freando: p.freando, seta: p.seta, alerta: p.alerta, farol: p.farol, andou: o.andou });
       }
       return r;
     }

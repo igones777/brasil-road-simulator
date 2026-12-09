@@ -62,10 +62,16 @@
   <div id="telaNovo" class="tela escondida">
     <div class="caixa">
       <h1>Novo jogo</h1>
-      <p class="sub">Você começa em Artur Nogueira com R$ 5.000 e um hatch 1.0 usado.</p>
+      <p class="sub">Você começa em Artur Nogueira com R$ 5.000. Dá para trocar de veículo depois, na Garagem (menu Esc).</p>
       <div class="cfgLinha"><span>Seu nome</span><input type="text" id="nNome" maxlength="16" value="Motorista"></div>
-      <div class="cfgLinha"><span>Cor do carro</span><input type="color" id="nCor" value="#c0392b"></div>
-      <div class="cfgLinha"><span>Câmbio</span><select id="nCambio"><option value="manual">Manual (embreagem Q, sobe E, reduz W, ré R)</option><option value="auto">Automático</option></select></div>
+      <div class="cfgLinha"><span>Veículo</span><select id="nVeiculo">
+        <optgroup label="Nacionais"><option value="hatch">Hatch 1.0 (usado)</option><option value="quadrado">Quadradinho 1.0</option><option value="besouro">Besouro 1300</option><option value="classico">Sedã clássico 4.1</option><option value="perua">Perua de carga</option></optgroup>
+        <optgroup label="Importados"><option value="sedajp">🇯🇵 Sedã japonês 2.0</option><option value="mini">🇮🇹 Mini italiano 1.4</option><option value="picapeus">🇺🇸 Picape americana V8</option></optgroup>
+        <optgroup label="Esportivos"><option value="hothatch">🇩🇪 Hot hatch alemão</option><option value="turbojp">🇯🇵 Esportivo japonês turbo</option><option value="cupe">Cupê GT 2.0 Turbo</option><option value="muscle">Muscle V8 5.0</option><option value="super">Superesportivo V10</option></optgroup>
+        <optgroup label="Motos"><option value="moto">Street 160</option><option value="trail">Trail 300</option><option value="esportiva">Esportiva 1000</option></optgroup>
+      </select></div>
+      <div class="cfgLinha"><span>Cor do veículo</span><input type="color" id="nCor" value="#c0392b"></div>
+      <div class="cfgLinha"><span>Câmbio</span><select id="nCambio"><option value="facil">Manual fácil (a embreagem é automática)</option><option value="manual">Manual completo (você segura a embreagem)</option><option value="auto">Automático</option></select></div>
       <p class="aviso" id="nAviso"></p>
       <div class="botoes"><button class="botao" id="nComecar">Começar</button><button class="botao sec" id="nVoltar">Voltar</button></div>
     </div>
@@ -93,6 +99,7 @@
       <div class="botoes coluna">
         <button class="botao" id="pContinuar">Continuar (Esc)</button>
         <button class="botao sec" id="pSalvar">Salvar agora</button>
+        <button class="botao sec" id="pGaragem">🏁 Garagem (carros, esportivos e motos)</button>
         <button class="botao sec" id="pGuincho">Chamar guincho</button>
         <button class="botao sec" id="pConfig">Configurações</button>
         <button class="botao sec" id="pEstat">Estatísticas</button>
@@ -131,6 +138,7 @@
   <script src="js/economia.js"></script>
   <script src="js/gps.js"></script>
   <script src="js/trafego.js"></script>
+  <script src="js/pedestres.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/salvar.js"></script>
   <script src="js/rede.js"></script>

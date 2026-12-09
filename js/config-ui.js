@@ -17,7 +17,7 @@
         <h1>⚙️ Configurações</h1>
         <p class="sub">Tudo fica salvo automaticamente neste navegador.</p>
         <h2>Direção</h2>
-        <div class="cfgLinha"><span>Câmbio</span><select id="cfgCambio"><option value="manual">Manual (embreagem + marchas)</option><option value="auto">Automático</option></select></div>
+        <div class="cfgLinha"><span>Câmbio</span><select id="cfgCambio"><option value="facil">Manual fácil (a embreagem é automática)</option><option value="manual">Manual completo (você segura a embreagem)</option><option value="auto">Automático</option></select></div>
         <h2>Gráficos</h2>
         <div class="cfgLinha"><span>Qualidade</span><select id="cfgGraf"><option value="baixo">Baixa (PC fraco)</option><option value="medio">Média</option><option value="alto">Alta</option></select></div>
         <div class="cfgLinha"><span>Tela cheia</span><button class="cfgTecla" id="cfgTela">Alternar</button></div>
@@ -58,7 +58,7 @@
         $("cfgTeclas").appendChild(linha);
       }
       const o = cfg.op;
-      $("cfgCambio").value = o.automatico ? "auto" : "manual";
+      $("cfgCambio").value = Config.tipoCambio(o);
       $("cfgGraf").value = o.graficos;
       $("cfgVol").value = o.volume; $("cfgVolTxt").textContent = Math.round(o.volume * 100) + "%";
       $("cfgVoz").checked = !!o.vozGps;
@@ -88,7 +88,7 @@
     window.addEventListener("keyup", bloquear, true);
 
     const s = () => Config.salvar(cfg);
-    $("cfgCambio").onchange = () => { cfg.op.automatico = $("cfgCambio").value === "auto"; s(); };
+    $("cfgCambio").onchange = () => { Config.definirCambio(cfg.op, $("cfgCambio").value); s(); };
     $("cfgGraf").onchange = () => { cfg.op.graficos = $("cfgGraf").value; s(); };
     $("cfgVol").oninput = () => { cfg.op.volume = Number($("cfgVol").value); s(); desenhar(); };
     $("cfgVoz").onchange = () => { cfg.op.vozGps = $("cfgVoz").checked; s(); };

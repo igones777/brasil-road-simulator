@@ -75,7 +75,7 @@
     const M = {
       ESCALA, LW, ACOST, R_ROT, ILHA, ANEL,
       cidades: [], estradas: [], porId: {},
-      predios: [], campos: [], arvores: [], placas: [], radares: [], postos: [], lotes: [], vagas: [],
+      predios: [], campos: [], arvores: [], placas: [], radares: [], postos: [], lotes: [], vagas: [], hoteis: [],
       semaforos: [], postes: [], estacionados: [], caixas: [], circulos: [], reservas: [],
       limites: null,
     };
@@ -243,6 +243,31 @@
       lote.galpao = caixa({ tipo: "galpao", x: gx, z: gz, ang, comp: 30, larg: 6, alt: 6, letreiro: "ENTREGAS" });
     });
 
+    // ---------- hotéis (manobrista): na estrada do posto, do outro lado da pista ----------
+    const NOMES_HOTEL = { an: "Hotel Nogueirense", co: "Cosmópolis Plaza Hotel", pa: "Paulínia Palace Hotel", ca: "Grand Hotel Campinas", ho: "Pousada das Flores", ja: "Jaguariúna Park Hotel" };
+    M.cidades.forEach((c, ci) => {
+      const ref = c.estradas[ci % c.estradas.length];
+      const e = ref.e;
+      const s = ref.ponta === "ini" ? 235 : e.L - 235;
+      const lado = ref.ponta === "ini" ? -1 : 1;        // oposto ao posto
+      const p = M.pontoEm(e, s), ang = Math.atan2(p.tz, p.tx);
+      const off = e.hw + 14;
+      const cx = p.x + p.nx * off * lado, cz = p.z + p.nz * off * lado;
+      const fx = Math.cos(ang), fz = Math.sin(ang), rx = -fz * lado, rz = fx * lado;   // r: para longe da estrada
+      const loc = (a, b) => ({ x: cx + fx * a + rx * b, z: cz + fz * a + rz * b });
+      const hotel = { cidade: c, nome: NOMES_HOTEL[c.id] || "Hotel " + c.nome, x: cx, z: cz, ang, comp: 44, larg: 22, e, s, lado, rx, rz, vagas: [] };
+      reservar(cx, cz, 32);
+      // portaria: embarque e desembarque, paralela à estrada, na frente da porta
+      hotel.entrada = Object.assign(loc(-11, 6), { ang, comp: 6.6, larg: 3.3, hotel, entrada: true });
+      // vagas dos clientes (perpendiculares e apertadas) e a vaga do manobrista
+      const angVaga = Math.atan2(rz, rx);
+      for (let k = 0; k < 5; k++) hotel.vagas.push(Object.assign(loc(4 + k * 3.4, 5.6), { ang: angVaga, comp: 5.4, larg: 2.9, n: k + 1, hotel }));
+      hotel.vagaFunc = Object.assign(loc(-19.2, 5.6), { ang: angVaga, comp: 5.4, larg: 2.9, n: 0, hotel });
+      const pr = loc(-2, 16);
+      hotel.predio = caixa({ tipo: "hotel", x: pr.x, z: pr.z, ang, comp: 36, larg: 9, alt: c.porte >= 3 ? 26 : c.porte === 2 ? 19 : 13, letreiro: "HOTEL" });
+      M.hoteis.push(hotel);
+    });
+
     // ---------- radares ----------
     for (const e of M.estradas) {
       if (e.L < 1500) continue;
@@ -302,6 +327,7 @@
       for (let s = 15; s < e.L; s += 40) {
         if (!M.urbano(e, s)) continue;
         const p = M.pontoEm(e, s), lado = Math.floor(s / 40) % 2 ? 1 : -1, off = (e.hw + 1.2) * lado;
+        if (M.hoteis.some((h) => h.e === e && h.lado === lado && Math.abs(h.s - s) < h.comp / 2 + 3)) continue;   // entrada do hotel livre
         M.postes.push({ x: p.x + p.nx * off, z: p.z + p.nz * off, ang: Math.atan2(-p.nz * lado, -p.nx * lado) });
       }
     }
@@ -386,6 +412,7 @@
       if (c) return { tipo: "rotatoria", cidade: c, asfalto: true };
       for (const p of M.postos) if (Fisica.pontoNaCaixa(x, z, p, 2)) return { tipo: "posto", posto: p, asfalto: true, cidade: p.cidade };
       for (const l of M.lotes) if (Fisica.pontoNaCaixa(x, z, l, 2)) return { tipo: "lote", lote: l, asfalto: true, cidade: l.cidade };
+      for (const h of M.hoteis) if (Fisica.pontoNaCaixa(x, z, h, 2)) return { tipo: "hotel", hotel: h, asfalto: true, cidade: h.cidade };
       const l = M.localizar(x, z, 1);
       if (l && l.dist <= l.e.hw + 0.6) {
         const cid = M.cidades.find((cc) => Math.hypot(cc.x - x, cc.z - z) < cc.urbano);

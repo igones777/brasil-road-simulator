@@ -17,7 +17,7 @@
   // ---------- estado ----------
   const M = Mapa.criar();
   const colisor = Fisica.criarColisor(M.caixas, M.circulos);
-  let cena = null, trafego = null, rede = null;
+  let cena = null, trafego = null, rede = null, gente = null;
   let J = null;              // partida atual (o que é salvo)
   let carro = null;
   let rodando = false, pausado = false, painelAberto = null;
@@ -31,24 +31,29 @@
     return {
       perfil: Object.assign({ nome: "Motorista", cor: "#c0392b" }, perfil),
       dinheiro: 5000, minutos: 7 * 60,
-      carro: { x: M.inicio.x, z: M.inicio.z, ang: M.inicio.ang, marcha: "N", combustivel: 32, odometro: 48210 * 1000 / 6, dano: 6, danoMotor: 0, freioMao: true, motorLigado: false, etanol: 0, contaminado: false },
-      trabalho: null, destino: null,
-      stats: { km: 0, trabalhos: 0, ganhos: 0, combustivel: 0, litros: 0, multas: 0, valorMultas: 0, batidas: 0, guinchos: 0, oficina: 0, tempo: 0 },
-      multas: [],
+      carro: { modelo: "hatch", x: M.inicio.x, z: M.inicio.z, ang: M.inicio.ang, marcha: "N", combustivel: 32, odometro: 48210 * 1000 / 6, dano: 6, danoMotor: 0, freioMao: true, motorLigado: false, etanol: 0, contaminado: false },
+      trabalho: null, destino: null, garagem: {},
+      stats: { km: 0, trabalhos: 0, ganhos: 0, combustivel: 0, litros: 0, multas: 0, valorMultas: 0, batidas: 0, guinchos: 0, oficina: 0, tempo: 0, manobras: 0, ganhosManobra: 0 },
+      multas: [], app: { notas: [], corridas: 0 },
     };
   }
   function montarCarro() {
     const s = J.carro;
-    carro = Fisica.criarCarro({ x: s.x, z: s.z, ang: s.ang, marcha: s.marcha, combustivel: s.combustivel, odometro: s.odometro, dano: s.dano, danoMotor: s.danoMotor, freioMao: s.freioMao, automatico: cfg.op.automatico });
+    carro = Fisica.criarCarro({ modelo: s.modelo || "hatch", x: s.x, z: s.z, ang: s.ang, marcha: s.marcha, combustivel: s.combustivel, odometro: s.odometro, dano: s.dano, danoMotor: s.danoMotor, freioMao: s.freioMao, automatico: cfg.op.automatico, assistencia: cfg.op.assistencia });
     carro.contaminado = !!s.contaminado;
     carro.etanol = s.etanol || 0;
     if (s.motorLigado && !carro.contaminado && carro.combustivel > 0) { carro.motorLigado = true; carro.rpm = 850; }
     if (s.luzes) Object.assign(carro.luzes, s.luzes, { seta: 0 });
   }
   function fotografar() {
+    if (manobra) {          // no turno de manobrista o carro na mão é do cliente: salva o seu, parado na vaga do hotel
+      J.carro = Object.assign({}, manobra.meuCarro);
+      J.destinoSalvo = manobra.destinoAntes;
+      return J;
+    }
     const c = carro;
-    J.carro = { x: c.x, z: c.z, ang: c.ang, marcha: c.marcha, combustivel: c.combustivel, odometro: c.odometro, dano: c.dano, danoMotor: c.danoMotor, freioMao: c.freioMao, motorLigado: c.motorLigado, etanol: c.etanol || 0, contaminado: c.contaminado, luzes: { farol: c.luzes.farol, alto: c.luzes.alto, limpador: c.luzes.limpador } };
-    J.destinoSalvo = destino ? (destino.cidade ? { cidade: destino.cidade.id } : { vaga: M.vagas.indexOf(destino.vaga) }) : null;
+    J.carro = { modelo: c.modeloId, x: c.x, z: c.z, ang: c.ang, marcha: c.marcha, combustivel: c.combustivel, odometro: c.odometro, dano: c.dano, danoMotor: c.danoMotor, freioMao: c.freioMao, motorLigado: c.motorLigado, etanol: c.etanol || 0, contaminado: c.contaminado, luzes: { farol: c.luzes.farol, alto: c.luzes.alto, limpador: c.luzes.limpador } };
+    J.destinoSalvo = salvarDestino(destino);
     return J;
   }
   async function salvarJogo(silencioso) {
@@ -95,11 +100,13 @@
     J = partida;
     montarCarro();
     if (!cena) {
-      cena = Cena.criar($("palco"), M, { graficos: cfg.op.graficos, cor: J.perfil.cor, capturavel: modoTeste });
-    }
+      cena = Cena.criar($("palco"), M, { graficos: cfg.op.graficos, cor: J.perfil.cor, capturavel: modoTeste, modelo: carro.modeloId });
+    } else cena.trocarVeiculo(carro.modeloId, J.perfil.cor);
     trafego = Trafego.criar(M);
-    destino = null; rota = null;
-    if (J.destinoSalvo) definirDestino(J.destinoSalvo.cidade ? { cidade: M.porId[J.destinoSalvo.cidade] } : { vaga: M.vagas[J.destinoSalvo.vaga] }, true);
+    gente = Pedestres.criar(M, { densidade: modoTeste && params.has("semTrafego") ? 0 : 1 });
+    destino = null; rota = null; manobra = null;
+    J.app = J.app || { notas: [], corridas: 0 };
+    if (J.destinoSalvo) definirDestino(lerDestino(J.destinoSalvo), true);
     if (J.trabalho) restaurarTrabalho();
     if (online) {
       if (rede) rede.fechar();
@@ -110,16 +117,20 @@
     $("hud").classList.remove("escondida");
     Som.iniciar(); Som.definirVolume(cfg.op.volume);
     rodando = true; pausado = false;
-    avisar(T(carro.motorLigado ? "Boa viagem!" : "Aperte {ignicao} para ligar o motor (segure {embreagem}). {gps}: destino · {trabalhos}: trabalhos"), "ok");
+    avisar(T(carro.motorLigado ? "Boa viagem!" : carro.automatico || carro.assistencia
+      ? "{ignicao} liga o motor · {subir} engata a marcha · {acelerar} acelera (o freio de mão solta sozinho) · {gps}: destino"
+      : "Aperte {ignicao} para ligar o motor (segure {embreagem}). {gps}: destino · {trabalhos}: trabalhos"), "ok");
   }
 
   // ---------- menu ----------
   $("mContinuar").onclick = async () => { const s = menuSave || (await Salvar.ler()); if (s) iniciarJogo(Object.assign(novaPartida(s.perfil), s)); };
-  $("mNovo").onclick = () => { $("nNome").value = cfg.op.nome; $("nCor").value = cfg.op.cor; $("nCambio").value = cfg.op.automatico ? "auto" : "manual"; $("nAviso").textContent = menuSave ? "Atenção: começar um jogo novo substitui o jogo salvo quando salvar." : ""; mostrar("telaNovo"); };
+  $("mNovo").onclick = () => { $("nNome").value = cfg.op.nome; $("nCor").value = cfg.op.cor; $("nCambio").value = Config.tipoCambio(cfg.op); $("nAviso").textContent = menuSave ? "Atenção: começar um jogo novo substitui o jogo salvo quando salvar." : ""; mostrar("telaNovo"); };
   $("nVoltar").onclick = abrirMenu;
   $("nComecar").onclick = () => {
-    cfg.op.nome = $("nNome").value.trim() || "Motorista"; cfg.op.cor = $("nCor").value; cfg.op.automatico = $("nCambio").value === "auto"; Config.salvar(cfg);
-    iniciarJogo(novaPartida({ nome: cfg.op.nome, cor: cfg.op.cor })).then(() => salvarJogo(true));
+    cfg.op.nome = $("nNome").value.trim() || "Motorista"; cfg.op.cor = $("nCor").value; Config.definirCambio(cfg.op, $("nCambio").value); Config.salvar(cfg);
+    const partida = novaPartida({ nome: cfg.op.nome, cor: cfg.op.cor }), id = $("nVeiculo").value;
+    if (Fisica.CARROS[id] && id !== "hatch") Object.assign(partida.carro, { modelo: id, combustivel: Fisica.CARROS[id].tanque * 0.7, odometro: 0, dano: 0 });
+    iniciarJogo(partida).then(() => salvarJogo(true));
   };
   $("mOnline").onclick = () => { $("oEndereco").value = localStorage.getItem("brs.servidor") || Rede.sugestao(); $("oAviso").textContent = ""; mostrar("telaOnline"); };
   $("oVoltar").onclick = abrirMenu;
@@ -145,8 +156,9 @@
   $("pContinuar").onclick = continuar;
   $("pSalvar").onclick = async () => { const ok = await salvarJogo(true); $("pAviso").textContent = ok ? "Jogo salvo!" : "Não foi possível salvar."; };
   $("pGuincho").onclick = () => { chamarGuincho(); continuar(); };
-  $("pConfig").onclick = () => ConfigUI.abrir(cfg, (n) => { cfg = n; carro.automatico = cfg.op.automatico; Som.definirVolume(cfg.op.volume); for (const k in teclas) teclas[k] = false; });
+  $("pConfig").onclick = () => ConfigUI.abrir(cfg, (n) => { cfg = n; carro.automatico = cfg.op.automatico; carro.assistencia = cfg.op.assistencia; Som.definirVolume(cfg.op.volume); for (const k in teclas) teclas[k] = false; });
   $("pEstat").onclick = () => abrirPainel("Estatísticas", htmlEstatisticas(J), "telaPausa");
+  $("pGaragem").onclick = () => abrirGaragem("telaPausa");
   $("pControles").onclick = () => abrirPainel("Controles", htmlControles(), "telaPausa");
   $("pMenu").onclick = async () => { await salvarJogo(true); if (rede) { rede.fechar(); rede = null; } abrirMenu(); };
 
@@ -168,11 +180,59 @@
   });
   const ACOES_PAINEL = {};
 
+  // ---------- garagem: escolher carro, esportivo ou moto ----------
+  const GRUPOS_GARAGEM = [
+    [(S) => (S.tipo || "carro") === "carro" && S.origem === "🇧🇷", "🇧🇷 Carros nacionais"],
+    [(S) => (S.tipo || "carro") === "carro" && S.origem !== "🇧🇷", "🌎 Carros importados"],
+    [(S) => S.tipo === "esportivo", "🏎️ Esportivos"],
+    [(S) => S.tipo === "moto", "🏍️ Motos"],
+  ];
+  function fichaTexto(S) {
+    return S.marchas + " marchas · tanque " + S.tanque + " L · giro máx. " + (S.rpmMax / 1000).toFixed(1).replace(".", ",") + " mil rpm";
+  }
+  function abrirGaragem(voltar) {
+    let h = '<p class="sub">Escolha com o veículo <b>parado</b>. Cada um guarda o próprio combustível, danos e quilometragem.</p>';
+    for (const [doGrupo, titulo] of GRUPOS_GARAGEM) {
+      h += "<h2>" + titulo + '</h2><div class="lista">';
+      for (const id in Fisica.CARROS) {
+        const S = Fisica.CARROS[id];
+        if (!doGrupo(S)) continue;
+        const usando = carro && carro.modeloId === id, g = J.garagem && J.garagem[id];
+        const estado = usando ? " · em uso" : g ? " · " + g.combustivel.toFixed(0) + " L, dano " + Math.round(g.dano) + "%" : " · zero km";
+        h += '<div class="item"><div class="txt"><b>' + (S.origem ? S.origem + " " : "") + S.nome + "</b>" + estado + "<br><small>" + S.desc + "<br>" + fichaTexto(S) + "</small></div>" +
+          (usando ? '<button class="botao sec" disabled>Em uso</button>' : '<button class="botao" data-acao="usarVeiculo" data-x="' + id + '">Usar</button>') + "</div>";
+      }
+      h += "</div>";
+    }
+    abrirPainel("Garagem", h, voltar);
+  }
+  // guarda o estado do veículo atual e monta o novo no mesmo lugar
+  function trocarVeiculo(id) {
+    if (!Fisica.CARROS[id] || !carro || id === carro.modeloId) return false;
+    if (manobra) { avisar("Você está no turno de manobrista: termine ou largue o turno antes", "erro"); return false; }
+    if (Math.abs(carro.v) > 0.5) { avisar("Pare o veículo para trocar", "erro"); return false; }
+    const atual = fotografar().carro;
+    J.garagem = J.garagem || {};
+    J.garagem[atual.modelo] = { combustivel: atual.combustivel, dano: atual.dano, danoMotor: atual.danoMotor, odometro: atual.odometro, etanol: atual.etanol, contaminado: atual.contaminado };
+    const S = Fisica.CARROS[id], g = J.garagem[id] || { combustivel: S.tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false };
+    J.carro = Object.assign({}, atual, g, { modelo: id, marcha: "N", motorLigado: false, freioMao: true });
+    abastecendo = null;
+    montarCarro();
+    cena.trocarVeiculo(id, J.perfil.cor);
+    avisar((S.tipo === "moto" ? "🏍️ " : S.tipo === "esportivo" ? "🏎️ " : "🚗 ") + S.nome + " pronto! " + T("{ignicao} liga o motor"), "ok");
+    Som.clique();
+    salvarJogo(true);
+    return true;
+  }
+  ACOES_PAINEL.usarVeiculo = (id) => { if (trocarVeiculo(id)) { voltarPara = null; fecharPainel(); } };
+
   function htmlEstatisticas(s) {
     if (!s) return '<p class="sub">Nenhum jogo ainda.</p>';
     const st = s.stats || {};
     const linhas = [["Dinheiro", reais(s.dinheiro)], ["Distância dirigida", (st.km || 0).toFixed(1) + " km"], ["Tempo dirigindo", Math.round((st.tempo || 0) / 60) + " min"],
-      ["Trabalhos concluídos", st.trabalhos || 0], ["Ganho com trabalhos", reais(st.ganhos || 0)], ["Combustível comprado", (st.litros || 0).toFixed(1) + " L (" + reais(st.combustivel || 0) + ")"],
+      ["Trabalhos concluídos", st.trabalhos || 0], ["Ganho com trabalhos", reais(st.ganhos || 0)],
+      ["Nota no app de corrida", s.app && s.app.notas && s.app.notas.length ? "★ " + Economia.mediaApp(s.app.notas).toFixed(2).replace(".", ",") + " (" + s.app.notas.length + ")" : "—"],
+      ["Carros manobrados", (st.manobras || 0) + " (" + reais(st.ganhosManobra || 0) + ")"], ["Atropelamentos", st.atropelamentos || 0], ["Combustível comprado", (st.litros || 0).toFixed(1) + " L (" + reais(st.combustivel || 0) + ")"],
       ["Multas", (st.multas || 0) + " (" + reais(st.valorMultas || 0) + ")"], ["Batidas", st.batidas || 0], ["Guinchos chamados", st.guinchos || 0], ["Gasto na oficina", reais(st.oficina || 0)]];
     let h = '<table class="tabela">' + linhas.map((l) => "<tr><td>" + l[0] + "</td><td>" + l[1] + "</td></tr>").join("") + "</table>";
     if (s.multas && s.multas.length) h += "<h2>Últimas multas</h2><table class=\"tabela\">" + s.multas.slice(-6).reverse().map((m) => "<tr><td>" + m.texto + " — " + m.onde + "</td><td>" + reais(m.valor) + "</td></tr>").join("") + "</table>";
@@ -186,12 +246,15 @@
   }
 
   // ---------- destino / GPS ----------
+  const salvarDestino = (d) => !d ? null : d.cidade ? { cidade: d.cidade.id } : d.hotel ? { hotel: M.hoteis.indexOf(d.hotel) } : d.posto ? { posto: M.postos.indexOf(d.posto) } : d.vaga ? { vaga: M.vagas.indexOf(d.vaga) } : null;
+  const lerDestino = (s) => !s ? null : s.cidade ? { cidade: M.porId[s.cidade] } : s.hotel !== undefined ? (M.hoteis[s.hotel] ? { hotel: M.hoteis[s.hotel] } : null) : s.posto !== undefined ? (M.postos[s.posto] ? { posto: M.postos[s.posto] } : null) : M.vagas[s.vaga] ? { vaga: M.vagas[s.vaga] } : null;
   let destino = null, rota = null, progresso = null, tRota = 0, ultimaFala = "", marcoFala = null, avisoFala = 0;
   function definirDestino(d, silencioso) {
     destino = d;
     if (!d) { rota = null; progresso = null; return; }
     if (d.vaga) { d.e = d.vaga.lote.e; d.s = d.vaga.lote.s; d.nome = d.nome || d.vaga.lote.nome; }
     if (d.posto) { d.e = d.posto.e; d.s = d.posto.s; d.nome = d.posto.nome; }
+    if (d.hotel) { d.e = d.hotel.e; d.s = d.hotel.s; d.nome = d.hotel.nome; }
     if (d.cidade) d.nome = d.cidade.nome;
     recalcular(true);
     if (!silencioso) { avisar("📍 Destino: " + d.nome, "ok"); marcoFala = null; }
@@ -220,7 +283,7 @@
       progresso = GPS.progresso(M, rota, pos);
     }
     // chegou?
-    const dDest = destino.cidade ? Math.hypot(carro.x - destino.cidade.x, carro.z - destino.cidade.z) : Math.hypot(carro.x - (destino.vaga || destino.posto || destino).x, carro.z - (destino.vaga || destino.posto || destino).z);
+    const dDest = destino.cidade ? Math.hypot(carro.x - destino.cidade.x, carro.z - destino.cidade.z) : Math.hypot(carro.x - (destino.vaga || destino.posto || destino.hotel || destino).x, carro.z - (destino.vaga || destino.posto || destino.hotel || destino).z);
     if (dDest < (destino.cidade ? M.R_ROT + 5 : 30) && !destino.trabalho) {
       avisar("🏁 Você chegou: " + destino.nome, "ok"); falar("Você chegou ao seu destino."); definirDestino(null); return;
     }
@@ -238,37 +301,52 @@
       return '<div class="item"><div class="txt"><b>' + c.nome + "</b><br><small>Centro (rotatória)</small></div><button class=\"botao\" data-acao=\"irCidade\" data-x=\"" + c.id + "\">Ir</button></div>";
     }).join("");
     const postos = M.postos.map((p, i) => '<div class="item"><div class="txt"><b>⛽ ' + p.nome + '</b><br><small>Combustível, oficina</small></div><button class="botao sec" data-acao="irPosto" data-x="' + i + '">Ir</button></div>').join("");
+    const hoteis = M.hoteis.map((h, i) => '<div class="item"><div class="txt"><b>🏨 ' + h.nome + "</b><br><small>" + h.cidade.nome + ' · trampo de manobrista</small></div><button class="botao sec" data-acao="irHotel" data-x="' + i + '">Ir</button></div>').join("");
     abrirPainel("GPS — escolher destino", (destino ? '<div class="item"><div class="txt">Destino atual: <b>' + destino.nome + '</b></div><button class="botao sec" data-acao="limparGps">Cancelar rota</button></div>' : "") +
-      "<h2>Cidades</h2><div class=\"lista\">" + cid + "</div><h2>Postos</h2><div class=\"lista\">" + postos + "</div>");
+      "<h2>Cidades</h2><div class=\"lista\">" + cid + "</div><h2>Postos</h2><div class=\"lista\">" + postos + "</div><h2>Hotéis</h2><div class=\"lista\">" + hoteis + "</div>");
   }
   ACOES_PAINEL.irCidade = (id) => { definirDestino({ cidade: M.porId[id] }); fecharPainel(); };
   ACOES_PAINEL.irPosto = (i) => { definirDestino({ posto: M.postos[+i] }); fecharPainel(); };
+  ACOES_PAINEL.irHotel = (i) => { if (J.trabalho) { avisar("Você está num trabalho: a rota segue o trabalho", "erro"); return; } definirDestino({ hotel: M.hoteis[+i] }); fecharPainel(); };
   ACOES_PAINEL.limparGps = () => { if (J.trabalho) { avisar("Você está num trabalho: a rota segue o trabalho", "erro"); return; } definirDestino(null); fecharPainel(); };
 
   // ---------- trabalhos ----------
-  let ofertas = [], tOfertas = 0;
+  let ofertas = [], tOfertas = 0, ofertasPara = "";
+  const tipoVeiculo = () => Fisica.ficha(carro).tipo || "carro";
+  const NOME_TIPO = { carro: "carro", esportivo: "esportivo", moto: "moto" };
+  const notaApp = () => Economia.mediaApp(J.app && J.app.notas);
+  const estrelasTxt = (n) => "★".repeat(n) + "☆".repeat(5 - n);
+  const nota1 = (n) => n.toFixed(2).replace(".", ",");
   function abrirTrabalhos() {
-    if (!ofertas.length || performance.now() - tOfertas > 120000) { ofertas = Economia.gerarOfertas(M, 5); tOfertas = performance.now(); }
-    const t = J.trabalho;
-    let h = "";
+    if (manobra) { abrirHotel(manobra.hotel); return; }
+    const tipo = tipoVeiculo();
+    if (!ofertas.length || performance.now() - tOfertas > 120000 || ofertasPara !== tipo) { ofertas = Economia.gerarOfertas(M, 5, null, { veiculo: tipo, nota: notaApp() }); tOfertas = performance.now(); ofertasPara = tipo; }
+    const t = J.trabalho, app = J.app || { notas: [] };
+    let h = '<p class="sub">📱 Sua nota no app de corrida: <b>' + (app.notas.length ? "★ " + nota1(notaApp()) + "</b> (" + app.notas.length + " avaliações)" : "★ 5,00</b> (nenhuma corrida ainda)") +
+      (tipo === "esportivo" ? " · corridas <b>Black</b> pagam mais e exigem nota 4,5+" : tipo === "moto" ? " · de moto: moto-táxi e documentos" : " · de esportivo aparecem corridas Black") + "</p>";
     if (t) {
       h += '<div class="item"><div class="txt">Trabalho atual: <b>' + t.icone + " " + t.nome + "</b> — " + t.item + "<br><small>" + (t.etapa === "coletar" ? "Buscar em " + t.origemNome : "Entregar em " + t.destinoNome) + " · " + reais(t.pagamento) + "</small></div><button class=\"botao sec\" data-acao=\"cancelarTrab\">Desistir (multa " + reais(Math.round(t.pagamento * 0.25)) + ")</button></div>";
     } else {
-      h += '<p class="sub">Aceite um trabalho: vá até o centro de entregas da cidade de origem, pare na vaga amarela e puxe o freio de mão. Depois leve até o destino e faça o mesmo. Batidas e atraso diminuem o pagamento.</p><div class="lista">';
-      h += ofertas.map((o, i) => '<div class="item"><div class="txt"><b>' + o.icone + " " + o.nome + "</b> — " + o.item + "<br><small>" + o.origem.cidade.nome + " → " + o.destino.cidade.nome + " · " + GPS.fmtDist(o.dist) + " · prazo " + Math.ceil(o.prazo / 60) + " min</small></div><b>" + reais(o.pagamento) + '</b><button class="botao" data-acao="aceitarTrab" data-x="' + i + '">Aceitar</button></div>').join("");
+      h += '<p class="sub">Aceite um trabalho: vá até o centro de entregas da cidade de origem, pare na vaga amarela e puxe o freio de mão. Depois leve até o destino e faça o mesmo. Batidas e atraso diminuem o pagamento. Nas corridas de app o passageiro dá nota: freada brusca, curva rápida e excesso de velocidade derrubam as estrelas (e a gorjeta).</p><div class="lista">';
+      h += ofertas.map((o, i) => '<div class="item"><div class="txt"><b>' + o.icone + " " + o.nome + "</b> — " + o.item + "<br><small>" + o.origem.cidade.nome + " → " + o.destino.cidade.nome + " · " + GPS.fmtDist(o.dist) + " · prazo " + Math.ceil(o.prazo / 60) + " min" + (o.app ? " · + gorjeta" : "") + "</small></div><b>" + reais(o.pagamento) + '</b><button class="botao" data-acao="aceitarTrab" data-x="' + i + '">Aceitar</button></div>').join("");
+      if (!ofertas.length) h += '<p class="sub">Nenhum trabalho para este veículo agora.</p>';
       h += "</div>";
     }
+    h += '<p class="sub">🏨 Também dá pra trampar de <b>manobrista</b>: vá até um hotel (GPS → Hotéis), pare no pátio e aperte <kbd>' + K("interagir") + "</kbd>.</p>";
     abrirPainel("Trabalhos", h);
   }
   ACOES_PAINEL.aceitarTrab = (i) => {
     const o = ofertas[+i]; if (!o) return;
+    if (manobra) { avisar("Termine o turno de manobrista antes", "erro"); return; }
+    const tp = Economia.tipoDe(o.tipo) || {};
     J.trabalho = { tipo: o.tipo, nome: o.nome, icone: o.icone, item: o.item, pagamento: o.pagamento, prazo: o.prazo, fragil: o.fragil,
+      app: !!tp.app, exigencia: tp.exigencia || 1, veiculos: tp.veiculos,
       origem: M.vagas.indexOf(o.origem), destino: M.vagas.indexOf(o.destino), origemNome: o.origem.lote.nome, destinoNome: o.destino.lote.nome,
       etapa: "coletar", tempo: 0, danoInicio: 0, parado: 0 };
     ofertas.splice(+i, 1);
     restaurarTrabalho();
     fecharPainel();
-    avisar("✅ Trabalho aceito: busque " + o.item + " em " + o.origem.cidade.nome, "ok");
+    avisar(tp.app ? "📱 Corrida aceita: " + o.item + " te espera em " + o.origem.cidade.nome : "✅ Trabalho aceito: busque " + o.item + " em " + o.origem.cidade.nome, "ok");
     Som.caixa();
   };
   ACOES_PAINEL.cancelarTrab = () => {
@@ -287,27 +365,214 @@
     if (t.etapa === "entregar") t.tempo += dt;
     const v = M.vagas[t.etapa === "coletar" ? t.origem : t.destino];
     const nv = Fisica.naVaga(carro, v);
+    const icone = t.app ? "🧍" : "📦";
     if (nv.dist < 25 && !nv.ok) mostrarInteracao("Estacione dentro da vaga amarela" + (nv.dentro && !nv.alinhado ? " (alinhe o carro)" : ""));
     if (nv.ok && Math.abs(carro.v) < 0.1 && carro.freioMao) {
+      if (t.etapa === "coletar" && t.veiculos && !t.veiculos.includes(tipoVeiculo())) {
+        mostrarInteracao("Este trabalho não dá pra fazer de " + NOME_TIPO[tipoVeiculo()] + " (precisa de " + t.veiculos.map((x) => NOME_TIPO[x]).join(" ou ") + ")");
+        return;
+      }
       t.parado += dt;
-      mostrarInteracao((t.etapa === "coletar" ? "📦 Carregando… " : "📦 Entregando… ") + Math.min(100, Math.round((t.parado / 2.5) * 100)) + "%");
+      mostrarInteracao(icone + (t.etapa === "coletar" ? (t.app ? " Passageiro entrando… " : " Carregando… ") : (t.app ? " Passageiro descendo… " : " Entregando… ")) + Math.min(100, Math.round((t.parado / 2.5) * 100)) + "%");
       if (t.parado >= 2.5) {
         t.parado = 0;
         if (t.etapa === "coletar") {
           t.etapa = "entregar"; t.danoInicio = carro.dano; t.tempo = 0;
-          Som.caixa(); avisar("Coletado! Agora leve até " + t.destinoNome + " (prazo " + Math.ceil(t.prazo / 60) + " min)", "ok");
+          if (t.app) { t.av = Economia.criarAvaliacao(t.exigencia); Som.clique(); avisar("🧍 “Opa, boa! Me leva até " + M.vagas[t.destino].cidade.nome + "?” (prazo " + Math.ceil(t.prazo / 60) + " min) — dirija com suavidade", "ok"); }
+          else { Som.caixa(); avisar("Coletado! Agora leve até " + t.destinoNome + " (prazo " + Math.ceil(t.prazo / 60) + " min)", "ok"); }
           restaurarTrabalho();
         } else {
-          const r = Economia.calcularPagamento(t, carro.dano - t.danoInicio, t.tempo - t.prazo);
+          const atraso = t.tempo - t.prazo;
+          const r = Economia.calcularPagamento(t, carro.dano - t.danoInicio, atraso);
+          let extra = "";
+          if (t.app && t.av) {
+            const est = Economia.estrelas(t.av, atraso, t.prazo), gorj = Economia.gorjeta(r.valor, est);
+            r.valor += gorj;
+            J.app = J.app || { notas: [], corridas: 0 };
+            J.app.notas.push(est); if (J.app.notas.length > 30) J.app.notas.shift(); J.app.corridas++;
+            extra = " · " + estrelasTxt(est) + (gorj ? " · gorjeta " + reais(gorj) : "") + " · sua nota: ★ " + nota1(notaApp());
+            diag.eventos.push("estrelas:" + est);
+          }
           J.dinheiro += r.valor; J.stats.trabalhos++; J.stats.ganhos += r.valor;
           Som.sucesso();
-          avisar("🏁 Entregue! +" + reais(r.valor) + (r.descDano ? " (−" + r.descDano + "% por dano)" : "") + (r.descAtraso ? " (−" + r.descAtraso + "% atraso)" : "") + (r.bonus ? " (+" + r.bonus + "% bônus de rapidez)" : ""), "ok");
+          avisar((t.app ? "🏁 Corrida concluída! +" : "🏁 Entregue! +") + reais(r.valor) + (r.descDano ? " (−" + r.descDano + "% por dano)" : "") + (r.descAtraso ? " (−" + r.descAtraso + "% atraso)" : "") + (r.bonus ? " (+" + r.bonus + "% bônus de rapidez)" : "") + extra, "ok");
           J.trabalho = null; cena.definirMarcador(null); definirDestino(null);
           salvarJogo(true);
         }
       }
-    } else if (nv.ok && Math.abs(carro.v) < 0.1) mostrarInteracao(T("Puxe o freio de mão ({freioMao}) para " + (t.etapa === "coletar" ? "carregar" : "entregar")));
+    } else if (nv.ok && Math.abs(carro.v) < 0.1) mostrarInteracao(T("Puxe o freio de mão ({freioMao}) para " + (t.etapa === "coletar" ? (t.app ? "o passageiro entrar" : "carregar") : (t.app ? "o passageiro descer" : "entregar"))));
     else t.parado = 0;
+  }
+
+  // ---------- corrida de app: o passageiro sente o jeito de dirigir ----------
+  // aceleração para frente/trás e de lado, suavizada (~0,25 s)
+  const sensor = { v: 0, ang: 0, long: 0, lat: 0, ok: false };
+  let multouAgora = false;
+  function sentirPassageiro(dt, kmh, limite, bateu) {
+    const c = carro;
+    if (!sensor.ok || dt <= 0) { Object.assign(sensor, { v: c.v, ang: c.ang, long: 0, lat: 0, ok: true }); return; }
+    const k = 1 - Math.exp(-dt / 0.25);
+    const along = (c.v - sensor.v) / dt, alat = (c.v * Fisica.normalizarAng(c.ang - sensor.ang)) / dt;
+    sensor.long += (along - sensor.long) * k; sensor.lat += (alat - sensor.lat) * k;
+    sensor.v = c.v; sensor.ang = c.ang;
+    const t = J.trabalho;
+    if (!t || !t.app || t.etapa !== "entregar" || !t.av) { multouAgora = false; return; }
+    // de ré, "frear" é acelerar para a frente: o sinal acompanha o sentido do movimento
+    const longitudinal = c.v < -0.3 ? -sensor.long : sensor.long;
+    const fala = Economia.avaliarPasso(t.av, { acelLong: bateu ? 0 : longitudinal, acelLat: bateu ? 0 : sensor.lat, kmh, limite, batida: bateu, multa: multouAgora, t: relogio }, dt);
+    multouAgora = false;
+    if (fala) { avisar(fala, "erro", "passageiro", 800); diag.eventos.push("passageiro:" + fala); }
+  }
+
+  // ---------- manobrista de hotel ----------
+  // O veículo do jogador fica na vaga do manobrista. Em cada serviço ele pega o carro
+  // de um hóspede na portaria e estaciona numa vaga livre (chegada), ou busca o carro
+  // na vaga e leva até a portaria (saída). Os carros parados são sólidos.
+  const SERVICOS_TURNO = 4;
+  const CLIENTES = [["hatch", 12], ["quadrado", 8], ["besouro", 5], ["classico", 6], ["perua", 4], ["sedajp", 12], ["mini", 7], ["picapeus", 6],
+    ["hothatch", 9], ["turbojp", 8], ["cupe", 9], ["muscle", 7], ["super", 7]];
+  const CORES = ["#c0392b", "#ecf0f1", "#2c3e50", "#7f8c8d", "#111111", "#1f6fb2", "#f1c40f", "#16a085", "#8e44ad"];
+  const HOSPEDES = ["do quarto 204", "da suíte 1201", "do quarto 512", "do casamento no salão", "do congresso", "da suíte presidencial", "do quarto 33"];
+  const sortear = (l) => l[Math.floor(Math.random() * l.length)];
+  function sortearModelo() { let r = Math.random() * 100; for (const [id, p] of CLIENTES) { if ((r -= p) < 0) return id; } return "hatch"; }
+  let manobra = null, idCliente = 0;
+  const patioHotel = new Map();      // hotel → carros parados nas vagas (vale enquanto o jogo está aberto)
+  function clienteParado(vaga, modelo, cor, x, z, ang, dano) {
+    const S = Fisica.CARROS[modelo];
+    return { id: "c" + ++idCliente, vaga, modelo, cor, x, z, ang, comp: S.comp, larg: S.larg, dano: dano || 0 };
+  }
+  function parados(h) {
+    if (!patioHotel.has(h)) {
+      const l = [];
+      h.vagas.forEach((v) => { if (Math.random() < 0.45) l.push(clienteParado(v, sortearModelo(), sortear(CORES), v.x, v.z, v.ang + (Math.random() < 0.5 ? 0 : PI), Math.random() * 3)); });
+      patioHotel.set(h, l);
+    }
+    return patioHotel.get(h);
+  }
+  // carros parados perto do jogador: desenhados e com colisão
+  function estacionadosHotel() {
+    const l = [];
+    for (const h of M.hoteis) {
+      if (Math.hypot(h.x - carro.x, h.z - carro.z) > 350) continue;
+      for (const p of parados(h)) l.push(p);
+      if (manobra && manobra.hotel === h) l.push(manobra.meuParado);
+    }
+    return l;
+  }
+  const vagaOcupada = (h, v) => parados(h).some((p) => p.vaga === v);
+  function abrirHotel(h) {
+    const dist = Math.hypot(h.x - carro.x, h.z - carro.z);
+    let corpo = '<p class="sub">⭐ Hotel em ' + h.cidade.nome + ". O manobrista ganha " + reais(Economia.MANOBRA.base) + " por carro e mais gorjeta se for rápido e cuidadoso (carro de luxo dá gorjeta maior). " +
+      "No pátio o limite é " + Economia.MANOBRA.limite + " km/h. Arranhão no carro do hóspede sai do seu bolso, e num superesportivo sai caro!</p>";
+    if (manobra) {
+      corpo += '<div class="item"><div class="txt">Turno em andamento: <b>' + manobra.feitos + "/" + manobra.total + "</b> carros · ganho " + reais(manobra.ganhos) + '</div><button class="botao sec" data-acao="largarTurno">Largar o turno</button></div>';
+    } else if (dist > 45) {
+      corpo += '<p class="sub">Vá até o pátio do hotel e aperte <kbd>' + K("interagir") + "</kbd> para trabalhar.</p>";
+    } else {
+      corpo += '<div class="item"><div class="txt"><b>🔑 Turno de manobrista</b> — ' + SERVICOS_TURNO + " carros<br><small>Seu veículo fica na vaga do manobrista enquanto você trabalha.</small></div>" +
+        '<button class="botao" data-acao="comecarTurno">Começar</button></div>';
+    }
+    abrirPainel(h.nome, corpo);
+    ACOES_PAINEL.comecarTurno = () => { if (iniciarTurno(h)) fecharPainel(); };
+  }
+  ACOES_PAINEL.largarTurno = () => { encerrarTurno("largou"); fecharPainel(); };
+  function iniciarTurno(h) {
+    if (manobra) return false;
+    if (J.trabalho) { avisar("Termine (ou desista do) trabalho atual antes de pegar o turno", "erro"); return false; }
+    if (Math.abs(carro.v) > 0.3) { avisar("Pare o veículo primeiro", "erro"); return false; }
+    const vf = h.vagaFunc;
+    const meu = Object.assign({}, fotografar().carro, { x: vf.x, z: vf.z, ang: vf.ang, marcha: "N", motorLigado: false, freioMao: true });
+    J.carro = meu;
+    const meuParado = Object.assign(clienteParado(vf, meu.modelo, J.perfil.cor, meu.x, meu.z, meu.ang), { id: "meu" });
+    manobra = { hotel: h, meuCarro: meu, meuParado, total: SERVICOS_TURNO, feitos: 0, ganhos: 0, atual: null, destinoAntes: salvarDestino(destino) };
+    definirDestino(null);
+    avisar("🔑 Turno começou! Seu " + Fisica.CARROS[meu.modelo].nome + " ficou na vaga do manobrista.", "ok");
+    proximoServico();
+    salvarJogo(true);
+    return true;
+  }
+  function pegarCarro(modelo, cor, x, z, ang, dano) {
+    const S = Fisica.CARROS[modelo];
+    carro = Fisica.criarCarro({ modelo, x, z, ang, marcha: "N", freioMao: true, motorLigado: true, combustivel: S.tanque * (0.3 + Math.random() * 0.5), dano: dano || 0, automatico: cfg.op.automatico, assistencia: cfg.op.assistencia });
+    carro.rpm = S.marchaLenta || 850;
+    const min = J.minutos % 1440;
+    if (min > 18 * 60 || min < 6 * 60) carro.luzes.farol = 1;
+    cena.trocarVeiculo(modelo, cor);
+    sensor.ok = false;
+  }
+  function proximoServico() {
+    const m = manobra, h = m.hotel;
+    if (m.feitos >= m.total) { encerrarTurno("fim"); return; }
+    const lista = parados(h), livres = h.vagas.filter((v) => !vagaOcupada(h, v));
+    const tipo = !livres.length ? "saida" : !lista.length ? "chegada" : Math.random() < (m.ultimoTipo === "chegada" ? 0.65 : 0.35) ? "saida" : "chegada";
+    m.ultimoTipo = tipo;
+    const hospede = sortear(HOSPEDES);
+    if (tipo === "chegada") {
+      const modelo = sortearModelo(), cor = sortear(CORES), vaga = sortear(livres), en = h.entrada;
+      pegarCarro(modelo, cor, en.x, en.z, h.ang + (h.lado > 0 ? 0 : PI), Math.random() * 3);
+      m.atual = { tipo, modelo, cor, alvo: vaga, tempo: 0, prazo: Economia.MANOBRA.tempo.chegada, dano0: carro.dano, excesso: 0, parado: 0 };
+      avisar("🔑 Chegou o hóspede " + hospede + " num " + Fisica.CARROS[modelo].nome + ": estacione na vaga " + vaga.n + " e desligue o motor", "ok");
+    } else {
+      const p = sortear(lista);
+      lista.splice(lista.indexOf(p), 1);
+      pegarCarro(p.modelo, p.cor, p.x, p.z, p.ang, p.dano);
+      m.atual = { tipo, modelo: p.modelo, cor: p.cor, origem: p, alvo: h.entrada, tempo: 0, prazo: Economia.MANOBRA.tempo.saida, dano0: carro.dano, excesso: 0, parado: 0 };
+      avisar("🔑 O hóspede " + hospede + " pediu o " + Fisica.CARROS[p.modelo].nome + " (vaga " + p.vaga.n + "): leve até a portaria", "ok");
+    }
+    cena.definirMarcador(m.atual.alvo);
+    Som.clique();
+  }
+  function atualizarManobra(dt, kmh) {
+    const m = manobra; if (!m || !m.atual) return;
+    const a = m.atual, h = m.hotel;
+    a.tempo += dt;
+    if (kmh > Economia.MANOBRA.limite) { a.excesso += dt; avisar("🐢 Devagar! No pátio do hotel o limite é " + Economia.MANOBRA.limite + " km/h", "erro", "manobraVel", 3000); }
+    // saiu passeando com o carro do hóspede?
+    const longe = Math.hypot(carro.x - h.x, carro.z - h.z);
+    if (longe > 220) { encerrarTurno("sumiu"); return; }
+    if (longe > 70) avisar("🚨 Volte pro hotel! O hóspede não autorizou passeio com o carro dele", "multa", "manobraLonge", 4000);
+    const nv = Fisica.naVaga(carro, a.alvo);
+    const exigeDesligar = a.tipo === "chegada";
+    if (nv.ok && Math.abs(carro.v) < 0.1 && carro.freioMao && (!exigeDesligar || !carro.motorLigado)) {
+      a.parado += dt;
+      mostrarInteracao("🔑 " + (a.tipo === "chegada" ? "Guardando a chave… " : "Entregando o carro ao hóspede… ") + Math.min(100, Math.round((a.parado / 1.5) * 100)) + "%");
+      if (a.parado >= 1.5) concluirServico();
+    } else {
+      a.parado = 0;
+      if (nv.ok && Math.abs(carro.v) < 0.1) mostrarInteracao(T(exigeDesligar ? "Puxe o freio de mão ({freioMao}) e desligue o motor ({ignicao})" : "Puxe o freio de mão ({freioMao}) para entregar o carro"));
+      else if (nv.dist < 12) mostrarInteracao(a.tipo === "chegada" ? "Estacione dentro da vaga " + a.alvo.n + (nv.dentro && !nv.alinhado ? " (alinhe o carro)" : "") : "Pare dentro do retângulo amarelo da portaria" + (nv.dentro && !nv.alinhado ? " (alinhe o carro)" : ""));
+    }
+    if (a.tempo > a.prazo) avisar("⏱️ O hóspede está esperando…", "erro", "manobraAtraso", 8000);
+  }
+  function concluirServico() {
+    const m = manobra, a = m.atual, h = m.hotel;
+    const classe = Fisica.CARROS[a.modelo].tipo === "esportivo" ? "esportivo" : "carro";
+    const dano = Math.max(0, carro.dano - a.dano0);
+    const r = Economia.pagamentoManobra({ classe, tempo: a.tempo, prazo: a.prazo, dano, excesso: a.excesso });
+    J.dinheiro += r.total; m.ganhos += r.total; m.feitos++;
+    J.stats.manobras = (J.stats.manobras || 0) + 1; J.stats.ganhosManobra = (J.stats.ganhosManobra || 0) + r.total;
+    if (a.tipo === "chegada") parados(h).push(clienteParado(a.alvo, a.modelo, a.cor, carro.x, carro.z, carro.ang, carro.dano));
+    Som.sucesso();
+    avisar("🔑 Carro " + m.feitos + "/" + m.total + ": " + (r.total >= 0 ? "+" : "−") + reais(Math.abs(r.total)) + (r.gorjeta ? " (gorjeta " + reais(r.gorjeta) + ")" : "") + (r.desconto ? " (−" + reais(r.desconto) + " pelo arranhão)" : "") + (a.excesso > 1.5 ? " — o hóspede viu você correndo" : ""), r.desconto ? "erro" : "ok");
+    diag.eventos.push("manobra:" + a.tipo + ":" + r.total);
+    m.atual = null;
+    proximoServico();
+  }
+  function encerrarTurno(motivo) {
+    const m = manobra; if (!m) return;
+    // um carro de saída que estava na mão volta para a vaga dele
+    if (m.atual && m.atual.tipo === "saida") parados(m.hotel).push(m.atual.origem);
+    const multa = motivo === "sumiu" ? 500 : motivo === "largou" && m.atual ? 40 : 0;
+    J.dinheiro -= multa;
+    manobra = null;
+    montarCarro();
+    cena.trocarVeiculo(carro.modeloId, J.perfil.cor);
+    cena.definirMarcador(null);
+    sensor.ok = false;
+    if (m.destinoAntes) definirDestino(lerDestino(m.destinoAntes), true);
+    if (motivo === "sumiu") { avisar("🚓 Você sumiu com o carro do hóspede! O hotel chamou a polícia: multa de " + reais(multa) + " e turno encerrado", "multa"); Som.radar(); }
+    else avisar("🏨 Turno encerrado: " + m.feitos + " carro(s), " + reais(m.ganhos) + (multa ? " (−" + reais(multa) + " por largar no meio)" : "") + ". Seu veículo está na vaga do manobrista.", "ok");
+    salvarJogo(true);
   }
 
   // ---------- posto: abastecer e oficina ----------
@@ -315,7 +580,7 @@
   function abrirPosto(posto) {
     const S = Fisica.ficha(carro);
     const livre = S.tanque - carro.combustivel;
-    const linhas = Economia.COMBUSTIVEIS.map((c) => '<div class="item"><div class="txt"><b>' + c.nome + "</b> — " + reais(c.preco) + "/L" + (c.id === "diesel" ? '<br><small style="color:#ff8a8a">Seu carro é flex (gasolina/etanol): diesel estraga o motor!</small>' : "") + "</div>" +
+    const linhas = Economia.COMBUSTIVEIS.map((c) => '<div class="item"><div class="txt"><b>' + c.nome + "</b> — " + reais(c.preco) + "/L" + (c.id === "diesel" ? '<br><small style="color:#ff8a8a">Seu veículo é flex (gasolina/etanol): diesel estraga o motor!</small>' : "") + "</div>" +
       [10, 20].map((l) => '<button class="botao sec" data-acao="abastecer" data-x="' + c.id + "|" + l + '">' + l + " L</button>").join("") +
       '<button class="botao" data-acao="abastecer" data-x="' + c.id + '|cheio">Encher (' + livre.toFixed(0) + " L ≈ " + reais(livre * c.preco) + ")</button></div>").join("");
     const lat = Math.round(carro.dano), mot = Math.round(carro.danoMotor);
@@ -345,7 +610,7 @@
     if (a.tipo === "etanol") carro.etanol = Math.min(1, ((carro.etanol || 0) * (carro.combustivel - l) + l) / carro.combustivel);
     else if (a.tipo === "gasolina") carro.etanol = ((carro.etanol || 0) * (carro.combustivel - l)) / carro.combustivel;
     mostrarInteracao("⛽ " + (a.litros - a.restante).toFixed(1) + " L · " + reais((a.litros - a.restante) * a.preco));
-    if (a.restante <= 0.001) { cobrar(a.litros); if (a.tipo === "diesel") { carro.contaminado = true; avisar("⚠️ Você colocou DIESEL num carro flex! O motor não vai pegar. Chame o guincho (menu Esc).", "erro"); } abastecendo = null; Som.clique(); }
+    if (a.restante <= 0.001) { cobrar(a.litros); if (a.tipo === "diesel") { carro.contaminado = true; avisar("⚠️ Você colocou DIESEL num veículo flex! O motor não vai pegar. Chame o guincho (menu Esc).", "erro"); } abastecendo = null; Som.clique(); }
     function cobrar(litros) {
       const v = Math.round(litros * a.preco * 100) / 100;
       J.dinheiro -= v; J.stats.combustivel += v; J.stats.litros += litros;
@@ -356,6 +621,7 @@
   // ---------- guincho ----------
   function chamarGuincho() {
     if (!J) return;
+    if (manobra) encerrarTurno("largou");
     let melhor = null, md = Infinity;
     for (const p of M.postos) { const d = Math.hypot(p.x - carro.x, p.z - carro.z); if (d < md) { md = d; melhor = p; } }
     let valor = Economia.SERVICOS.guinchoBase + Math.ceil(md / 1000) * Economia.SERVICOS.guinchoPorKm;
@@ -372,7 +638,7 @@
   // ---------- regras de trânsito: radar, semáforo, polícia ----------
   let antes = null, ultimaPolicia = -999, relogio = 0;
   function multar(m, onde) {
-    J.dinheiro -= m.valor; J.stats.multas++; J.stats.valorMultas += m.valor;
+    J.dinheiro -= m.valor; J.stats.multas++; J.stats.valorMultas += m.valor; multouAgora = true;
     J.multas.push({ texto: m.texto, valor: m.valor, onde, quando: J.minutos });
     if (J.multas.length > 50) J.multas.shift();
     diag.multas.push(m.texto);
@@ -506,8 +772,9 @@
       if (Math.abs(carro.v) > 0.3) return avisar("Pare o carro para usar o posto", "erro");
       if (carro.motorLigado) return avisar(T("Desligue o motor ({ignicao}) para abastecer"), "erro");
       abrirPosto(onde.posto);
-    } else if (J.trabalho) avisar("Pare na vaga amarela e puxe o freio de mão", "");
-    else avisar("Nada para fazer aqui. Postos e centros de entrega ficam na entrada das cidades.", "", "nada", 2000);
+    } else if (onde.tipo === "hotel" || manobra) abrirHotel(manobra ? manobra.hotel : onde.hotel);
+    else if (J.trabalho) avisar("Pare na vaga amarela e puxe o freio de mão", "");
+    else avisar("Nada para fazer aqui. Postos, hotéis e centros de entrega ficam na entrada das cidades.", "", "nada", 2000);
   }
 
   // ---------- mapa grande ----------
@@ -541,6 +808,7 @@
     for (const c of M.cidades) { const [x, y] = tr(c.x, c.z); g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.strokeStyle = "#000"; g.lineWidth = 3; g.strokeText(c.nome, x, y - 12); g.fillText(c.nome, x, y - 12); }
     for (const p of M.postos) { const [x, y] = tr(p.x, p.z); g.font = "14px Arial"; g.fillText("⛽", x, y); }
     for (const l of M.lotes) { const [x, y] = tr(l.x, l.z); g.font = "14px Arial"; g.fillText("📦", x, y); }
+    for (const h of M.hoteis) { const [x, y] = tr(h.x, h.z); g.font = "14px Arial"; g.fillText("🏨", x, y); }
     if (carro) { const [x, y] = tr(carro.x, carro.z); g.save(); g.translate(x, y); g.rotate(carro.ang + PI / 2); g.fillStyle = "#ffcc00"; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(-7, 8); g.closePath(); g.fill(); g.restore(); }
     if (rede) for (const r of rede.lista()) { const [x, y] = tr(r.x, r.z); g.fillStyle = r.cor; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = "11px Arial"; g.fillText(r.nome, x, y - 8); }
     // escala
@@ -581,6 +849,7 @@
     g.font = "14px Arial"; g.textAlign = "center";
     for (const p of M.postos) { const [x, y] = tr(p.x, p.z); g.fillText("⛽", x, y + 5); }
     for (const l of M.lotes) { const [x, y] = tr(l.x, l.z); g.fillText("📦", x, y + 5); }
+    for (const h of M.hoteis) { const [x, y] = tr(h.x, h.z); g.fillText("🏨", x, y + 5); }
     g.restore();
     g.fillStyle = "#ffcc00"; g.beginPath(); g.moveTo(W / 2, H / 2 - 9); g.lineTo(W / 2 + 6, H / 2 + 7); g.lineTo(W / 2 - 6, H / 2 + 7); g.closePath(); g.fill();
     g.fillStyle = "#fff"; g.font = "bold 12px Arial"; const [nx, ny] = [W / 2 - Math.sin(a) * (W / 2 - 12), H / 2 - Math.cos(a) * (H / 2 - 12)]; g.fillText("N", nx, ny + 4);
@@ -594,13 +863,13 @@
     $("hDinheiro").textContent = reais(J.dinheiro);
     $("hDinheiro").classList.toggle("negativo", J.dinheiro < 0);
     $("hHora").textContent = hora();
-    $("hLocal").textContent = onde.tipo === "estrada" ? (onde.e.sigla ? onde.e.sigla + " · " : "") + onde.e.nome + (onde.cidade ? " · " + onde.cidade.nome : "") : onde.tipo === "rotatoria" ? "Rotatória de " + onde.cidade.nome : onde.tipo === "posto" ? onde.posto.nome : onde.tipo === "lote" ? onde.lote.nome : "Fora da estrada" + (onde.cidade ? " · " + onde.cidade.nome : "");
+    $("hLocal").textContent = onde.tipo === "estrada" ? (onde.e.sigla ? onde.e.sigla + " · " : "") + onde.e.nome + (onde.cidade ? " · " + onde.cidade.nome : "") : onde.tipo === "rotatoria" ? "Rotatória de " + onde.cidade.nome : onde.tipo === "posto" ? onde.posto.nome : onde.tipo === "lote" ? onde.lote.nome : onde.tipo === "hotel" ? "🏨 " + onde.hotel.nome : "Fora da estrada" + (onde.cidade ? " · " + onde.cidade.nome : "");
     $("hVel").textContent = Math.round(kmh);
     $("hMarcha").textContent = c.automatico && c.marcha !== "N" && c.marcha !== "R" ? "D" + c.marcha : c.marcha;
     $("hMarcha").style.color = c.marcha === "R" ? "#ff5a5a" : c.marcha === "N" ? "#29d3ff" : "#7dff9a";
     $("hLimite").textContent = limite || "—";
     $("hLimite").classList.toggle("acima", limite && kmh > limite + 5);
-    $("hRpm").style.width = Math.min(100, (c.rpm / 7000) * 100) + "%";
+    $("hRpm").style.width = Math.min(100, (c.rpm / (S.corte * 1.08)) * 100) + "%";
     const on = (id, v, cls) => { $(id).className = "ind" + (v ? " " + (cls || "on") : ""); };
     on("iSetaE", (c.luzes.seta < 0 || c.luzes.alerta) && pisca);
     on("iSetaD", (c.luzes.seta > 0 || c.luzes.alerta) && pisca);
@@ -622,11 +891,15 @@
       $("hRotaInfo").textContent = progresso.foraDaRota ? "" : "Faltam " + GPS.fmtDist(progresso.falta) + " · chegada em ~" + Math.max(1, Math.round(etaSeg() / 60)) + " min · " + destino.nome;
     } else { $("hInstrucao").innerHTML = "Sem destino — aperte <kbd>" + K("gps") + "</kbd> (GPS), <kbd>" + K("mapa") + "</kbd> (mapa) ou <kbd>" + K("trabalhos") + "</kbd> (trabalhos)"; $("hRotaInfo").textContent = ""; }
     // trabalho
-    const t = J.trabalho;
-    $("hTrabalho").classList.toggle("escondida", !t);
-    if (t) {
+    const t = J.trabalho, mb = manobra && manobra.atual;
+    $("hTrabalho").classList.toggle("escondida", !t && !mb);
+    if (mb) {
+      const resta = mb.prazo - mb.tempo;
+      $("hTrabalho").innerHTML = "🔑 <b>Manobrista</b> · " + manobra.hotel.nome + " · carro " + (manobra.feitos + 1) + "/" + manobra.total + " · " + reais(manobra.ganhos) + "<br>" + Fisica.CARROS[mb.modelo].nome + ": " +
+        (mb.tipo === "chegada" ? "estacionar na <b>vaga " + mb.alvo.n + "</b>" : "levar até a <b>portaria</b>") + " · " + (resta >= 0 ? "⏱️ " + Math.ceil(resta) + " s" : '<span style="color:#ff6b6b">atrasado ' + Math.ceil(-resta) + " s</span>");
+    } else if (t) {
       const resta = t.prazo - t.tempo;
-      $("hTrabalho").innerHTML = t.icone + " <b>" + t.nome + "</b> · " + reais(t.pagamento) + "<br>" + (t.etapa === "coletar" ? "Buscar " + t.item + " em <b>" + t.origemNome + "</b>" : "Entregar em <b>" + t.destinoNome + "</b> · " + (resta >= 0 ? "prazo " + Math.floor(resta / 60) + ":" + String(Math.floor(resta % 60)).padStart(2, "0") : '<span style="color:#ff6b6b">atrasado ' + Math.ceil(-resta / 60) + " min</span>"));
+      $("hTrabalho").innerHTML = t.icone + " <b>" + t.nome + "</b> · " + reais(t.pagamento) + (t.app && t.av && t.etapa === "entregar" ? ' · <span style="color:#ffd200">★ ' + t.av.nota.toFixed(1).replace(".", ",") + "</span>" : "") + "<br>" + (t.etapa === "coletar" ? "Buscar " + t.item + " em <b>" + t.origemNome + "</b>" : "Entregar em <b>" + t.destinoNome + "</b> · " + (resta >= 0 ? "prazo " + Math.floor(resta / 60) + ":" + String(Math.floor(resta % 60)).padStart(2, "0") : '<span style="color:#ff6b6b">atrasado ' + Math.ceil(-resta / 60) + " min</span>"));
     }
     $("hInteracao").classList.toggle("escondida", !interacaoTxt);
     $("hInteracao").textContent = interacaoTxt;
@@ -634,6 +907,14 @@
   function etaSeg() {
     if (!progresso || !rota) return 0;
     return rota.total > 0 ? rota.tempo * (progresso.falta / rota.total) : 0;
+  }
+
+  // ---------- pedais no teclado: sobem aos poucos (acelerar suave), soltam rápido ----------
+  const pedais = { acel: 0, freio: 0 };
+  function pedal(qual, apertado, dt) {
+    const sobe = qual === "acel" ? (pedais.acel < 0.5 ? 1.6 : 0.9) : 3.5;
+    pedais[qual] = apertado ? Math.min(1, pedais[qual] + sobe * dt) : Math.max(0, pedais[qual] - 6 * dt);
+    return pedais[qual];
   }
 
   // ---------- laço principal ----------
@@ -652,7 +933,7 @@
         J.minutos += dt;                  // 1 segundo = 1 minuto do jogo
         J.stats.tempo += dt;
         const ent = {
-          acelerar: seg("acelerar") ? 1 : 0, frear: seg("frear") ? 1 : 0,
+          acelerar: pedal("acel", seg("acelerar"), dt), frear: pedal("freio", seg("frear"), dt),
           esquerda: seg("esquerda"), direita: seg("direita"), embreagem: seg("embreagem"),
         };
         if (pad) { ent.acelerar = Math.max(ent.acelerar, pad.acelerar); ent.frear = Math.max(ent.frear, pad.frear); ent.embreagem = ent.embreagem || pad.embreagem; if (pad.analogico) { ent.volante = pad.volante; ent.analogico = true; } }
@@ -667,17 +948,32 @@
         while (c.eventos.length) {
           const e = c.eventos.shift();
           if (e.tipo === "sobregiro") avisar(e.msg, "erro", "sobregiro", 2500);
-          else { avisar(T(e.msg), e.tipo === "partida" ? "ok" : "erro", e.tipo, 1000); if (e.tipo !== "partida") Som.erro(); }
+          else if (e.tipo === "partida" || e.tipo === "freioMaoSolto") { avisar(T(e.msg), "ok", e.tipo, 1000); if (e.tipo === "freioMaoSolto") Som.clique(); }
+          else { avisar(T(e.msg), "erro", e.tipo, 1000); Som.erro(); }
         }
         // trânsito, online e colisões
         const quantos = trafego.carga(Math.floor(J.minutos / 60) % 24);
         trafego.atualizar(dt, { x: c.x, z: c.z, ang: c.ang, v: c.v, comp: Fisica.ficha(c).comp, larg: Fisica.ficha(c).larg }, modoTeste && params.has("semTrafego") ? 0 : quantos);
         const remotos = rede ? rede.lista() : [];
-        const evs = Fisica.colisoes(c, colisor, trafego.carros.concat(remotos), relogio, ultimaBatida);
+        gente.atualizar(dt, c, (J.minutos / 60) % 24, trafego.estado.tempo);
+        const vAntes = Math.abs(c.v);
+        const evs = Fisica.colisoes(c, colisor, trafego.carros.concat(remotos, estacionadosHotel(), gente.lista.filter((p) => !p.caido)), relogio, ultimaBatida);
+        // atropelou alguém?
+        for (const p of gente.lista) if (p.batido === relogio && !p.caido && vAntes > 1.2) {
+          gente.derrubar(p);
+          J.stats.atropelamentos = (J.stats.atropelamentos || 0) + 1;
+          multar({ valor: Economia.MULTA.gravissima * 3, texto: "Atropelamento de " + (p.tipo === "bike" ? "ciclista" : "pedestre"), pontos: 7 }, "a " + Math.round(vAntes * 3.6) + " km/h");
+          avisar("🚑 Você atropelou " + (p.tipo === "bike" ? "um ciclista" : "um pedestre") + "! A ambulância já foi chamada.", "multa", "atropelou", 1500);
+          diag.eventos.push("atropelou:" + p.tipo);
+        }
         for (const e of evs) {
           J.stats.batidas++;
           Som.batida(e.impacto); cena.sacudir(Math.min(1, e.impacto / 8));
           avisar("💥 Batida" + (e.em === "carro" ? " com outro veículo" : e.em === "arvore" ? " numa árvore" : e.em === "predio" ? " num prédio" : "") + "! Dano +" + Math.round(e.dano) + "%", "erro", "batida", 600);
+          if (Fisica.ehMoto(c.modeloId) && e.impacto > 5) {
+            Object.assign(c, { v: 0, motorLigado: false, marcha: "N", direcao: 0 });
+            avisar(T("🤕 Você caiu da moto! Levante, ligue de novo ({ignicao}) e vá com calma"), "erro", "caiu", 1500);
+          }
           diag.eventos.push("batida:" + e.em);
         }
         for (const t of trafego.carros) if (t.batido === relogio) t.batido = trafego.estado.tempo;
@@ -690,12 +986,15 @@
         if (c.luzes.limpador) { tLimp += dt * [0, 0.55, 1.1][c.luzes.limpador]; if (tLimp >= 1) { tLimp -= 1; Som.limpador(); } }
         // regras, posto, trabalho, GPS
         const loc = onde0.tipo === "estrada" ? onde0.loc : null;
-        const limite = loc ? M.limite(loc.e, loc.s) : onde0.tipo === "rotatoria" ? 40 : null;
+        const limite = loc ? M.limite(loc.e, loc.s) : onde0.tipo === "rotatoria" ? 40 : onde0.tipo === "hotel" ? Economia.MANOBRA.limite : null;
         const kmh = Math.abs(c.v) * 3.6;
         regras(loc, kmh, limite || 999);
+        sentirPassageiro(dt, kmh, limite, evs.length > 0);
         atualizarAbastecimento(dt);
         if (onde0.tipo === "posto" && !abastecendo) mostrarInteracao(Math.abs(c.v) < 0.3 && !c.motorLigado ? T("{interagir} — abastecer / oficina") : T("Posto: pare e desligue o motor ({ignicao}) para abastecer"));
         atualizarTrabalho(dt);
+        atualizarManobra(dt, kmh);
+        if (onde0.tipo === "hotel" && !manobra && Math.abs(c.v) < 0.3 && !J.trabalho) mostrarInteracao(T("{interagir} — trampo de manobrista no " + onde0.hotel.nome));
         atualizarGps(dt);
         if (rede) rede.enviar(c, J.perfil);
         // câmera volta para trás do carro
@@ -704,11 +1003,11 @@
         if (tSalvar > 30) { tSalvar = 0; salvarJogo(true); }
         estadoHud = { onde: onde0, limite, kmh };
       }
-      Som.atualizar(c, { pausado: !ativo, interna: cena.CAMERAS[modoCam].id === "interna", buzina: ativo && seg("buzina"), sirene: sireneMaisPerto() });
+      Som.atualizar(c, { tom: Fisica.ficha(c).somGrave ? 0.62 : Fisica.ehMoto(c.modeloId) ? 1.25 : 1, pausado: !ativo, interna: cena.CAMERAS[modoCam].id === "interna", buzina: ativo && seg("buzina"), sirene: sireneMaisPerto() });
       const est = estadoHud || { onde: M.ondeEsta(c.x, c.z), limite: null, kmh: 0 };
       const modo = cena.CAMERAS[modoCam].id;
       const remotos = rede ? rede.lista() : [];
-      cena.atualizar({ carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: trafego.carros, remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
+      cena.atualizar({ estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: trafego.carros, remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
       tGps -= dt;
       if (tGps <= 0) { tGps = 0.25; GPS.desenharTela(cena.cockpit.cvGps, M, c, rota, progresso, { instrucao: destino && progresso ? GPS.instrucao(progresso, destino.nome).curta : "", estrada: est.onde.e ? (est.onde.e.sigla || est.onde.e.nome) : est.onde.cidade ? est.onde.cidade.nome : "", limite: est.limite, eta: etaSeg() }); cena.cockpit.texGps.needsUpdate = true; }
       const desenhar = !pularQuadros || diag.quadros % pularQuadros === 0 || diag.quadros < 3;
@@ -743,8 +1042,9 @@
   // ---------- ganchos para os testes automáticos ----------
   if (modoTeste) {
     window.__jogo = {
-      M, get carro() { return carro; }, get J() { return J; }, get cena() { return cena; }, get trafego() { return trafego; }, get rota() { return rota; }, get progresso() { return progresso; }, get destino() { return destino; },
-      get rede() { return rede; }, get relogio() { return relogio; }, teclas, olhar, diag, acao, iniciarJogo, novaPartida, definirDestino, salvarJogo, chamarGuincho, abrirPosto, abrirTrabalhos, abrirMapa, abrirGps, trocarCamera, ACOES_PAINEL,
+      M, get carro() { return carro; }, get J() { return J; }, get cena() { return cena; }, get trafego() { return trafego; }, get gente() { return gente; }, get rota() { return rota; }, get progresso() { return progresso; }, get destino() { return destino; },
+      get rede() { return rede; }, get relogio() { return relogio; }, teclas, trocarVeiculo, abrirGaragem, olhar, diag, acao, iniciarJogo, novaPartida, definirDestino, salvarJogo, chamarGuincho, abrirPosto, abrirTrabalhos, abrirMapa, abrirGps, trocarCamera, ACOES_PAINEL,
+      get manobra() { return manobra; }, fotografar, abrirHotel, iniciarTurno, encerrarTurno, parados, interagir,
       get modoCam() { return cena.CAMERAS[modoCam].id; }, mostrar, abrirMenu,
     };
   }

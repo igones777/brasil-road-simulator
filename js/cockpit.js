@@ -12,11 +12,21 @@
 
   // posição da manopla do câmbio (frente/trás, esquerda/direita) para cada marcha — padrão "H" de 5 marchas
   const H = { N: [0, 0], 1: [0.06, -0.055], 2: [-0.06, -0.055], 3: [0.06, 0], 4: [-0.06, 0], 5: [0.06, 0.055], R: [-0.06, 0.055] };
+  // 6 marchas: a ré vai para a esquerda, lá na frente
+  const H6 = Object.assign({}, H, { 6: [-0.06, 0.055], R: [0.06, -0.11] });
+
+  // escala dos relógios conforme o veículo: rpm (x1000) e km/h
+  function escalas(S) {
+    const rpmMax = Math.ceil(S.corte / 1000) + 1;
+    const vTopo = S.relacoes[S.marchas].vmax * 3.6;
+    const kmhMax = vTopo > 260 ? 360 : vTopo > 200 ? 300 : vTopo > 140 ? 220 : 160;
+    return { rpmMax, rpmPasso: rpmMax > 10 ? 2 : 1, kmhMax, kmhPasso: kmhMax > 300 ? 40 : 20 };
+  }
 
   function criar(veiculo, qualidade) {
     const p = veiculo.perfil, g = new T.Group();
     veiculo.grupo.add(g);
-    const olho = new T.Vector3(-0.24, p.teto - 0.235, -0.37);
+    const olho = new T.Vector3(-0.24, p.olhoY || p.teto - 0.235, -0.37);
     const resEsp = qualidade === "alto" ? 1 : qualidade === "baixo" ? 0.5 : 0.75;
 
     // ---------- painel, console, forros, bancos ----------
@@ -40,7 +50,8 @@
     const bancos = [-0.37, 0.37].map((z) => caixaGeo(0.55, 0.12, 0.5, -0.45, p.capo - 0.05, z));
     const encostos = [-0.37, 0.37].map((z) => caixaGeo(0.12, 0.62, 0.5, -0.78, p.capo + 0.22, z, -0.2));
     const cabecas = [-0.37, 0.37].map((z) => caixaGeo(0.1, 0.16, 0.26, -0.86, p.capo + 0.4, z, -0.2));
-    const traseiro = [caixaGeo(0.5, 0.12, p.W - 0.35, -1.25, p.capo - 0.08, 0), caixaGeo(0.12, 0.55, p.W - 0.35, -1.52, p.capo + 0.18, 0, -0.15)];
+    const traseiro = p.doisLugares ? [caixaGeo(0.1, p.teto - p.capo - 0.1, p.W - 0.3, p.xTT + 0.05, (p.teto + p.capo) / 2 - 0.05, 0)]   // parede do motor
+      : [caixaGeo(0.5, 0.12, p.W - 0.35, -1.25, p.capo - 0.08, 0), caixaGeo(0.12, 0.55, p.W - 0.35, -1.52, p.capo + 0.18, 0, -0.15)];
     g.add(new T.Mesh(fundir(acab.concat(bancos, encostos, cabecas, traseiro)), mat("couro")));
     g.add(new T.Mesh(caixaGeo(1.6, 0.02, p.W - 0.3, -0.3, 0.33, 0), mat("borracha")));   // carpete
     // colunas do para-brisa por dentro (plástico), mais finas que a lataria vista de fora
@@ -175,8 +186,9 @@
         gx.fillStyle = "#222"; gx.beginPath(); gx.arc(cx, cy, 8, 0, 7); gx.fill();
         gx.fillStyle = "#8fa0b5"; gx.font = "12px Arial"; gx.fillText(rotulo, cx, cy + r * 0.45);
       }
-      relogio(120, 120, 100, 8, 1, c.rpm / 1000, "RPM x1000", S.rpmMax / 1000);
-      relogio(520, 120, 100, 220, 20, kmh, "km/h", 0);
+      const E = escalas(S);
+      relogio(120, 120, 100, E.rpmMax, E.rpmPasso, c.rpm / 1000, "RPM x1000", S.rpmMax / 1000);
+      relogio(520, 120, 100, E.kmhMax, E.kmhPasso, kmh, "km/h", 0);
       // centro: marcha, hodômetro, relógio, limite
       gx.fillStyle = c.marcha === "R" ? "#ff5a5a" : c.marcha === "N" ? "#29d3ff" : "#7dff9a";
       gx.font = "bold 58px Arial";
@@ -215,7 +227,8 @@
     function atualizar(c, est) {
       const S = Fisica.ficha(c);
       giro.rotation.z = (c.direcao / S.direcaoMax) * Fisica.MOTOR.giroVolanteMax;
-      const alvo = H[c.automatico && c.marcha !== "N" && c.marcha !== "R" ? "3" : c.marcha] || H.N;
+      const Hm = S.marchas > 5 ? H6 : H;
+      const alvo = Hm[c.automatico && c.marcha !== "N" && c.marcha !== "R" ? "3" : c.marcha] || Hm.N;
       alavanca.rotation.z += (-alvo[0] * 4 - alavanca.rotation.z) * Math.min(1, est.dt * 18);
       alavanca.rotation.x += (alvo[1] * 4 - alavanca.rotation.x) * Math.min(1, est.dt * 18);
       freioMao.rotation.z += ((c.freioMao ? 0.45 : 0.05) - freioMao.rotation.z) * Math.min(1, est.dt * 14);
@@ -237,8 +250,128 @@
       if (matTela.map !== mapa) { matTela.map = mapa; matTela.needsUpdate = true; }
     }
 
-    return { grupo: g, olho, espelhos, rtRe, camRe, tela, cvGps, texGps, atualizar, mostrarTela, limpadores };
+    function descartar() { espelhos.forEach((e) => e.rt.dispose()); rtRe.dispose(); texQuadro.dispose(); texGps.dispose(); }
+
+    return { grupo: g, olho, espelhos, rtRe, camRe, tela, cvGps, texGps, atualizar, mostrarTela, limpadores, descartar };
   }
 
-  global.Cockpit = { criar };
+  // =====================================================================
+  //  MOTO — visão de dentro do capacete: painel digital, tela do GPS ao
+  //  lado, dois retrovisores (câmeras de verdade) e as manetes de
+  //  embreagem (esquerda) e freio (direita) que se mexem.
+  // =====================================================================
+  function criarMoto(veiculo, qualidade) {
+    const p = veiculo.perfil, g = new T.Group();
+    veiculo.grupo.add(g);
+    // olho um pouco à frente do centro do capacete (a cabeça some na câmera interna)
+    const olho = veiculo.olhoPiloto.clone().add(new T.Vector3(0.07, -0.05, 0));
+    const resEsp = qualidade === "alto" ? 1 : qualidade === "baixo" ? 0.5 : 0.75;
+    const [xb, yb, zb] = p.gb, esportiva = p.estilo === "esportiva";
+
+    // ---------- painel digital (preso na frente que esterça, como numa moto de verdade) ----------
+    const cvQuadro = document.createElement("canvas");
+    cvQuadro.width = 512; cvQuadro.height = 256;
+    const texQuadro = new T.CanvasTexture(cvQuadro);
+    texQuadro.colorSpace = T.SRGBColorSpace;
+    const xPainel = esportiva ? xb + 0.2 : p.xh + 0.06, yPainel = esportiva ? yb + 0.19 : p.yh + 0.27;
+    const quadro = new T.Mesh(new T.PlaneGeometry(0.2, 0.1), new T.MeshBasicMaterial({ map: texQuadro, toneMapped: false }));
+    quadro.position.set(xPainel - p.xh, yPainel, -0.06);
+    const moldura = new T.Mesh(new T.BoxGeometry(0.04, 0.12, 0.36), mat("escuro"));
+    moldura.position.set(xPainel - p.xh + 0.03, yPainel, 0);
+    veiculo.frente.add(quadro, moldura);
+    // tela do GPS ao lado do painel
+    const cvGps = document.createElement("canvas");
+    cvGps.width = 400; cvGps.height = 250;
+    const texGps = new T.CanvasTexture(cvGps);
+    texGps.colorSpace = T.SRGBColorSpace;
+    const matTela = new T.MeshBasicMaterial({ map: texGps, toneMapped: false });
+    const tela = new T.Mesh(new T.PlaneGeometry(0.14, 0.0875), matTela);
+    tela.position.set(xPainel - p.xh, yPainel, 0.11);
+    veiculo.frente.add(tela);
+    const vira = (m) => { m.updateMatrixWorld(true); const o = olho.clone(); veiculo.grupo.localToWorld(o); m.lookAt(o); };
+    veiculo.grupo.updateMatrixWorld(true);
+    vira(quadro); vira(tela);
+
+    // ---------- manetes ----------
+    const manete = (lado) => {
+      const piv = new T.Group(); piv.position.set(xb - p.xh + 0.03, yb, lado * (zb - 0.14));
+      const m = new T.Mesh(new T.BoxGeometry(0.02, 0.015, 0.17), mat("metal")); m.position.set(0.04, 0, lado * 0.08); piv.add(m);
+      veiculo.frente.add(piv); return piv;
+    };
+    const maneteEmb = manete(-1), maneteFreio = manete(1);
+
+    // ---------- retrovisores ----------
+    const espelhos = [];
+    for (const lado of [-1, 1]) {
+      const rt = new T.WebGLRenderTarget(Math.round(200 * resEsp), Math.round(130 * resEsp));
+      rt.texture.repeat.set(-1, 1); rt.texture.offset.set(1, 0);
+      const malha = new T.Mesh(new T.PlaneGeometry(0.1, 0.065), new T.MeshBasicMaterial({ map: rt.texture }));
+      const z = lado * (zb - 0.06) * 1.18;
+      malha.position.set(xb - 0.075 - p.xh, yb + 0.25, z);
+      veiculo.frente.add(malha); vira(malha);
+      const cam = new T.PerspectiveCamera(34, 200 / 130, 0.1, 400);
+      cam.rotation.order = "YXZ"; cam.position.set(xb - 0.1, yb + 0.25, z); cam.rotation.y = PI / 2 + lado * 0.12;
+      veiculo.grupo.add(cam);
+      espelhos.push({ rt, malha, cam });
+    }
+
+    // câmera de ré não existe na moto, mas o jogo pede uma (fica parada)
+    const rtRe = new T.WebGLRenderTarget(8, 8), camRe = new T.PerspectiveCamera(60, 1, 0.1, 10);
+
+    let chave = "";
+    function desenharQuadro(c, est) {
+      const S = Fisica.ficha(c), kmh = Math.abs(c.v) * 3.6, pisca = est.pisca;
+      const k = [Math.round(kmh), c.marcha, c.automatico, Math.round(c.rpm / 100), Math.round(c.combustivel * 2), Math.round(c.temperatura), Math.floor(c.odometro / 100),
+        c.freioMao, c.motorLigado, c.luzes.farol, c.luzes.alto, pisca, c.luzes.seta, c.luzes.alerta, est.hora, est.limite].join("|");
+      if (k === chave) return;
+      chave = k;
+      const gx = cvQuadro.getContext("2d"), W = 512, H2 = 256;
+      gx.fillStyle = "#04060a"; gx.fillRect(0, 0, W, H2);
+      // barra de giro (em arco achatado), vermelha no fim
+      const n = 40, rel = Math.min(1, c.rpm / (S.corte * 1.05));
+      for (let i = 0; i < n; i++) {
+        const f = i / n, aceso = f < rel, vermelho = f * S.corte * 1.05 > S.rpmMax;
+        gx.fillStyle = aceso ? (vermelho ? "#ff3030" : f > 0.7 ? "#ffd02b" : "#36e0ff") : "#17202c";
+        const x = 20 + f * 472, h = 18 + f * 34;
+        gx.fillRect(x, 70 - h, 9, h);
+      }
+      gx.textBaseline = "middle"; gx.textAlign = "left";
+      gx.fillStyle = "#8fa0b5"; gx.font = "bold 16px Arial"; gx.fillText("x1000 rpm  " + (c.rpm / 1000).toFixed(1), 20, 90);
+      gx.textAlign = "right"; gx.fillText(est.hora || "", 492, 90);
+      // velocidade grande e marcha
+      gx.textAlign = "center"; gx.fillStyle = "#ffffff"; gx.font = "bold 92px Arial"; gx.fillText(Math.round(kmh), 220, 160);
+      gx.fillStyle = "#8fa0b5"; gx.font = "bold 18px Arial"; gx.fillText("km/h", 220, 212);
+      gx.strokeStyle = "#2a3340"; gx.lineWidth = 3; gx.strokeRect(380, 110, 92, 92);
+      gx.fillStyle = c.marcha === "R" ? "#ff5a5a" : c.marcha === "N" ? "#2ee66b" : "#ffffff"; gx.font = "bold 76px Arial";
+      gx.fillText(c.automatico && c.marcha !== "N" && c.marcha !== "R" ? "D" : c.marcha, 426, 160);
+      // combustível em blocos e temperatura
+      const comb = c.combustivel / S.tanque;
+      for (let i = 0; i < 6; i++) { gx.fillStyle = comb > i / 6 + 0.01 ? (comb < 0.17 ? "#ff3030" : "#cfd8e3") : "#17202c"; gx.fillRect(20 + i * 16, 212, 12, 22); }
+      gx.fillStyle = "#8fa0b5"; gx.font = "bold 15px Arial"; gx.textAlign = "left"; gx.fillText("⛽", 120, 224);
+      gx.fillText(Math.round(c.temperatura) + "°C", 20, 196);
+      gx.font = "14px monospace"; gx.fillText(String(Math.floor(c.odometro / 100) / 10) + " km", 20, 120);
+      // luzes-espia
+      const luz = (x, y, txt, cor, acesa) => { if (!acesa) return; gx.fillStyle = cor; gx.font = "bold 22px Arial"; gx.textAlign = "center"; gx.fillText(txt, x, y); };
+      luz(300, 110, "◀", "#2ee66b", (c.luzes.seta < 0 || c.luzes.alerta) && pisca);
+      luz(345, 110, "▶", "#2ee66b", (c.luzes.seta > 0 || c.luzes.alerta) && pisca);
+      luz(300, 205, "≡D", c.luzes.alto ? "#3a7bff" : "#2ee66b", c.luzes.farol > 0);
+      luz(345, 205, "(P)", "#ff2b2b", c.freioMao);
+      luz(140, 120, "🔋", "#ff2b2b", !c.motorLigado);
+      if (est.limite) { gx.strokeStyle = "#d01818"; gx.lineWidth = 4; gx.fillStyle = "#fff"; gx.beginPath(); gx.arc(472, 236, 16, 0, 7); gx.fill(); gx.stroke(); gx.fillStyle = "#111"; gx.font = "bold 14px Arial"; gx.textAlign = "center"; gx.fillText(est.limite, 472, 237); }
+      texQuadro.needsUpdate = true;
+    }
+
+    function atualizar(c, est) {
+      const k = Math.min(1, est.dt * 18);
+      maneteEmb.rotation.y += ((c.pedalEmbreagem || 0) * 0.35 - maneteEmb.rotation.y) * k;
+      maneteFreio.rotation.y += (-(c.pedalFreio || 0) * 0.35 - maneteFreio.rotation.y) * k;
+      desenharQuadro(c, est);
+    }
+    function mostrarTela() { if (matTela.map !== texGps) { matTela.map = texGps; matTela.needsUpdate = true; } }
+    function descartar() { espelhos.forEach((e) => e.rt.dispose()); rtRe.dispose(); texQuadro.dispose(); texGps.dispose(); }
+
+    return { grupo: g, olho, espelhos, rtRe, camRe, tela, cvGps, texGps, atualizar, mostrarTela, limpadores: [], descartar, moto: true, inclinacaoOlhar: esportiva ? -0.47 : -0.34 };
+  }
+
+  global.Cockpit = { criar, criarMoto, escalas };
 })(window);

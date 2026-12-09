@@ -102,7 +102,7 @@
       e.pts.forEach((p, i) => {
         pos.push(p.x + p.nx * o0, y, p.z + p.nz * o0, p.x + p.nx * o1, y, p.z + p.nz * o1);
         uv.push(0, p.s / uvEsc, (o1 - o0) / uvEsc, p.s / uvEsc);
-        if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+        if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }   // face para cima (antes ficava para baixo e sumia)
       });
       const g = new T.BufferGeometry();
       g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
@@ -122,9 +122,26 @@
         lista.push(g);
       }
     }
-    const asf = [], brancas = [], amarelas = [], canteiros = [];
+    // fita só nos trechos em que filtro(s) vale (ex.: calçada só na cidade)
+    function fitaTrechos(e, o0, o1, y, uvEsc, filtro) {
+      const lista = [];
+      let ini = -1;
+      e.pts.forEach((p, i) => {
+        const ok = filtro(p.s);
+        if (ok && ini < 0) ini = i;
+        if ((!ok || i === e.pts.length - 1) && ini >= 0) {
+          const fim = ok ? i : i - 1;
+          if (fim > ini) lista.push(fita({ pts: e.pts.slice(ini, fim + 1) }, o0, o1, y, uvEsc));
+          ini = -1;
+        }
+      });
+      return lista;
+    }
+    const asf = [], brancas = [], amarelas = [], canteiros = [], calcadas = [];
     for (const e of M.estradas) {
       asf.push(fita(e, -e.hw, e.hw, 0.02, 8));
+      // calçadas dos dois lados nos trechos urbanos (onde andam os pedestres)
+      for (const lado of [-1, 1]) calcadas.push(...fitaTrechos(e, lado > 0 ? e.hw + 1.5 : -e.hw - 3.4, lado > 0 ? e.hw + 3.4 : -e.hw - 1.5, 0.03, 4, (s) => M.urbano(e, s) && s > 28 && s < e.L - 28));
       for (const lado of [-1, 1]) linha(e, lado * (e.hwPista + 0.1), 0.15, 6, 0, brancas);              // bordas
       if (e.faixas > 1) {
         canteiros.push(fita(e, -e.med + 0.4, e.med - 0.4, 0.035, 8));
@@ -162,6 +179,8 @@
     malha(brancas, mLinha);
     malha(amarelas, mAmarela);
     malha(canteiros, mCanteiro);
+    const mCalcada = mat("concreto").clone(); mCalcada.polygonOffset = true; mCalcada.polygonOffsetFactor = -1;
+    malha(calcadas, mCalcada);
 
     // ---------- rotatórias ----------
     const discos = [], ilhas = [], guias = [];
@@ -188,9 +207,9 @@
 
     // ---------- pátios: postos e centros de entrega ----------
     const patios = [];
-    for (const a of M.postos.concat(M.lotes)) patios.push(plano(a.comp, a.larg + 2, a.x, 0.025, a.z, a.ang));
+    for (const a of M.postos.concat(M.lotes, M.hoteis)) patios.push(plano(a.comp, a.larg + 2, a.x, 0.025, a.z, a.ang));
     // ligação do pátio até o acostamento
-    for (const a of M.postos.concat(M.lotes)) {
+    for (const a of M.postos.concat(M.lotes, M.hoteis)) {
       const p = M.pontoEm(a.e, a.s), off = a.e.hw * a.lado * (a.lado ? 1 : 1);
       const meioX = (a.x + p.x + p.nx * off * 1) / 2, meioZ = (a.z + p.z + p.nz * off) / 2;
       const dist = Math.hypot(a.x - (p.x + p.nx * off), a.z - (p.z + p.nz * off));
@@ -207,7 +226,21 @@
         linhasVaga.push(plano(0.12, 5.4, l.x + fx * a + rx * 4, 0.035, l.z + fz * a + rz * 4, l.ang));
       }
     }
+    // hotéis: vagas apertadas dos clientes e a vaga do manobrista
+    const linhasAmarelas = [];
+    for (const h of M.hoteis) {
+      const fx = Math.cos(h.ang), fz = Math.sin(h.ang);
+      for (const v of h.vagas.concat([h.vagaFunc])) for (const lado of [-1, 1]) {
+        const a = (v.larg / 2 + 0.25) * lado;
+        linhasVaga.push(plano(0.12, v.comp, v.x + fx * a, 0.035, v.z + fz * a, h.ang));
+      }
+      // portaria: retângulo amarelo de embarque/desembarque
+      const en = h.entrada, rx = h.rx, rz = h.rz;
+      for (const b of [-1, 1]) linhasAmarelas.push(plano(en.comp, 0.15, en.x + rx * b * en.larg / 2, 0.036, en.z + rz * b * en.larg / 2, h.ang));
+      for (const a of [-1, 1]) linhasAmarelas.push(plano(0.15, en.larg, en.x + fx * a * en.comp / 2, 0.036, en.z + fz * a * en.comp / 2, h.ang));
+    }
     malha(linhasVaga, mLinha);
+    malha(linhasAmarelas, mAmarela);
 
     // ---------- postos ----------
     const precoTex = texPlaca(256, 384, (g, w, h) => {
@@ -271,6 +304,34 @@
       const m = new T.MeshStandardMaterial({ map: dia.map, emissiveMap: noite.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.85 });
       matsPredio.push(m);
       malha(porVar[v], m, true);
+    }
+
+    // ---------- hotéis: prédio, letreiro, marquise e placas pintadas no chão ----------
+    const matHotel = new T.MeshStandardMaterial({ map: texFachada(4, false).map, emissiveMap: texFachada(4, true).emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.6, color: 0xf3e6cf });
+    matsPredio.push(matHotel);
+    malha(M.hoteis.map((h) => { const b = h.predio; return uvMundo(caixaGeo(b.comp, b.alt, b.larg, b.x, b.alt / 2, b.z, 0, -b.ang), 12, true); }), matHotel, true);
+    const texChao = (t) => texTexto(t, "#f2c200", "rgba(0,0,0,0)", 1024, 160, 110);
+    for (const h of M.hoteis) {
+      const b = h.predio, rx = h.rx, rz = h.rz, fx = Math.cos(h.ang), fz = Math.sin(h.ang);
+      const frente = (dist) => ({ x: b.x - rx * (b.larg / 2 + dist), z: b.z - rz * (b.larg / 2 + dist) });
+      const nome = new T.Mesh(new T.PlaneGeometry(18, 2.4), new T.MeshBasicMaterial({ map: texTexto("★★★★ " + h.nome.toUpperCase(), "#ffe9a8", "#5b1a2b", 1536, 200, 96), toneMapped: false }));
+      const pn = frente(0.06); nome.position.set(pn.x, b.alt - 2, pn.z); nome.rotation.y = Math.atan2(-rx, -rz); mundo.add(nome);
+      // marquise sobre a portaria (só visual, alta o bastante para não bater)
+      const en = h.entrada, prof = 12 - 4.2;
+      const mq = new T.Mesh(new T.BoxGeometry(9, 0.35, prof), new T.MeshStandardMaterial({ color: 0x5b1a2b, roughness: 0.5 }));
+      mq.position.set(en.x + rx * (prof / 2 - 1.4), 3.9, en.z + rz * (prof / 2 - 1.4)); mq.rotation.y = -h.ang; mq.castShadow = true; mundo.add(mq);
+      const luzMq = new T.Mesh(new T.BoxGeometry(8, 0.05, prof - 1), mat("lampada").clone()); luzMq.position.copy(mq.position); luzMq.position.y = 3.7; luzMq.rotation.y = -h.ang; mundo.add(luzMq);
+      h.luzMat = luzMq.material;
+      // escritos no chão
+      const esc = (texto, x, z, w) => { const m = new T.Mesh(new T.PlaneGeometry(w, w * 0.16), new T.MeshBasicMaterial({ map: texChao(texto), transparent: true, depthWrite: false })); m.rotation.x = -PI / 2; m.rotation.z = -h.ang + (h.lado > 0 ? PI : 0); m.position.set(x, 0.04, z); mundo.add(m); };
+      esc("EMBARQUE", en.x - rx * 2.6, en.z - rz * 2.6, 5);
+      esc("MANOBRISTA", h.vagaFunc.x - rx * 3.6, h.vagaFunc.z - rz * 3.6, 4.5);
+      // placa na beira da estrada
+      const pp = M.pontoEm(h.e, h.s), off = (h.e.hw + 3) * h.lado;
+      const totem = new T.Group(); totem.position.set(pp.x + pp.nx * off - fx * 18, 0, pp.z + pp.nz * off - fz * 18);
+      const haste = new T.Mesh(new T.BoxGeometry(0.3, 4.2, 0.3), mat("metal")); haste.position.y = 2.1; totem.add(haste);
+      for (const l of [1, -1]) { const pl = new T.Mesh(new T.PlaneGeometry(3.4, 1.4), new T.MeshBasicMaterial({ map: texTexto("🏨 HOTEL · MANOBRISTA", "#fff", "#5b1a2b", 768, 300, 70), toneMapped: false })); pl.position.set(0, 3.8, l * 0.17); if (l < 0) pl.rotation.y = PI; totem.add(pl); }
+      totem.rotation.y = -h.ang; mundo.add(totem);
     }
 
     // ---------- campos ----------
@@ -366,14 +427,10 @@
     }
     malha(hastes, mat("metal"), true);
 
-    // ---------- carro do jogador + cockpit ----------
-    const jogador = MD.criarVeiculo("hatch", op.cor || "#c0392b", { jogador: true, proprios: true });
-    scene.add(jogador.grupo);
-    const cockpit = Cockpit.criar(jogador, q);
+    // ---------- veículo do jogador + cockpit (troca na garagem) ----------
+    let jogador = null, cockpit = null, inclinacao = 0;
     const farol = new T.SpotLight(0xfff4e0, 0, 90, 0.5, 0.55, 1.6);
-    farol.position.set(1.9, 0.75, 0); farol.target.position.set(25, -1.2, 0);
-    jogador.grupo.add(farol, farol.target);
-    const luzRe = new T.PointLight(0xffffff, 0, 8, 2); luzRe.position.set(-2.4, 0.8, 0); jogador.grupo.add(luzRe);
+    const luzRe = new T.PointLight(0xffffff, 0, 8, 2);
 
     // ---------- marcador da vaga de entrega/coleta ----------
     const marcador = new T.Group(); marcador.visible = false; scene.add(marcador);
@@ -383,10 +440,12 @@
     feixe.scale.set(5.4 / Math.SQRT2, 1, 2.9 / Math.SQRT2); feixe.position.y = 3; marcador.add(feixe);
     function definirMarcador(v) {
       marcador.visible = !!v;
-      if (v) { marcador.position.set(v.x, 0, v.z); marcador.rotation.y = -v.ang; }
+      if (v) { marcador.position.set(v.x, 0, v.z); marcador.rotation.y = -v.ang; marcador.scale.set((v.comp || 5.4) / 5.4, 1, (v.larg || 2.9) / 2.9); }
     }
 
     // ---------- veículos do trânsito e jogadores online ----------
+    // o id do carro da física pode usar outra carroceria (ex.: sedã japonês → "sedan")
+    const carroceria = (id) => (Fisica.CARROS[id] && Fisica.CARROS[id].modelo) || id;
     const veiculos = new Map();
     function sincronizar(lista, prefixo) {
       const vistos = new Set();
@@ -395,7 +454,7 @@
         vistos.add(k);
         let o = veiculos.get(k);
         if (!o) {
-          o = MD.criarVeiculo(m.modelo, m.cor, { proprios: true, giroflex: m.giroflex });
+          o = MD.criarVeiculo(carroceria(m.modelo), m.cor, { proprios: true, giroflex: m.giroflex });
           if (m.nome) {
             const sp = new T.Sprite(new T.SpriteMaterial({ map: texTexto(m.nome, "#ffffff", "rgba(0,0,0,0.55)", 256, 64, 34), depthTest: false }));
             sp.scale.set(3, 0.75, 1); sp.position.y = 2.6; o.grupo.add(sp);
@@ -406,17 +465,72 @@
         o.grupo.rotation.y = -m.ang;
         o.rodas.forEach((r) => (r.rotation.z = -(m.andou || 0) / 0.33));
         if (o.pivos) o.pivos.forEach((pv) => (pv.rotation.y = -(m.direcao || 0)));
+        if (o.moto) {
+          const lat = ((m.v || 0) ** 2 / o.perfil.eixo) * Math.tan(m.direcao || 0);
+          o.inc = (o.inc || 0) + (Math.max(-0.7, Math.min(0.7, Math.atan(lat / 9.8))) - (o.inc || 0)) * 0.15;
+          o.grupo.rotation.x = o.inc;
+        }
         o.estado = m;
       }
       for (const [k, o] of veiculos) if (k.startsWith(prefixo) && !vistos.has(k)) { scene.remove(o.grupo); veiculos.delete(k); }
     }
 
+    // ---------- pedestres e ciclistas ----------
+    const gente = new Map();
+    function sincronizarGente(lista) {
+      const vistos = new Set();
+      for (const p of lista) {
+        vistos.add(p.id);
+        let o = gente.get(p.id);
+        if (o && o.tipo !== p.tipo) { scene.remove(o.grupo); o = null; }   // id reaproveitado numa partida nova
+        if (!o) {
+          o = p.tipo === "bike" ? MD.criarBicicleta(p.corBike, p.cor) : MD.criarPessoa(p.cor);
+          o.tipo = p.tipo; scene.add(o.grupo); gente.set(p.id, o);
+        }
+        o.grupo.position.set(p.x, 0, p.z);
+        o.grupo.rotation.set(0, -p.ang, 0);
+        const fase = p.andou * (p.tipo === "bike" ? 1.6 : 3.2);
+        if (p.caido) {                       // atropelado: deitado no chão
+          o.grupo.rotation.z = p.tipo === "bike" ? 0 : -PI / 2; o.grupo.rotation.x = p.tipo === "bike" ? PI / 2 : 0;
+          o.grupo.position.y = p.tipo === "bike" ? 0.1 : 0.15;
+        } else if (p.tipo === "bike") {
+          o.pernas[0].rotation.z = 0.9 + Math.sin(fase) * 0.55; o.pernas[1].rotation.z = 0.9 - Math.sin(fase) * 0.55;
+        } else {
+          const balanco = p.fase === "esperando" ? 0 : Math.sin(fase) * 0.5;
+          o.pernas[0].rotation.z = balanco; o.pernas[1].rotation.z = -balanco;
+          o.bracos[0].rotation.z = -balanco * 0.8; o.bracos[1].rotation.z = balanco * 0.8;
+        }
+      }
+      for (const [id, o] of gente) if (!vistos.has(id)) { scene.remove(o.grupo); gente.delete(id); }
+    }
+
     // ---------- câmeras ----------
     const aspecto = container.clientWidth / container.clientHeight;
     const nova = (fov) => { const c = new T.PerspectiveCamera(fov, aspecto, 0.05, VISTA * 1.3); c.rotation.order = "YXZ"; return c; };
-    const camInterna = nova(70); jogador.grupo.add(camInterna); camInterna.position.copy(cockpit.olho);
-    const camCapo = nova(68); jogador.grupo.add(camCapo); camCapo.position.set(0.4, jogador.perfil.capo + 0.35, 0);
-    const camPara = nova(72); jogador.grupo.add(camPara); camPara.position.set(jogador.perfil.L / 2 + 0.1, 0.45, 0);
+    const camInterna = nova(70), camCapo = nova(68), camPara = nova(72);
+    function trocarVeiculo(modelo, cor) {
+      if (jogador) {
+        scene.remove(jogador.grupo);
+        cockpit.descartar();
+        Object.values(jogador.mats).forEach((m) => m.dispose());   // materiais de luz só deste veículo
+        jogador.grupo.traverse((o) => { if (o.geometry && !o.isCamera) o.geometry.dispose(); });
+      }
+      jogador = MD.criarVeiculo(carroceria(modelo), cor || op.cor || "#c0392b", { jogador: true, proprios: true });
+      scene.add(jogador.grupo);
+      cockpit = jogador.moto ? Cockpit.criarMoto(jogador, q) : Cockpit.criar(jogador, q);
+      const p = jogador.perfil;
+      farol.position.set(jogador.moto ? p.xFarol + 0.05 : p.L / 2 - 0.1, jogador.moto ? p.yFarol : 0.75, 0);
+      farol.target.position.set(25, -1.2, 0);
+      luzRe.position.set(-p.L / 2 - 0.4, 0.8, 0);
+      jogador.grupo.add(farol, farol.target, luzRe, camInterna, camCapo, camPara);
+      camInterna.position.copy(cockpit.olho);
+      if (jogador.moto) camCapo.position.set(p.gb[0] + 0.1, p.gb[1] + 0.12, 0);
+      else camCapo.position.set(Math.min(0.4, p.xPB - 0.1), p.capo + 0.35, 0);
+      camPara.position.set(p.L / 2 + 0.1, jogador.moto ? p.r + 0.15 : 0.45, 0);
+      inclinacao = 0;
+      return jogador;
+    }
+    trocarVeiculo(op.modelo || "hatch", op.cor);
     const camFora = nova(60), camLonge = nova(55), camAerea = nova(55), camCinema = nova(45);
     const CAMERAS = [
       { id: "interna", nome: "Interna (motorista)", cam: camInterna },
@@ -454,7 +568,7 @@
       estrelasMat.opacity = Math.max(0, noite - 0.3);
       matsPredio.forEach((m) => (m.emissiveIntensity = noite * 1.1));
       matLampada.emissiveIntensity = noite > 0.5 ? 2.5 : 0;
-      M.postos.forEach((p) => p.luzMat && (p.luzMat.emissiveIntensity = noite > 0.5 ? 2.5 : 0.6));
+      M.postos.concat(M.hoteis).forEach((p) => p.luzMat && (p.luzMat.emissiveIntensity = noite > 0.5 ? 2.5 : 0.6));
       return noite;
     }
 
@@ -467,7 +581,16 @@
       ceuPelaHora(hora, c.x, c.z);
       // carro do jogador
       jogador.grupo.position.set(c.x, 0, c.z);
+      jogador.grupo.rotation.order = "YZX";          // vira (y), depois arfagem (z) e rolagem (x) no próprio eixo do carro
       jogador.grupo.rotation.y = -c.ang;
+      if (!jogador.moto) { jogador.grupo.rotation.z = c.arfagem || 0; jogador.grupo.rotation.x = c.rolagem || 0; }
+      // moto deita na curva: tan(inclinação) = aceleração lateral / g
+      if (jogador.moto) {
+        const lat = (c.v * c.v / S.entreEixos) * Math.tan(c.direcao) * (c.derrapando ? 0.7 : 1);
+        const alvoInc = Math.max(-0.85, Math.min(0.85, Math.atan(lat / 9.8)));
+        inclinacao += (alvoInc - inclinacao) * Math.min(1, dt * 6);
+        jogador.grupo.rotation.x = inclinacao;
+      }
       jogador.pivos.forEach((pv) => (pv.rotation.y = -c.direcao));
       jogador.rodas.forEach((r) => (r.rotation.z = -c.giroRodas));
       const lz = c.luzes, aceso = lz.farol > 0;
@@ -486,6 +609,8 @@
       // trânsito e online
       sincronizar(trafego, "t");
       sincronizar(remotos || [], "r");
+      sincronizar(estado.estacionados || [], "h");     // carros parados no hotel (manobrista)
+      sincronizarGente(estado.gente || []);
       for (const [, o] of veiculos) {
         const m = o.estado;
         o.mats.lanterna.emissiveIntensity = m.freando ? 3 : noite > 0.4 ? 1 : 0.15;
@@ -518,7 +643,8 @@
       const vib = c.motorLigado ? 0.0012 + (c.rpm / 6000) * 0.0015 : 0;
       const fx = Math.cos(c.ang), fz = Math.sin(c.ang);
       camInterna.rotation.y = -PI / 2 - olhar.yaw - (estado.olharTras ? PI : 0);
-      camInterna.rotation.x = -0.1 + olhar.pitch;
+      camInterna.rotation.x = (cockpit.inclinacaoOlhar || -0.1) + olhar.pitch;
+      camInterna.rotation.z = jogador.moto ? inclinacao * 0.45 : 0;   // o piloto segura um pouco a cabeça na curva
       const inclina = Math.max(-1, Math.min(1, olhar.yaw / 1.5));
       camInterna.position.set(cockpit.olho.x + (Math.random() - 0.5) * (tremor * 0.08 + vib), cockpit.olho.y + (Math.random() - 0.5) * (tremor * 0.08 + vib), cockpit.olho.z + inclina * 0.12);
       camCapo.rotation.set(-0.04 + olhar.pitch, -PI / 2 - olhar.yaw - (estado.olharTras ? PI : 0), 0);
@@ -549,6 +675,7 @@
         camCinema.lookAt(c.x, 0.9, c.z);
       }
       jogador.grupo.visible = true;
+      if (jogador.moto) jogador.cabeca.visible = modo !== "interna";
     }
 
     // ---------- desenhar ----------
@@ -557,14 +684,14 @@
       quadro++;
       const cam = CAMERAS.find((c) => c.id === modo).cam;
       const interna = modo === "interna";
-      cockpit.grupo.visible = interna || modo === "perto" || modo === "longe" || modo === "cinema";
+      cockpit.grupo.visible = cockpit.moto || interna || modo === "perto" || modo === "longe" || modo === "cinema";
       if (interna) {
         // um retrovisor por quadro (economiza processamento)
         cockpit.espelhos.forEach((e) => (e.malha.visible = false));
         cockpit.tela.visible = false;
-        const e = cockpit.espelhos[quadro % 3];
-        renderer.setRenderTarget(e.rt); renderer.render(scene, e.cam);
-        if (carro.marcha === "R" && quadro % 2 === 0) { renderer.setRenderTarget(cockpit.rtRe); renderer.render(scene, cockpit.camRe); }
+        const e = cockpit.espelhos[quadro % cockpit.espelhos.length];
+        if (e) { renderer.setRenderTarget(e.rt); renderer.render(scene, e.cam); }
+        if (carro.marcha === "R" && !cockpit.moto && quadro % 2 === 0) { renderer.setRenderTarget(cockpit.rtRe); renderer.render(scene, cockpit.camRe); }
         cockpit.espelhos.forEach((e2) => (e2.malha.visible = true));
         cockpit.tela.visible = true;
         renderer.setRenderTarget(null);
@@ -574,9 +701,9 @@
     }
 
     return {
-      renderer, scene, CAMERAS, atualizar, renderizar, redimensionar, definirMarcador,
+      renderer, scene, CAMERAS, atualizar, renderizar, redimensionar, definirMarcador, trocarVeiculo,
       sacudir: (f) => (tremor = Math.min(1, tremor + f)),
-      cockpit, noite: () => noite,
+      get cockpit() { return cockpit; }, get jogador() { return jogador; }, noite: () => noite,
       info: () => ({ chamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }),
     };
   }

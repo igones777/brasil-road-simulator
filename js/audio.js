@@ -58,8 +58,9 @@
     const t = ctx.currentTime;
     const ligado = c.motorLigado && !amb.pausado;
     const giro = Math.max(0.3, c.rpm / 1000);
-    motorA.frequency.setTargetAtTime(giro * 30, t, 0.05);
-    motorB.frequency.setTargetAtTime(giro * 15, t, 0.05);
+    const tom = amb.tom || 1;   // muscle: ronco grave · moto: mais agudo
+    motorA.frequency.setTargetAtTime(giro * 30 * tom, t, 0.05);
+    motorB.frequency.setTargetAtTime(giro * 15 * tom, t, 0.05);
     filtro.frequency.setTargetAtTime(250 + giro * 180 + (c.acelerador || 0) * 600, t, 0.06);
     const abafado = amb.interna ? 0.75 : 1;
     gMotor.gain.setTargetAtTime(ligado ? (0.045 + (c.acelerador || 0) * 0.05 + giro * 0.004) * abafado : 0, t, 0.08);

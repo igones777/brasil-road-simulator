@@ -65,12 +65,40 @@ Para amigos **fora da sua casa**:
   - Painel com conta-giros, velocímetro, marcha, hodômetro e parcial, relógio, combustível, temperatura e luzes-espia (setas, farol, farol alto, freio de mão, bateria, motor, embreagem).
   - Volante que gira de verdade, alavanca do câmbio que se mexe no "H", freio de mão, 3 pedais animados, alavancas de seta e limpador, limpadores funcionando.
   - 3 retrovisores (são câmeras de verdade) e uma tela central com o GPS (vira câmera de ré em R).
+- **Garagem** (menu Esc → Garagem, ou na tela de Novo jogo): troque de veículo com ele parado. Cada um guarda o próprio combustível, danos e quilometragem.
+
+  | Veículo | Tipo | Marchas | 0–100 | Máxima |
+  |---|---|---|---|---|
+  | Hatch 1.0 (inspirado no Gol) | 🇧🇷 carro | 5 | ~14 s | ~155 km/h |
+  | Quadradinho 1.0 (inspirado no Uno) | 🇧🇷 carro | 5 | ~16 s | ~145 km/h |
+  | Besouro 1300 (inspirado no Fusca) | 🇧🇷 carro, valente na terra | 4 | ~23 s | ~126 km/h |
+  | Sedã clássico 4.1 (inspirado no Opala) | 🇧🇷 carro, 6 cilindros, ronco grave | 4 | ~8 s | ~184 km/h |
+  | Perua de carga (inspirada na Kombi) | 🇧🇷 carro, alta e lenta | 4 | ~35 s | ~108 km/h |
+  | Sedã japonês 2.0 (inspirado no Corolla) | 🇯🇵 carro | 6 | ~10 s | ~191 km/h |
+  | Mini italiano 1.4 (inspirado no Fiat 500) | 🇮🇹 carro | 5 | ~13 s | ~150 km/h |
+  | Picape americana V8 (inspirada na F-150) | 🇺🇸 carro, boa na terra | 6 | ~8 s | ~181 km/h |
+  | Hot hatch alemão 2.0 turbo (inspirado no Golf GTI) | 🇩🇪 esportivo | 6 | ~6 s | ~236 km/h |
+  | Esportivo japonês turbo (inspirado no Supra/Skyline) | 🇯🇵 esportivo, aerofólio | 6 | ~4,7 s | ~267 km/h |
+  | Cupê GT 2.0 Turbo | esportivo | 6 | ~5,5 s | ~255 km/h |
+  | Muscle V8 5.0 | esportivo (ronco grave, faixas, tomada no capô) | 6 | ~4,3 s | ~258 km/h |
+  | Superesportivo V10 | esportivo, motor central, 2 lugares | 6 | ~3,1 s | ~328 km/h |
+  | Street 160 | moto | 5 | ~13 s | ~127 km/h |
+  | Trail 300 | moto (quase não perde velocidade na terra) | 6 | ~9 s | ~158 km/h |
+  | Esportiva 1000 | moto com carenagem | 6 | ~3,1 s | ~300 km/h |
+
+  - Os esportivos têm mais aderência e menos arrasto. O conta-giros e o velocímetro mudam de escala conforme o veículo.
+  - Nas motos: visão de dentro do capacete com painel digital, GPS ao lado e 2 retrovisores de verdade. A moto deita nas curvas e as manetes de embreagem e freio se mexem. Bater forte derruba o piloto.
+  - Os carros são genéricos (nenhuma marca ou logotipo), só inspirados nos modelos. Na garagem ficam separados em nacionais, importados, esportivos e motos.
+  - Esportivos, motos e os carros novos também aparecem no trânsito e como hóspedes no hotel, e os amigos no online veem o veículo que você escolheu.
 - **Física:**
   - Motor com curva de torque, embreagem e câmbio manual de 5 marchas, ou automático.
   - O motor morre se você soltar a embreagem parado em marcha alta, ou segurando no freio.
   - Reduzir rápido demais passa do giro e estraga o motor. Marcha alta devagar fica sem força.
   - Direção mais pesada em alta velocidade e limite de aderência: fora do asfalto o carro escorrega mais e anda mais devagar.
   - Consumo em litros e temperatura do motor.
+  - Cada carro freia conforme o peso: de 100 a 0 km/h em ~39 m no superesportivo e em ~60 m na perua.
+  - Suspensão: a carroceria mergulha na freada, agacha na arrancada e inclina na curva (mais no Besouro e na perua, quase nada no superesportivo).
+  - O câmbio automático troca de marcha conforme o giro de cada motor.
 - **Luzes:** setas, alerta, faróis baixo/alto (iluminam de verdade à noite), luz de freio, luz de ré.
 - **Dia e noite:** 1 segundo = 1 minuto do jogo. Estrelas, pôr do sol, prédios e postes acesos.
 - **Trânsito:**
@@ -78,6 +106,10 @@ Para amigos **fora da sua casa**:
   - Mantêm distância (de você também), param no semáforo e dão preferência na rotatória.
   - Usam a seta, ultrapassam pela esquerda na pista dupla e voltam para a direita.
   - Mais movimento nos horários de pico.
+- **Pedestres e ciclistas:**
+  - Gente andando nas calçadas das cidades, que atravessa na faixa quando o sinal fecha para os carros.
+  - Ciclistas pedalando no acostamento das estradas, de 15 a 23 km/h. À noite tem menos gente.
+  - Atropelar alguém dá multa gravíssima triplicada e a ambulância é chamada.
 - **GPS:**
   - Rota pela rede de estradas, "na rotatória, pegue a 2ª saída", distância, tempo de chegada, limite e nome da estrada.
   - Recalcula quando você sai da rota e manda fazer o retorno quando o destino fica para trás.
@@ -93,6 +125,15 @@ Para amigos **fora da sua casa**:
 - **Trabalhos:** entrega, corrida de app, documentos e autopeças entre cidades.
   - Busque na vaga amarela do centro de entregas, estacione e puxe o freio de mão.
   - Leve até o destino no prazo. Batidas e atraso descontam do pagamento.
+  - Os trabalhos dependem do veículo: de moto só moto-táxi e documentos, de esportivo aparecem corridas Black.
+- **Motorista de app (Pop, Black e moto-táxi):** o passageiro sente o jeito de dirigir.
+  - Freada brusca, arrancada, curva rápida, excesso de velocidade, batida e multa geram reclamação e derrubam a nota.
+  - No fim ele dá de 1 a 5 estrelas: 5★ rende 20% de gorjeta e 4★ rende 8%. A média das últimas 30 é a sua nota no app.
+  - A corrida Black só aparece de esportivo e com nota 4,5 ou mais. O passageiro dela é mais exigente.
+- **Manobrista de hotel:** há um hotel em cada cidade (GPS → Hotéis, 🏨 no mapa). Pare no pátio e aperte F.
+  - Seu veículo fica na vaga do manobrista. O turno tem 4 carros de hóspedes, do hatch ao superesportivo.
+  - Na chegada, estacione o carro do hóspede na vaga indicada, puxe o freio de mão e desligue o motor. Na saída, busque o carro na vaga e leve até a portaria.
+  - Ganha R$ 25 por carro, com gorjeta para quem é rápido. Correr acima de 20 km/h tira a gorjeta, arranhão é descontado e sair com o carro do hóspede dá polícia e multa.
 - **Salvamento:**
   - Automático a cada 30 s e ao terminar um trabalho, além do botão "Salvar agora".
   - Fica no IndexedDB, com cópia no localStorage. "Continuar" volta exatamente de onde parou.
@@ -107,7 +148,7 @@ Para amigos **fora da sua casa**:
 Fica para depois, sem botão decorativo no jogo:
 - Mais cidades: Americana, Limeira, Piracicaba, Mogi Mirim/Guaçu, Araras, Rio Claro, São Carlos, Araraquara, Sumaré, Hortolândia, Indaiatuba, Jundiaí, São Paulo. Também a Anhanguera, a Bandeirantes e a Dom Pedro I.
 - Ruas internas das cidades, pedágios, viadutos e relevo (o mapa é plano).
-- Os 12 carros para comprar (concessionária), garagem 3D com personalização e placa Mercosul.
+- Concessionária (comprar os veículos com dinheiro do jogo; hoje a garagem é livre), garagem 3D com personalização e placa Mercosul.
 - Sair do carro e andar a pé.
 - Chuva, neblina e pista molhada. O limpador já funciona, mas ainda não há chuva.
 - Polícia que persegue, ambulância que pede passagem, oficinas e lojas de peças separadas.

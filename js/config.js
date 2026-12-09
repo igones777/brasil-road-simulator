@@ -36,7 +36,7 @@
   ];
   const OPCOES_PADRAO = {
     sensibilidade: 1.0, inverterY: false, recentrar: true,
-    automatico: false, graficos: "medio", volume: 0.7, vozGps: true, nome: "Motorista", cor: "#c0392b",
+    automatico: false, assistencia: true, graficos: "medio", volume: 0.7, vozGps: true, nome: "Motorista", cor: "#c0392b",
   };
 
   function padrao() {
@@ -82,5 +82,9 @@
   }
   const textoComTeclas = (cfg, texto) => texto.replace(/\{(\w+)\}/g, (m, id) => (cfg.teclas[id] ? nomeTecla(cfg.teclas[id]) : m));
 
-  global.Config = { ACOES, OPCOES_PADRAO, padrao, carregar, salvar, definirTecla, restaurar, acaoDaTecla, nomeTecla, textoComTeclas };
+  // Câmbio: "facil" (manual com embreagem automática), "manual" (completo) ou "auto"
+  const tipoCambio = (op) => (op.automatico ? "auto" : op.assistencia ? "facil" : "manual");
+  function definirCambio(op, tipo) { op.automatico = tipo === "auto"; op.assistencia = tipo === "facil"; }
+
+  global.Config = { tipoCambio, definirCambio, ACOES, OPCOES_PADRAO, padrao, carregar, salvar, definirTecla, restaurar, acaoDaTecla, nomeTecla, textoComTeclas };
 })(typeof window !== "undefined" ? window : globalThis);

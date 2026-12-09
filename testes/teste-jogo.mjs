@@ -18,7 +18,7 @@ const srv = createServer(async (q, r) => {
   try { const u = decodeURIComponent(q.url.split("?")[0]); const p = join(RAIZ, u === "/" ? "index.html" : u); const d = await readFile(p); r.writeHead(200, { "content-type": TIPOS[extname(p)] || "application/octet-stream" }); r.end(d); }
   catch { r.writeHead(404); r.end(); }
 }).listen(PORTA);
-const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--remote-debugging-port=" + DEPURA, "--user-data-dir=" + join(tmpdir(), "brs-cdp-" + Date.now()), "--no-first-run",
+const chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--mute-audio", "--remote-debugging-port=" + DEPURA, "--user-data-dir=" + join(tmpdir(), "brs-cdp-" + Date.now()), "--no-first-run",
   "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required", "--window-size=1280,720", "about:blank"], { stdio: "ignore" });
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -75,7 +75,7 @@ await passo("menu principal aparece", async () => {
 
 await passo("novo jogo: criação do motorista e entrada no mapa", async () => {
   await ev(`document.getElementById("mNovo").click()`);
-  await ev(`document.getElementById("nNome").value = "Igones"; document.getElementById("nCor").value = "#1f6fb2"; document.getElementById("nComecar").click()`);
+  await ev(`document.getElementById("nNome").value = "Igones"; document.getElementById("nCor").value = "#1f6fb2"; document.getElementById("nCambio").value = "manual"; document.getElementById("nComecar").click()`);
   for (let k = 0; k < 60; k++) { await espera(250); if (await ev(`!!(window.__jogo && __jogo.cena && !document.getElementById("hud").classList.contains("escondida"))`)) break; }
   checar(await ev(`!document.getElementById("hud").classList.contains("escondida")`), "HUD não apareceu");
   await espera(1500);
@@ -247,6 +247,61 @@ await passo("trabalho: aceitar, coletar e entregar (vaga + freio de mão)", asyn
   console.log("   pagamento R$ " + (depois - antes).toFixed(2) + " (oferta R$ " + t.pag + ")");
 });
 
+await passo("corrida de app: passageiro reclama da freada e dá nota", async () => {
+  const notas0 = await ev(`__jogo.J.app.notas.length`);
+  // corrida Pop entre dois centros de entrega
+  await ev(`(() => { const j = __jogo, M = j.M, o = M.vagas[0], d = M.vagas.find((v) => v.cidade !== o.cidade);
+    j.J.trabalho = { tipo: "corrida", nome: "Corrida de app · Pop", icone: "📱", item: "um passageiro", pagamento: 120, prazo: 400, fragil: 0.5, app: true, exigencia: 1, veiculos: ["carro"],
+      origem: M.vagas.indexOf(o), destino: M.vagas.indexOf(d), origemNome: o.lote.nome, destinoNome: d.lote.nome, etapa: "coletar", tempo: 0, danoInicio: 0, parado: 0 }; })()`);
+  const ir = (i) => ev(`(() => { const v = __jogo.M.vagas[${i}], c = __jogo.carro; Object.assign(c, { x: v.x, z: v.z, ang: v.ang, v: 0, freioMao: true }); })()`);
+  const t = await ev(`({ o: __jogo.J.trabalho.origem, d: __jogo.J.trabalho.destino })`);
+  await ir(t.o); await esperarSim(3.2);
+  checar(await ev(`__jogo.J.trabalho.etapa === "entregar" && !!__jogo.J.trabalho.av`), "passageiro não embarcou");
+  // freada brusca no meio da estrada
+  await ev(`(() => { const c = __jogo.carro, p = __jogo.M.pontoFaixa(__jogo.M.porId.zv1, 900, 1, 0); Object.assign(c, { x: p.x, z: p.z, ang: p.ang, v: 22, freioMao: false, marcha: "3", embreagem: false, motorLigado: true }); })()`);
+  await segurar("ArrowDown"); await esperarSim(1.5); await soltar("ArrowDown");
+  const nota = await ev(`__jogo.J.trabalho.av.nota`);
+  const falou = await ev(`__jogo.diag.eventos.some((e) => /^passageiro:/.test(e))`);
+  checar(nota < 5 && falou, "passageiro não reclamou da freada (nota " + nota + ")");
+  await foto("12b-corrida-app");
+  const antes = await ev(`__jogo.J.dinheiro`);
+  await ir(t.d); await esperarSim(3.2);
+  checar(!(await ev(`__jogo.J.trabalho`)) && (await ev(`__jogo.J.app.notas.length`)) === notas0 + 1, "corrida não terminou com nota");
+  console.log("   nota do passageiro: " + (await ev(`__jogo.J.app.notas.slice(-1)[0]`)) + "★ · pago R$ " + ((await ev(`__jogo.J.dinheiro`)) - antes).toFixed(2));
+});
+
+await passo("manobrista: turno no hotel, estacionar o carro do hóspede e voltar pro seu", async () => {
+  const meu = await ev(`__jogo.carro.modeloId`);
+  await ev(`(() => { const h = __jogo.M.hoteis[0], c = __jogo.carro; Object.assign(c, { x: h.entrada.x, z: h.entrada.z, ang: h.ang, v: 0, freioMao: true }); })()`);
+  await esperarSim(0.5);
+  checar((await ev(`__jogo.M.ondeEsta(__jogo.carro.x, __jogo.carro.z).tipo`)) === "hotel", "não está no hotel");
+  await apertar("KeyF"); await espera(200);
+  checar(await ev(`!!document.querySelector('[data-acao="comecarTurno"]')`), "painel do hotel sem botão de turno");
+  await foto("12c-hotel-painel");
+  await ev(`document.querySelector('[data-acao="comecarTurno"]').click()`);
+  checar(await ev(`!!(__jogo.manobra && __jogo.manobra.atual)`), "turno não começou");
+  await ev(`__jogo.trocarCamera(3)`);
+  await esperarSim(0.5);
+  await foto("12d-hotel-manobrista");
+  const din0 = await ev(`__jogo.J.dinheiro`);
+  // faz 2 serviços: põe o carro no alvo, freio de mão, motor desligado
+  for (let k = 0; k < 2; k++) {
+    const tipo = await ev(`__jogo.manobra.atual.tipo`);
+    await ev(`(() => { const a = __jogo.manobra.atual.alvo, c = __jogo.carro; Object.assign(c, { x: a.x, z: a.z, ang: a.ang, v: 0, freioMao: true, motorLigado: false }); })()`);
+    await esperarSim(2);
+    checar((await ev(`__jogo.manobra.feitos`)) === k + 1, "serviço " + (k + 1) + " (" + tipo + ") não concluiu");
+    console.log("   serviço " + (k + 1) + ": " + tipo);
+  }
+  checar((await ev(`__jogo.J.dinheiro`)) > din0, "não pagou o manobrista");
+  // salvar no meio do turno guarda o SEU carro
+  checar((await ev(`__jogo.fotografar().carro.modelo`)) === meu, "salvou o carro do hóspede");
+  await ev(`__jogo.encerrarTurno("largou")`);
+  const vf = await ev(`(() => { const v = __jogo.M.hoteis[0].vagaFunc, c = __jogo.carro; return { modelo: c.modeloId, d: Math.hypot(c.x - v.x, c.z - v.z) }; })()`);
+  checar(!(await ev(`__jogo.manobra`)) && vf.modelo === meu && vf.d < 0.5, "não voltou pro próprio carro: " + JSON.stringify(vf));
+  await ev(`__jogo.trocarCamera(0)`);
+  console.log("   ganho no turno: R$ " + ((await ev(`__jogo.J.dinheiro`)) - din0).toFixed(2));
+});
+
 await passo("guincho leva ao posto e cobra", async () => {
   const antes = await ev(`__jogo.J.dinheiro`);
   await ev(`__jogo.chamarGuincho()`);
@@ -258,8 +313,10 @@ await passo("salvar, recarregar a página e continuar", async () => {
   await ev(`(() => { const c = __jogo.carro, M = __jogo.M, p = M.pontoFaixa(M.porId.pj, 900, -1, 0); Object.assign(c, { x: p.x, z: p.z, ang: p.ang, v: 0 }); })()`);
   const antes = await ev(`({ x: __jogo.carro.x, d: __jogo.J.dinheiro })`);
   await ev(`(async () => { const J = __jogo.J, c = __jogo.carro; J.carro = { x: c.x, z: c.z, ang: c.ang, marcha: c.marcha, combustivel: c.combustivel, odometro: c.odometro, dano: c.dano, danoMotor: c.danoMotor, freioMao: c.freioMao, motorLigado: false }; return Salvar.gravar(J); })()`);
+  await ev(`window.__paginaVelha = true`);
   await cdp("Page.navigate", { url: `http://127.0.0.1:${PORTA}/?teste&pular=2` });
-  await espera(2500);
+  // espera a página nova de verdade (senão o clique pode cair na página antiga, que ainda está aberta)
+  await aguardar(A, `!window.__paginaVelha && !!(document.getElementById("mContinuar") && !document.getElementById("mContinuar").disabled)`, 30).catch(() => {});
   checar(!(await ev(`document.getElementById("mContinuar").disabled`)), "Continuar desabilitado");
   await ev(`document.getElementById("mContinuar").click()`);
   await aguardar(A, `!!(window.__jogo && __jogo.carro && !document.getElementById("hud").classList.contains("escondida"))`);
