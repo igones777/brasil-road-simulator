@@ -17,6 +17,7 @@
   const ILHA = 9;          // canteiro central da rotatória
   const ANEL = 13.5;       // raio da faixa de quem circula na rotatória
   const PASSO = 6;         // distância entre pontos da estrada (m)
+  const CALCADA = 3.0;     // largura da calçada nas ruas e trechos urbanos
 
   const CIDADES = [
     { id: "an", nome: "Artur Nogueira", lat: -22.5727, lon: -47.1727, porte: 1 },
@@ -76,7 +77,7 @@
       ESCALA, LW, ACOST, R_ROT, ILHA, ANEL,
       cidades: [], estradas: [], porId: {},
       predios: [], campos: [], arvores: [], placas: [], radares: [], postos: [], lotes: [], vagas: [], hoteis: [],
-      semaforos: [], postes: [], estacionados: [], caixas: [], circulos: [], reservas: [],
+      semaforos: [], postes: [], estacionados: [], caixas: [], circulos: [], reservas: [], ruas: [], empresas: [], plaquinhas: [],
       limites: null,
     };
 
@@ -156,7 +157,22 @@
       const l = M.localizar(x, z, 2);
       let f = l ? l.dist - l.e.hw : 999;
       for (const c of M.cidades) f = Math.min(f, Math.hypot(c.x - x, c.z - z) - R_ROT);
+      const r = M.localizarRua(x, z);
+      if (r) f = Math.min(f, r.dist - r.e.hw - CALCADA);
       return f;
+    };
+    // rua da cidade mais próxima (as ruas são retas: projeta direto no segmento)
+    M.localizarRua = function (x, z) {
+      let melhor = null;
+      for (const r of M.ruas) {
+        const dx = x - r.x0, dz = z - r.z0, lon = dx * r.tx + dz * r.tz;
+        if (lon < -3 || lon > r.L + r.balao.r + 3) continue;
+        const lat = dx * r.nx + dz * r.nz;
+        let dist = Math.abs(lat);
+        if (lon > r.L) dist = Math.max(0, Math.hypot(x - r.balao.x, z - r.balao.z) - (r.balao.r - r.hw));   // no balão de retorno
+        if (!melhor || dist < melhor.dist) melhor = { e: r, s: Math.max(0, Math.min(r.L, lon)), lat, dist, rua: true };
+      }
+      return melhor;
     };
     M.pontoEm = function (e, s) {
       const pts = e.pts;
@@ -322,6 +338,141 @@
     }
     M.placas.forEach((p) => reservar(p.x, p.z, 2));
 
+    // ---------- ruas das cidades: saem da rodovia, têm calçada e terminam num balão de retorno ----------
+    const NOMES_RUA = ["Rua XV de Novembro", "Rua Sete de Setembro", "Av. Brasil", "Rua Tiradentes", "Rua Dom Pedro II", "Rua das Flores", "Av. Independência",
+      "Rua São Paulo", "Rua Santos Dumont", "Rua José Bonifácio", "Rua Rui Barbosa", "Rua Treze de Maio", "Rua Floriano Peixoto", "Rua Duque de Caxias",
+      "Rua Marechal Deodoro", "Rua Campos Sales", "Av. Santa Isabel", "Rua Barão do Rio Branco", "Rua Quintino Bocaiúva", "Rua Bento Gonçalves",
+      "Rua Padre Anchieta", "Rua General Osório", "Av. Ipiranga", "Rua Visconde de Mauá", "Rua Princesa Isabel", "Rua Benjamin Constant", "Rua Cel. Silva Teles", "Rua do Comércio"];
+    let nRua = 0;
+    const longeDeRuas = (x, z, folga) => { const q = M.localizarRua(x, z); return !q || q.dist > folga; };
+    for (const c of M.cidades) {
+      let nomes = NOMES_RUA.slice().sort(() => rand() - 0.5), usados = 0;
+      for (const ref of c.estradas) {
+        const e = ref.e;
+        for (let d = 75, k = 0; d < c.urbano - 45; d += 70 + rand() * 40, k++) {
+          for (const lado of (c.porte >= 2 ? [1, -1] : [k % 2 ? 1 : -1])) {
+            const s0 = ref.ponta === "ini" ? d : e.L - d;
+            if (M.semaforos.some((sm) => sm.e === e && Math.abs(sm.s - s0) < 30)) continue;
+            const q = M.pontoEm(e, s0);
+            const tx = q.nx * lado, tz = q.nz * lado, x0 = q.x + tx * e.hw, z0 = q.z + tz * e.hw;
+            const L = 95 + rand() * 55 + c.porte * 22;
+            let ok = true;
+            for (let t = 6; t <= L + 10 && ok; t += 6) {
+              const x = x0 + tx * t, z = z0 + tz * t;
+              const l = M.localizar(x, z, 2);
+              if (l && l.e !== e && l.dist < l.e.hw + 10) ok = false;                     // cruza outra rodovia
+              else if (l && l.e === e && t > 12 && l.dist < e.hw + 4) ok = false;         // volta para a mesma
+              else if (M.cidades.some((cc) => Math.hypot(cc.x - x, cc.z - z) < R_ROT + 12)) ok = false;
+              else if (!livre(x, z, 6)) ok = false;                                         // posto, hotel, placas...
+              else if (!longeDeRuas(x, z, 16)) ok = false;
+            }
+            if (!ok) continue;
+            const nx = -tz, nz = tx, pts = [];
+            for (let t = 0; t <= L + 0.01; t += Math.min(PASSO, L - t || PASSO)) { pts.push({ x: x0 + tx * t, z: z0 + tz * t, s: t, tx, tz, nx, nz }); if (L - t < 1e-6) break; }
+            if (pts[pts.length - 1].s < L - 0.01) pts.push({ x: x0 + tx * L, z: z0 + tz * L, s: L, tx, tz, nx, nz });
+            const nome = nomes[usados++ % nomes.length];
+            const rua = { id: "r" + nRua++, tipo: "rua", nome, sigla: "", cidade: c, A: c, B: c, e0: e, s0, lado, x0, z0, tx, tz, nx, nz, pts, L,
+              faixas: 1, med: 0, hwPista: 3.3, hw: 3.6, vel: 40, curva: 0,
+              balao: { x: x0 + tx * (L + 6), z: z0 + tz * (L + 6), r: 9 } };
+            M.ruas.push(rua);
+            for (let t = 0; t <= L; t += 8) reservar(x0 + tx * t, z0 + tz * t, rua.hw + CALCADA);
+            reservar(rua.balao.x, rua.balao.z, rua.balao.r + CALCADA);
+            // placa com o nome da rua na esquina e postes dos dois lados
+            M.plaquinhas.push({ x: x0 + tx * 3 + nx * (rua.hw + 1.2), z: z0 + tz * 3 + nz * (rua.hw + 1.2), ang: Math.atan2(tz, tx), nome });
+            for (let t = 20, i = 0; t < L; t += 34, i++) {
+              const ld = i % 2 ? 1 : -1, off = rua.hw + 1.1;
+              M.postes.push({ x: x0 + tx * t + nx * off * ld, z: z0 + tz * t + nz * off * ld, ang: Math.atan2(-nz * ld, -nx * ld) });
+            }
+          }
+        }
+      }
+    }
+    M.plaquinhas.forEach((p) => M.circulos.push({ x: p.x, z: p.z, r: 0.12, tipo: "placa" }));
+
+    // ---------- delegacia, empresas e o marco de cada cidade (na beira das ruas) ----------
+    // nomes próprios do jogo, inspirados nos tipos de empresa que todo mundo conhece
+    const EMPRESAS = [
+      { cat: "mercado", nome: "Supermercado Bom Preço", comp: 34, larg: 20, alt: 7, cor: 0xe9e4d8, letra: "#ffe600", fundo: "#0f7a3a" },
+      { cat: "lanche", nome: "Mega Burguer", comp: 16, larg: 12, alt: 5, cor: 0xf2e2c4, letra: "#ffd200", fundo: "#c8161d" },
+      { cat: "banco", nome: "Banco Paulistano", comp: 16, larg: 12, alt: 8, cor: 0xd9dde3, letra: "#ffffff", fundo: "#0d3c8c" },
+      { cat: "farmacia", nome: "Drogaria Saúde+", comp: 14, larg: 11, alt: 5, cor: 0xf4f4f4, letra: "#ffffff", fundo: "#0a8f4c" },
+      { cat: "loja", nome: "Magazine Popular", comp: 24, larg: 15, alt: 8, cor: 0xe8e8ec, letra: "#ffffff", fundo: "#1b4fbf" },
+      { cat: "padaria", nome: "Padaria Pão Quente", comp: 13, larg: 10, alt: 5, cor: 0xf3dfb5, letra: "#5a2d0c", fundo: "#f6c453" },
+      { cat: "pecas", nome: "Auto Peças Nacional", comp: 18, larg: 12, alt: 6, cor: 0xcfcfcf, letra: "#ffffff", fundo: "#e0601b" },
+      { cat: "academia", nome: "Academia Força Total", comp: 18, larg: 12, alt: 7, cor: 0x3a3a3f, letra: "#111111", fundo: "#ffcc00" },
+    ];
+    const MARCOS = {
+      an: { cat: "ceramica", nome: "Cerâmica Nogueirense", comp: 40, larg: 22, alt: 9, cor: 0xb5653a, letra: "#ffffff", fundo: "#7a3418" },
+      co: { cat: "usina", nome: "Usina de Açúcar e Etanol", comp: 46, larg: 24, alt: 12, cor: 0xc8c2b4, letra: "#ffffff", fundo: "#2f7d32" },
+      pa: { cat: "refinaria", nome: "Refinaria de Petróleo", comp: 50, larg: 30, alt: 8, cor: 0xb9bec6, letra: "#ffffff", fundo: "#0e5c2f" },
+      ca: { cat: "shopping", nome: "Shopping Campinas", comp: 52, larg: 30, alt: 14, cor: 0xe9e9ee, letra: "#ffffff", fundo: "#7a1fa2" },
+      ho: { cat: "flores", nome: "Cooperativa de Flores", comp: 40, larg: 22, alt: 7, cor: 0xf4ecdc, letra: "#ffffff", fundo: "#c2185b" },
+      ja: { cat: "fabrica", nome: "Fábrica de Bebidas", comp: 46, larg: 26, alt: 11, cor: 0xd5d8dc, letra: "#ffffff", fundo: "#b71c1c" },
+    };
+    // lote na beira de uma rua: s ao longo dela, lado ±1
+    function lote(rua, s, lado, def, recuo) {
+      const off = rua.hw + CALCADA + 1.5 + (recuo || 0) + def.larg / 2;
+      const x = rua.x0 + rua.tx * s + rua.nx * off * lado, z = rua.z0 + rua.tz * s + rua.nz * off * lado;
+      const raio = Math.hypot(def.comp, def.larg) / 2;
+      if (!livre(x, z, raio * 0.75)) return null;
+      const ql = M.localizar(x, z, 2);
+      if (ql && ql.dist < ql.e.hw + raio * 0.6 + 4) return null;
+      const qr = M.localizarRua(x, z);
+      if (qr && qr.e !== rua && qr.dist < qr.e.hw + raio * 0.6 + 3) return null;
+      // frente virada para a rua (-r aponta para a calçada)
+      const rx = rua.nx * lado, rz = rua.nz * lado;
+      return { x, z, ang: Math.atan2(rua.tz, rua.tx), rx, rz, raio };
+    }
+    for (const c of M.cidades) {
+      const ruas = M.ruas.filter((r) => r.cidade === c).sort((a, b) => b.L - a.L);
+      if (!ruas.length) continue;
+      const lista = [{ cat: "delegacia", nome: "Delegacia de Polícia", comp: 22, larg: 13, alt: 7, cor: 0xeef1f6, letra: "#ffffff", fundo: "#14306b" }];
+      if (MARCOS[c.id]) lista.push(MARCOS[c.id]);
+      const sorteio = EMPRESAS.slice().sort(() => rand() - 0.5).slice(0, 2 + c.porte);
+      lista.push(...sorteio);
+      let iRua = 0;
+      for (const def of lista) {
+        let colocado = null;
+        for (let t = 0; t < 24 && !colocado; t++) {
+          const rua = ruas[(iRua + t) % ruas.length];
+          const s = Math.min(rua.L - def.comp / 2 - 4, 22 + def.comp / 2 + rand() * Math.max(1, rua.L - def.comp - 30));
+          if (s < def.comp / 2 + 10) continue;
+          const lado = rand() < 0.5 ? 1 : -1;
+          const q = lote(rua, s, lado, def, def.cat === "delegacia" ? 6 : def.comp > 30 ? 6 : 2);
+          if (q) colocado = { rua, s, lado, q };
+        }
+        iRua++;
+        if (!colocado) continue;
+        const { rua, s, lado, q } = colocado;
+        const emp = Object.assign({}, def, { cidade: c, rua, s, lado, x: q.x, z: q.z, ang: q.ang, rx: q.rx, rz: q.rz });
+        emp.predio = caixa({ tipo: "empresa", x: q.x, z: q.z, ang: q.ang, comp: def.comp, larg: def.larg, alt: def.alt });
+        const nRes = M.reservas.length;
+        reservar(q.x, q.z, q.raio * 0.8);
+        // delegacia: duas viaturas paradas na frente (no recuo)
+        if (def.cat === "delegacia") for (const a of [-4, 3]) {
+          const vx = q.x - q.rx * (def.larg / 2 + 3) + rua.tx * a, vz = q.z - q.rz * (def.larg / 2 + 3) + rua.tz * a;
+          M.estacionados.push({ x: vx, z: vz, ang: q.ang, modelo: "sedan", cor: "#f4f4f4", giroflex: "policia" });
+          caixa({ tipo: "carro", x: vx, z: vz, ang: q.ang, comp: 4.5, larg: 1.85, alt: 1.4, invisivel: true });
+        }
+        // marcos: tanques, chaminés e o moinho ficam atrás do prédio (e também batem)
+        const atras = (d, lat) => ({ x: q.x + q.rx * (def.larg / 2 + d) + rua.tx * lat, z: q.z + q.rz * (def.larg / 2 + d) + rua.tz * lat });
+        const ex = [];
+        if (def.cat === "refinaria") { for (const l of [-16, -5, 6]) ex.push(Object.assign(atras(8, l), { tipo: "tanque", r: 4.6, h: 9 })); ex.push(Object.assign(atras(7, 17), { tipo: "tocha", r: 0.8, h: 30 })); }
+        if (def.cat === "usina") { ex.push(Object.assign(atras(5, -12), { tipo: "chamine", r: 1.3, h: 30 }), Object.assign(atras(5, -6), { tipo: "chamine", r: 1.3, h: 26 }), Object.assign(atras(8, 10), { tipo: "tanque", r: 4, h: 10 })); }
+        if (def.cat === "ceramica") ex.push(Object.assign(atras(4, 12), { tipo: "chamine", r: 1.5, h: 22, tijolo: true }));
+        if (def.cat === "fabrica") for (const l of [-12, -5, 2]) ex.push(Object.assign(atras(6, l), { tipo: "silo", r: 2.8, h: 14 }));
+        if (def.cat === "flores") ex.push(Object.assign(atras(8, 13), { tipo: "moinho", r: 3, h: 15 }));
+        for (const o of ex) {
+          if (!M.reservas.slice(0, nRes).every((r) => Math.hypot(r.x - o.x, r.z - o.z) > r.r + o.r * 0.5)) continue;   // ignora o próprio prédio
+          if (M.localizar(o.x, o.z, 2) && M.localizar(o.x, o.z, 2).dist < M.localizar(o.x, o.z, 2).e.hw + o.r + 2) continue;
+          reservar(o.x, o.z, o.r + 3);
+          M.circulos.push({ x: o.x, z: o.z, r: o.r, tipo: "predio" });
+          (emp.extras = emp.extras || []).push(o);
+        }
+        M.empresas.push(emp);
+      }
+    }
+
     // ---------- postes de luz (zonas urbanas) ----------
     for (const e of M.estradas) {
       for (let s = 15; s < e.L; s += 40) {
@@ -418,6 +569,9 @@
         const cid = M.cidades.find((cc) => Math.hypot(cc.x - x, cc.z - z) < cc.urbano);
         return { tipo: "estrada", loc: l, e: l.e, s: l.s, asfalto: true, acostamento: l.dist > l.e.hwPista, contramao: l.e.faixas === 1 ? null : null, cidade: cid };
       }
+      const lr = M.localizarRua(x, z);
+      if (lr && lr.dist <= lr.e.hw + 0.4) return { tipo: "rua", rua: lr.e, loc: lr, s: lr.s, asfalto: true, cidade: lr.e.cidade };
+      if (lr && lr.dist <= lr.e.hw + CALCADA) return { tipo: "calcada", rua: lr.e, asfalto: true, cidade: lr.e.cidade };
       const cid = M.cidades.find((cc) => Math.hypot(cc.x - x, cc.z - z) < cc.urbano);
       return { tipo: "terra", asfalto: false, cidade: cid, loc: l };
     };
@@ -434,5 +588,5 @@
     return tt < 26 ? "verde" : tt < 30 ? "amarelo" : "vermelho";
   }
 
-  global.Mapa = { criar, estadoSemaforo, CIDADES, ESTRADAS, xy };
+  global.Mapa = { criar, estadoSemaforo, CIDADES, ESTRADAS, xy, CALCADA };
 })(typeof window !== "undefined" ? window : globalThis);

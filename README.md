@@ -25,30 +25,37 @@ Para amigos **fora da sua casa**:
 
 ## Controles (todos podem ser trocados em Configurações)
 
-| Tecla | Ação |
+Há dois perfis prontos em **Configurações → Teclas**: **WASD** (o padrão) e **Setas** (o esquema antigo). As teclas de dirigir e as de andar a pé são separadas: a mesma tecla pode fazer uma coisa no carro e outra a pé.
+
+| Dirigindo | WASD | Setas |
+|---|---|---|
+| Acelerar / frear | W / S | ↑ / ↓ |
+| Volante | A / D | ← / → |
+| Embreagem (segurar) | Q | Q |
+| Subir / reduzir marcha (com embreagem) | R / F | E / W |
+| Marcha à ré (com embreagem) | X | R |
+| Ligar / desligar o motor | ↑ | I |
+| Freio de mão | Espaço | Espaço |
+| Seta esquerda / direita · pisca-alerta | G / H · J | Z / X · B |
+| Faróis / farol alto | L / K | L / K |
+| Buzina (segurar) · limpador | B · P | H · P |
+| Olhar para trás (segurar) | C | V |
+| Interagir (posto, entrega, hotel) | Enter | F |
+
+| A pé | Tecla |
 |---|---|
-| ↑ / ↓ | Acelerar / frear |
-| ← / → | Volante |
-| **Q** (segurar) | Embreagem |
-| **Q + E** | Subir marcha (N → 1 → 2 … 5) |
-| **Q + W** | Reduzir marcha (… 2 → 1 → N) |
-| **Q + R** | Marcha à ré (com o carro parado) |
-| I | Ligar/desligar o motor (segure Q ou deixe em N) |
-| Espaço | Freio de mão |
-| Z / X | Seta esquerda / direita (desliga sozinha depois da curva) |
-| B | Pisca-alerta |
-| L / K | Faróis / farol alto |
-| H (segurar) | Buzina |
-| P | Limpador (desligado → lento → rápido) |
-| C ou 1–7 | Trocar câmera: interna, capô, para-choque, atrás, atrás longe, cinematográfica, aérea |
-| V (segurar) | Olhar para trás |
-| Mouse | Olhar em volta (clique para travar; duplo clique centraliza) |
-| G | GPS: escolher destino |
-| M | Mapa grande (clique numa cidade para traçar a rota) |
-| J | Trabalhos |
-| F | Interagir (abastecer/oficina no posto) |
-| O | Som liga/desliga |
-| Esc | Pausa (salvar, guincho, configurações, estatísticas) |
+| Andar (em relação à câmera) | W A S D (as setas também: ↑ ↓ andam, ← → giram a câmera) |
+| Correr (segurar) · pular | Shift · Espaço |
+| Olhar em volta | Mouse |
+
+| Nos dois | WASD | Setas |
+|---|---|---|
+| Entrar / sair do veículo (a porta abre) | E | T |
+| Trocar câmera / visão | V | C |
+| Mapa · GPS · trabalhos | M · N · U | M · G · J |
+| Som · pausa | O · Esc | O · Esc |
+
+Mouse: olhar em volta (clique para travar; duplo clique centraliza). De dentro do carro dá para virar a cabeça até o banco de trás. As teclas 1–7 escolhem a câmera direto.
 
 **Controle (gamepad/volante):** RT acelera, LT freia, analógico esquerdo vira, LB embreagem, A sobe, X reduz, B ré, Y câmera, RB freio de mão, Start pausa.
 
@@ -61,7 +68,18 @@ Para amigos **fora da sua casa**:
   - Estradas Holambra–Artur Nogueira, Jaguariúna–Holambra e Paulínia–Jaguariúna.
   - Rotatória com monumento em cada cidade, prédios (acesos à noite), canaviais, laranjais, eucaliptais e pastos.
   - Placas de direção com distâncias, limites de velocidade, "bem-vindo", radares, semáforos com faixa de pedestre e postes de luz.
-- **Carro com interior:**
+  - **Ruas dentro das cidades** (2 a 16 por cidade), com nome de verdade nas placas verdes da esquina (Rua XV de Novembro, Av. Brasil…). Saem da rodovia, têm calçada, postes, faixa amarela e terminam num balão de retorno. Limite de 40 km/h. Têm trânsito próprio: os carros sobem, fazem a volta no balão e descem.
+  - **Delegacia de Polícia** em cada cidade (viaturas paradas com giroflex, mastro com a bandeira, "190"), 🚓 no mapa.
+  - **Empresas** nas ruas: supermercado, lanchonete, banco, farmácia, magazine, padaria, autopeças e academia, com nomes do jogo (Supermercado Bom Preço, Mega Burguer, Banco Paulistano…). Não usamos marcas registradas de verdade.
+  - **Marco de cada cidade:** cerâmica com chaminé (Artur Nogueira), usina de açúcar e etanol (Cosmópolis), refinaria com tanques e tocha (Paulínia), shopping (Campinas), cooperativa de flores com moinho que gira (Holambra) e fábrica de bebidas com silos (Jaguariúna).
+- **Carro com interior (diferente em cada carro):**
+  - Cada modelo tem cor de painel, forro e bancos próprios: tecido listrado no hatch, xadrez no hot hatch, couro caramelo no Besouro, banco inteiriço vinho no clássico.
+  - Os bancos podem ser normais, concha (esportivos) ou inteiriços (clássico e perua), e o painel pode ter friso de madeira, alumínio ou carbono.
+  - Os volantes também mudam: fino de dois raios nos antigos, esportivo de 3 raios com marca vermelha, e quase deitado na perua (o motorista senta lá na frente).
+  - Os quadros de instrumentos são de quatro tipos: clássico com aros cromados (só velocímetro nos carros simples), normal, esportivo com luz de troca de marcha e digital (esportivo japonês e superesportivo).
+  - Nos carros antigos não há tela no painel: o GPS fica num suporte de ventosa e o console tem um toca-fitas.
+  - Mãos do motorista no volante ("10 e 2"), que acompanham o giro e trocam de pegada nas curvas fechadas.
+  - Banco de trás no mesmo tecido da frente, tapetes, quebra-sóis, luz de teto, porta-luvas, cintos, e portas com maçaneta, alto-falante, bolsa e manivela (antigos) ou botões do vidro elétrico.
   - Painel com conta-giros, velocímetro, marcha, hodômetro e parcial, relógio, combustível, temperatura e luzes-espia (setas, farol, farol alto, freio de mão, bateria, motor, embreagem).
   - Volante que gira de verdade, alavanca do câmbio que se mexe no "H", freio de mão, 3 pedais animados, alavancas de seta e limpador, limpadores funcionando.
   - 3 retrovisores (são câmeras de verdade) e uma tela central com o GPS (vira câmera de ré em R).
@@ -99,6 +117,11 @@ Para amigos **fora da sua casa**:
   - Cada carro freia conforme o peso: de 100 a 0 km/h em ~39 m no superesportivo e em ~60 m na perua.
   - Suspensão: a carroceria mergulha na freada, agacha na arrancada e inclina na curva (mais no Besouro e na perua, quase nada no superesportivo).
   - O câmbio automático troca de marcha conforme o giro de cada motor.
+  - **Tração** de cada carro: dianteira (hatch, sedã…), traseira (Besouro, clássico, muscle, esportivo japonês…) ou integral (superesportivo). Ela limita a arrancada, e os pneus cantam quando patinam.
+  - **Batidas:** batida fora do centro faz o carro rodar e deslizar. O carro atingido é empurrado e gira (os leves vão mais longe que caminhão e ônibus), depois volta devagar para a faixa com o pisca-alerta. Voam pedaços de lataria, vidro e faíscas. Moto atingida cai com o piloto, e na sua moto você cai e fica no chão uns segundos.
+- **A pé:** pare o veículo e aperte E (T no perfil Setas). O freio de mão é puxado sozinho, a porta do motorista abre (com som do trinco e da batida ao fechar) e você sai. O personagem tem joelhos, cotovelos, mãos, pés e cabeça que acompanha o olhar. Anda para onde a câmera aponta, anda de lado, corre inclinando o corpo, pula e faz barulho de passos. Visões em 1ª, 2ª e 3ª pessoa. Anda e corre pelas calçadas, esbarra em prédios, postes e carros, e um carro rápido te derruba. O trânsito para para você passar. Não dá para sair durante o turno de manobrista.
+- **Sons:** cada motor tem a sua voz: o Besouro e a perua batidos e roucos, o clássico de 6 cilindros, o V8 borbulhando, o assobio do turbo nos esportivos e o V10 gritando. Há também chiado de freio, portas, passos, passarinhos de dia e grilos à noite.
+- **Gráficos:** Básico, Médio, Alto e Ultra. No Alto e no Ultra os carros têm reflexos (pintura, cromados e vidros) e tudo faz sombra. O Ultra tem sombras mais nítidas e vista mais longe. Trocar no meio do jogo salva, recarrega e continua de onde parou.
 - **Luzes:** setas, alerta, faróis baixo/alto (iluminam de verdade à noite), luz de freio, luz de ré.
 - **Dia e noite:** 1 segundo = 1 minuto do jogo. Estrelas, pôr do sol, prédios e postes acesos.
 - **Trânsito:**
@@ -147,9 +170,8 @@ Para amigos **fora da sua casa**:
 
 Fica para depois, sem botão decorativo no jogo:
 - Mais cidades: Americana, Limeira, Piracicaba, Mogi Mirim/Guaçu, Araras, Rio Claro, São Carlos, Araraquara, Sumaré, Hortolândia, Indaiatuba, Jundiaí, São Paulo. Também a Anhanguera, a Bandeirantes e a Dom Pedro I.
-- Ruas internas das cidades, pedágios, viadutos e relevo (o mapa é plano).
+- Cruzamentos entre as ruas da cidade e GPS por dentro delas, pedágios, viadutos e relevo (o mapa é plano).
 - Concessionária (comprar os veículos com dinheiro do jogo; hoje a garagem é livre), garagem 3D com personalização e placa Mercosul.
-- Sair do carro e andar a pé.
 - Chuva, neblina e pista molhada. O limpador já funciona, mas ainda não há chuva.
 - Polícia que persegue, ambulância que pede passagem, oficinas e lojas de peças separadas.
 
@@ -162,7 +184,8 @@ js/config.js             teclas e opções       js/config-ui.js   tela de confi
 js/fisica.js             carro, câmbio, colisões
 js/mapa.js               cidades, estradas e tudo que fica nelas (só dados)
 js/gps.js                rotas, instruções, voz e telinha do painel
-js/trafego.js            veículos do computador
+js/trafego.js            veículos do computador (rodovias e ruas)
+js/pedestres.js          pedestres e ciclistas js/ape.js         andar a pé
 js/economia.js           preços, multas, trabalhos
 js/modelos.js            texturas, materiais e veículos 3D
 js/cockpit.js            interior do carro     js/cena.js        mundo 3D, luzes, câmeras

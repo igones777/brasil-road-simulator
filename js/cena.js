@@ -42,15 +42,15 @@
 
   function criar(container, M, op) {
     op = op || {};
-    const q = op.graficos || "medio";
+    const q = op.graficos || "medio", ultra = q === "ultra", alta = q === "alto" || ultra;
     const renderer = new T.WebGLRenderer({ antialias: q !== "baixo", powerPreference: "high-performance", preserveDrawingBuffer: !!op.capturavel });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q === "alto" ? 2 : q === "medio" ? 1.25 : 0.85));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ultra ? 2.5 : alta ? 2 : q === "medio" ? 1.25 : 0.85));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = q !== "baixo";
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     container.appendChild(renderer.domElement);
-    const VISTA = q === "alto" ? 1400 : q === "medio" ? 1000 : 650;
+    const VISTA = ultra ? 1900 : alta ? 1400 : q === "medio" ? 1000 : 650;
 
     const scene = new T.Scene();
     scene.fog = new T.Fog(0xcfdde8, VISTA * 0.35, VISTA);
@@ -59,7 +59,7 @@
     const malha = (geos, material, sombra, recebe, pai) => {
       if (!geos.length) return null;
       const m = new T.Mesh(fundir(geos), material);
-      m.castShadow = !!sombra && q === "alto"; m.receiveShadow = recebe !== false;
+      m.castShadow = !!sombra && alta; m.receiveShadow = recebe !== false;
       (pai || mundo).add(m);
       return m;
     };
@@ -77,8 +77,24 @@
     const hemi = new T.HemisphereLight(0xcfe3ff, 0x6b6256, 1.1); scene.add(hemi);
     const sol = new T.DirectionalLight(0xfff1dc, 2.6); scene.add(sol, sol.target);
     sol.castShadow = q !== "baixo";
-    Object.assign(sol.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 300 });
-    sol.shadow.mapSize.set(q === "alto" ? 2048 : 1024, q === "alto" ? 2048 : 1024);
+    const somb = ultra ? 85 : 60;
+    Object.assign(sol.shadow.camera, { left: -somb, right: somb, top: somb, bottom: -somb, near: 1, far: 300 });
+    sol.shadow.mapSize.set(ultra ? 4096 : alta ? 2048 : 1024, ultra ? 4096 : alta ? 2048 : 1024);
+
+    // reflexos nos carros (alto/ultra): um céu simples (azul em cima, horizonte claro, chão)
+    // vira um mapa de ambiente pré-filtrado
+    if (alta) {
+      const ceuRef = new T.Scene();
+      const gc = document.createElement("canvas"); gc.width = 4; gc.height = 256;
+      const g2 = gc.getContext("2d"), gr = g2.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, "#5f95d6"); gr.addColorStop(0.46, "#d8e8f6"); gr.addColorStop(0.5, "#f4f1e6"); gr.addColorStop(0.53, "#6d7457"); gr.addColorStop(1, "#3c3a33");
+      g2.fillStyle = gr; g2.fillRect(0, 0, 4, 256);
+      const tc = new T.CanvasTexture(gc); tc.colorSpace = T.SRGBColorSpace;
+      ceuRef.add(new T.Mesh(new T.SphereGeometry(10, 32, 16), new T.MeshBasicMaterial({ map: tc, side: T.BackSide })));
+      const pm = new T.PMREMGenerator(renderer);
+      MD.definirReflexo(pm.fromScene(ceuRef, 0.02).texture);
+      pm.dispose(); tc.dispose();
+    }
     sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.04;
     const solBola = new T.Mesh(new T.SphereGeometry(30, 16, 8), new T.MeshBasicMaterial({ color: 0xfff3c4, fog: false }));
     scene.add(solBola);
@@ -181,6 +197,73 @@
     malha(canteiros, mCanteiro);
     const mCalcada = mat("concreto").clone(); mCalcada.polygonOffset = true; mCalcada.polygonOffsetFactor = -1;
     malha(calcadas, mCalcada);
+
+    // ---------- ruas das cidades ----------
+    const CAL = Mapa.CALCADA, asfRua = [], calRua = [], amarRua = [];
+    for (const r of M.ruas) {
+      asfRua.push(fita(r, -r.hw, r.hw, 0.019, 8));
+      for (const ld of [-1, 1]) calRua.push(fita(r, ld > 0 ? r.hw : -r.hw - CAL, ld > 0 ? r.hw + CAL : -r.hw, 0.032, 4));
+      linha(r, 0, 0.12, 3, 4, amarRua);
+      // balão de retorno no fim da rua
+      const d = new T.CircleGeometry(r.balao.r, 28); d.rotateX(-PI / 2); d.translate(r.balao.x, 0.019, r.balao.z); asfRua.push(d);
+      const an = new T.RingGeometry(r.balao.r, r.balao.r + CAL, 28, 1); an.rotateX(-PI / 2); an.translate(r.balao.x, 0.031, r.balao.z); calRua.push(an);
+    }
+    malha(asfRua, mAsfalto);
+    malha(calRua, mCalcada);
+    malha(amarRua, mAmarela);
+    // placas com o nome da rua (verde, como as de verdade)
+    for (const pl of M.plaquinhas) {
+      const g = new T.Group(); g.position.set(pl.x, 0, pl.z); g.rotation.y = -pl.ang;
+      const haste = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 2.9, 6), mat("metal")); haste.position.y = 1.45; g.add(haste);
+      const tx = texTexto(pl.nome, "#ffffff", "#0b5d2b", 512, 96, 46);
+      for (const l of [1, -1]) { const m = new T.Mesh(new T.PlaneGeometry(1.7, 0.32), new T.MeshBasicMaterial({ map: tx, toneMapped: false })); m.position.set(0, 2.75, l * 0.03); if (l < 0) m.rotation.y = PI; g.add(m); }
+      mundo.add(g);
+    }
+
+    // ---------- delegacias, empresas e marcos das cidades ----------
+    const moinhos = [];
+    for (const em of M.empresas) {
+      const b = em.predio;
+      const corpo = new T.Mesh(new T.BoxGeometry(b.comp, b.alt, b.larg), new T.MeshStandardMaterial({ color: em.cor, roughness: 0.75 }));
+      corpo.position.set(b.x, b.alt / 2, b.z); corpo.rotation.y = -b.ang; corpo.castShadow = true; corpo.receiveShadow = true; mundo.add(corpo);
+      const teto = new T.Mesh(new T.BoxGeometry(b.comp + 0.4, 0.5, b.larg + 0.4), new T.MeshStandardMaterial({ color: new T.Color(em.fundo), roughness: 0.6 }));
+      teto.position.set(b.x, b.alt + 0.25, b.z); teto.rotation.y = -b.ang; mundo.add(teto);
+      // fachada: faixa de vidro, porta e o letreiro virado para a rua
+      const frente = (d) => ({ x: b.x - em.rx * (b.larg / 2 + d), z: b.z - em.rz * (b.larg / 2 + d) });
+      const rotF = Math.atan2(-em.rx, -em.rz);
+      const vid = new T.Mesh(new T.PlaneGeometry(b.comp * 0.8, Math.min(2.6, b.alt * 0.35)), mat("vidro")); const pv = frente(0.03);
+      vid.position.set(pv.x, 1.6, pv.z); vid.rotation.y = rotF; mundo.add(vid);
+      const larguraL = Math.min(b.comp * 0.85, 4 + em.nome.length * 0.55);
+      const letreiro = new T.Mesh(new T.PlaneGeometry(larguraL, 1.5), new T.MeshBasicMaterial({ map: texTexto(em.nome.toUpperCase(), em.letra, em.fundo, 1024, 140, 80), toneMapped: false }));
+      const pl = frente(0.08); letreiro.position.set(pl.x, b.alt - 1.1, pl.z); letreiro.rotation.y = rotF; mundo.add(letreiro);
+      if (em.cat === "delegacia") {
+        const faixa = new T.Mesh(new T.PlaneGeometry(b.comp, 0.6), new T.MeshBasicMaterial({ color: 0x14306b })); const pf = frente(0.05);
+        faixa.position.set(pf.x, 3.3, pf.z); faixa.rotation.y = rotF; mundo.add(faixa);
+        const t190 = new T.Mesh(new T.PlaneGeometry(2.4, 1.1), new T.MeshBasicMaterial({ map: texTexto("190", "#ffffff", "#c62828", 256, 120, 90), toneMapped: false }));
+        const p1 = frente(0.09); t190.position.set(p1.x + Math.cos(b.ang) * (b.comp / 2 - 2), 4.6, p1.z + Math.sin(b.ang) * (b.comp / 2 - 2)); t190.rotation.y = rotF; mundo.add(t190);
+        // mastro com a bandeira
+        const pm = frente(4.5), mastro = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 9, 8), mat("metal")); mastro.position.set(pm.x - Math.cos(b.ang) * 7, 4.5, pm.z - Math.sin(b.ang) * 7); mundo.add(mastro);
+        const band = new T.Mesh(new T.PlaneGeometry(2.1, 1.4), new T.MeshStandardMaterial({ map: texTexto("◆", "#ffd200", "#009c3b", 256, 170, 150), side: T.DoubleSide })); band.position.set(mastro.position.x + 1.1, 8.1, mastro.position.z); mundo.add(band);
+      }
+      for (const o of em.extras || []) {
+        if (o.tipo === "tanque" || o.tipo === "silo") {
+          const t = new T.Mesh(new T.CylinderGeometry(o.r, o.r, o.h, 28), new T.MeshStandardMaterial({ color: o.tipo === "silo" ? 0xc9ced4 : 0xf2f2f2, metalness: 0.5, roughness: 0.35 }));
+          t.position.set(o.x, o.h / 2, o.z); t.castShadow = true; mundo.add(t);
+          const tp = new T.Mesh(new T.ConeGeometry(o.r, o.tipo === "silo" ? 2.2 : 0.8, 28), t.material); tp.position.set(o.x, o.h + (o.tipo === "silo" ? 1.1 : 0.4), o.z); mundo.add(tp);
+        } else if (o.tipo === "chamine" || o.tipo === "tocha") {
+          const c = new T.Mesh(new T.CylinderGeometry(o.r * 0.7, o.r, o.h, 16), new T.MeshStandardMaterial({ color: o.tijolo ? 0x9c4a2c : o.tipo === "tocha" ? 0xd9d9d9 : 0xb0b0b0, roughness: 0.8 }));
+          c.position.set(o.x, o.h / 2, o.z); c.castShadow = true; mundo.add(c);
+          for (let k = 1; k <= 2; k++) { const anel = new T.Mesh(new T.CylinderGeometry(o.r * 0.78, o.r * 0.78, 0.5, 16), new T.MeshStandardMaterial({ color: 0xc62828 })); anel.position.set(o.x, o.h - k * 1.4, o.z); mundo.add(anel); }
+          if (o.tipo === "tocha") { const chama = new T.Mesh(new T.ConeGeometry(0.9, 3, 10), new T.MeshBasicMaterial({ color: 0xff8a1f })); chama.position.set(o.x, o.h + 1.5, o.z); mundo.add(chama); }
+        } else if (o.tipo === "moinho") {
+          const torre = new T.Mesh(new T.CylinderGeometry(o.r * 0.6, o.r, o.h, 8), new T.MeshStandardMaterial({ color: 0x8d5a3b, roughness: 0.9 })); torre.position.set(o.x, o.h / 2, o.z); torre.castShadow = true; mundo.add(torre);
+          const chapeu = new T.Mesh(new T.ConeGeometry(o.r * 0.75, 3, 8), new T.MeshStandardMaterial({ color: 0x3e2a1e })); chapeu.position.set(o.x, o.h + 1.5, o.z); mundo.add(chapeu);
+          const helice = new T.Group(); helice.position.set(o.x - em.rx * (o.r * 0.7), o.h - 0.5, o.z - em.rz * (o.r * 0.7)); helice.rotation.y = rotF;
+          for (let k = 0; k < 4; k++) { const pa = new T.Mesh(new T.BoxGeometry(1.1, 7, 0.12), new T.MeshStandardMaterial({ color: 0xf1e6cf })); pa.position.y = 3.6; const braco = new T.Group(); braco.rotation.z = (k * PI) / 2; braco.add(pa); helice.add(braco); }
+          mundo.add(helice); moinhos.push(helice);
+        }
+      }
+    }
 
     // ---------- rotatórias ----------
     const discos = [], ilhas = [], guias = [];
@@ -291,8 +374,10 @@
       let2.position.set(gp.x - rx * (gp.larg / 2 + 0.05), gp.alt - 1.2, gp.z - rz * (gp.larg / 2 + 0.05));
       let2.rotation.y = Math.atan2(-rx, -rz); mundo.add(let2);
     }
+    const giroflexParados = [];
     for (const c of M.estacionados) {
-      const v = MD.criarVeiculo(c.modelo, c.cor); v.grupo.position.set(c.x, 0, c.z); v.grupo.rotation.y = -c.ang; mundo.add(v.grupo);
+      const v = MD.criarVeiculo(c.modelo, c.cor, { giroflex: c.giroflex }); v.grupo.position.set(c.x, 0, c.z); v.grupo.rotation.y = -c.ang; mundo.add(v.grupo);
+      if (v.giro) giroflexParados.push(v.giro);
     }
 
     // ---------- prédios (5 variantes, geometria junta) ----------
@@ -362,7 +447,7 @@
         dummy.position.set(a.x, 0, a.z); dummy.rotation.set(0, (i * 1.7) % 6.28, 0); dummy.scale.setScalar(a.s); dummy.updateMatrix();
         tr.setMatrixAt(i, dummy.matrix); cp.setMatrixAt(i, dummy.matrix);
       });
-      for (const im of [tr, cp]) { im.castShadow = q === "alto"; im.computeBoundingSphere && im.computeBoundingSphere(); mundo.add(im); }
+      for (const im of [tr, cp]) { im.castShadow = alta; im.computeBoundingSphere && im.computeBoundingSphere(); mundo.add(im); }
     }
 
     // ---------- postes de luz ----------
@@ -467,12 +552,111 @@
         if (o.pivos) o.pivos.forEach((pv) => (pv.rotation.y = -(m.direcao || 0)));
         if (o.moto) {
           const lat = ((m.v || 0) ** 2 / o.perfil.eixo) * Math.tan(m.direcao || 0);
-          o.inc = (o.inc || 0) + (Math.max(-0.7, Math.min(0.7, Math.atan(lat / 9.8))) - (o.inc || 0)) * 0.15;
+          const alvo = m.caido ? 1.38 : Math.max(-0.7, Math.min(0.7, Math.atan(lat / 9.8)));   // derrubada: deitada
+          o.inc = (o.inc || 0) + (alvo - (o.inc || 0)) * 0.15;
           o.grupo.rotation.x = o.inc;
         }
         o.estado = m;
       }
       for (const [k, o] of veiculos) if (k.startsWith(prefixo) && !vistos.has(k)) { scene.remove(o.grupo); veiculos.delete(k); }
+    }
+
+    // ---------- o jogador a pé: boneco e câmera de 1ª, 2ª e 3ª pessoa ----------
+    let pessoa = null, corPessoa = null;
+    const camPe = new T.PerspectiveCamera(72, container.clientWidth / container.clientHeight, 0.05, VISTA * 1.3);
+    function atualizarApe(pe, cor, olhar, dt) {
+      if (!pe) { if (pessoa) pessoa.grupo.visible = false; if (jogador && jogador.piloto) jogador.piloto.visible = true; return; }
+      if (!pessoa || corPessoa !== cor) { if (pessoa) scene.remove(pessoa.grupo); pessoa = MD.criarPessoa(cor || "#c0392b", { detalhe: true }); corPessoa = cor; scene.add(pessoa.grupo); }
+      if (jogador && jogador.piloto) jogador.piloto.visible = false;          // desceu da moto
+      const g = pessoa.grupo, P = pessoa;
+      g.visible = pe.cam !== 0;
+      g.position.set(pe.x, pe.y || 0, pe.z);
+      g.rotation.set(0, -pe.ang, 0);
+      // passada: a fase anda com a distância; correndo, passos mais longos e joelho mais dobrado
+      const v = pe.v || 0, correndo = v > 3, noAr = (pe.y || 0) > 0.02;
+      const fase = pe.andou * (correndo ? 2.3 : 3.4), amp = Math.min(correndo ? 0.95 : 0.55, 0.2 + v * 0.16);
+      const anda = v > 0.15 ? 1 : 0, sF = Math.sin(fase), cF = Math.cos(fase);
+      const k = Math.min(1, (dt || 0.016) * 14), suave = (o, alvo) => (o.rotation.z += (alvo - o.rotation.z) * k);
+      for (const i of [0, 1]) {
+        const sg = i ? -1 : 1, sw = sF * sg;
+        suave(P.pernas[i], noAr ? (i ? -0.2 : 0.75) : sw * amp * anda);
+        // o joelho dobra quando a perna volta (pé saindo do chão)
+        suave(P.canelas[i], noAr ? -1.1 : -Math.max(0, -cF * sg) * amp * 1.3 * anda - 0.04);
+        suave(P.bracos[i], noAr ? -0.6 : -sw * amp * 0.85 * anda);
+        P.bracos[i].rotation.x = noAr ? sg * 0.5 : sg * 0.06;
+        suave(P.antebracos[i], (correndo ? 1.35 : 0.25 + 0.2 * anda) + (noAr ? 0.4 : 0));
+      }
+      // tronco: inclina para a frente correndo, sobe e desce com os passos, respira parado
+      P.corpo.rotation.z += ((correndo ? -0.22 : -0.03 * anda) - P.corpo.rotation.z) * k;
+      P.corpo.position.y = anda && !noAr ? Math.abs(cF) * 0.04 * Math.min(1, v / 2) : Math.sin(relogioCena * 1.7) * 0.006;
+      // cabeça acompanha a câmera (até ~70° para os lados)
+      const rel = Math.max(-1.2, Math.min(1.2, normAng((pe.camAng !== undefined ? pe.camAng : pe.ang) - pe.ang)));
+      P.cabeca.rotation.y = pe.cam === 1 ? 0 : -rel; P.cabeca.rotation.z = Math.max(-0.5, Math.min(0.5, olhar.pitch || 0));
+      if (pe.caido) { g.rotation.z = -PI / 2; g.position.y = 0.15; }
+      // câmeras
+      const yaw = pe.camAng !== undefined ? pe.camAng : pe.ang - (olhar.yaw || 0), pit = olhar.pitch || 0;
+      const fx = Math.cos(yaw), fz = Math.sin(yaw), y0 = pe.y || 0;
+      if (pe.cam === 0) {
+        camPe.position.set(pe.x + Math.cos(pe.ang) * 0.12, (pe.caido ? 0.35 : 1.68) + y0 + P.corpo.position.y, pe.z + Math.sin(pe.ang) * 0.12);
+        camPe.lookAt(camPe.position.x + fx * Math.cos(pit), camPe.position.y + Math.sin(pit), camPe.position.z + fz * Math.cos(pit));
+      } else if (pe.cam === 1) {
+        camPe.position.set(pe.x + fx * 3.2, 1.7 - pit * 2 + y0 * 0.5, pe.z + fz * 3.2);
+        camPe.lookAt(pe.x, 1.25 + y0, pe.z);
+      } else {
+        const dist = 3.8, alt = Math.max(0.5, 2.1 - pit * 3);
+        camPe.position.set(pe.x - fx * dist, alt + y0 * 0.6, pe.z - fz * dist);
+        camPe.lookAt(pe.x + fx * 1.5, 1.35 + y0 * 0.6, pe.z + fz * 1.5);
+      }
+    }
+    const normAng = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
+    let relogioCena = 0;
+
+    // porta do motorista: abre ao entrar/sair e fecha sozinha depois
+    let portaAte = -1;
+    function abrirPorta(seg) { portaAte = relogioCena + (seg || 1.4); }
+    function atualizarPorta(dt) {
+      const pt = jogador && jogador.porta;
+      if (!pt) return;
+      const alvo = relogioCena < portaAte ? 1 : 0;
+      const antes = pt.aberta;
+      pt.aberta += Math.max(-dt * 2.6, Math.min(dt * 3.2, alvo - pt.aberta));
+      pt.pivo.rotation.y = -1.15 * (1 - Math.pow(1 - pt.aberta, 2));
+      pt.pivo.visible = pt.vao.visible = pt.aberta > 0.005;
+      if (antes > 0.005 && pt.aberta <= 0.005 && aoFecharPorta) aoFecharPorta();
+    }
+    let aoFecharPorta = null;
+
+    // ---------- estilhaços das batidas (pedaços de lataria, vidro e faísca) ----------
+    const cacos = [];
+    const geoCaco = new T.BoxGeometry(0.09, 0.03, 0.12);
+    const matsCaco = [new T.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.6, roughness: 0.4 }), new T.MeshStandardMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.7 }),
+      new T.MeshBasicMaterial({ color: 0xffb347 }), new T.MeshStandardMaterial({ color: 0x1b1b1b })];
+    function estilhacos(x, z, forca, cor) {
+      const n = Math.min(26, Math.round(6 + forca * 2.2));
+      for (let i = 0; i < n; i++) {
+        let k = cacos.find((q) => q.vida <= 0);
+        if (!k) { if (cacos.length >= 80) break; k = { malha: new T.Mesh(geoCaco, matsCaco[0]) }; scene.add(k.malha); cacos.push(k); }
+        const tipo = i % 4;
+        k.malha.material = tipo === 0 && cor ? cor : matsCaco[tipo];
+        const a = Math.random() * PI * 2, v = 1.5 + Math.random() * forca * 0.6;
+        k.malha.position.set(x, 0.5 + Math.random() * 0.5, z);
+        k.vx = Math.cos(a) * v; k.vz = Math.sin(a) * v; k.vy = 1.5 + Math.random() * 3.5;
+        k.gx = (Math.random() - 0.5) * 18; k.gz = (Math.random() - 0.5) * 18;
+        k.vida = tipo === 2 ? 0.35 : 6; k.malha.visible = true; k.malha.scale.setScalar(tipo === 2 ? 0.6 : 0.7 + Math.random() * 0.9);
+      }
+    }
+    function atualizarCacos(dt) {
+      for (const k of cacos) {
+        if (k.vida <= 0) continue;
+        k.vida -= dt;
+        const m = k.malha;
+        if (m.position.y > 0.03 || k.vy > 0) {
+          k.vy -= 9.8 * dt; m.position.x += k.vx * dt; m.position.y += k.vy * dt; m.position.z += k.vz * dt;
+          m.rotation.x += k.gx * dt; m.rotation.z += k.gz * dt;
+          if (m.position.y <= 0.03) { m.position.y = 0.03; k.vy = 0; m.rotation.x = 0; m.rotation.z = 0; }
+        }
+        if (k.vida <= 0) m.visible = false;
+      }
     }
 
     // ---------- pedestres e ciclistas ----------
@@ -513,7 +697,7 @@
         scene.remove(jogador.grupo);
         cockpit.descartar();
         Object.values(jogador.mats).forEach((m) => m.dispose());   // materiais de luz só deste veículo
-        jogador.grupo.traverse((o) => { if (o.geometry && !o.isCamera) o.geometry.dispose(); });
+        // (as geometrias da lataria são compartilhadas com os carros do trânsito: não descartar)
       }
       jogador = MD.criarVeiculo(carroceria(modelo), cor || op.cor || "#c0392b", { jogador: true, proprios: true });
       scene.add(jogador.grupo);
@@ -545,6 +729,7 @@
       const w = container.clientWidth, h = container.clientHeight;
       renderer.setSize(w, h);
       CAMERAS.forEach((c) => { c.cam.aspect = w / h; c.cam.updateProjectionMatrix(); });
+      camPe.aspect = w / h; camPe.updateProjectionMatrix();
     }
     window.addEventListener("resize", redimensionar);
 
@@ -559,6 +744,7 @@
       tmp.copy(corNoite).lerp(corDia, luz).lerp(corPor, por * 0.45);
       scene.background.copy(tmp); scene.fog.color.copy(tmp); ceuMat.color.copy(tmp).multiplyScalar(0.95);
       hemi.intensity = 0.18 + luz * 0.95;
+      MD.luzReflexo(0.12 + luz * 0.88);
       sol.intensity = luz * 2.6;
       sol.color.set(0xfff1dc).lerp(new T.Color(0xffa060), por);
       const dx = Math.cos(a) * 0.6, dy = Math.max(0.08, alt), dz = 0.45;
@@ -579,6 +765,13 @@
       const { carro: c, dt, hora, modo, olhar, pisca, trafego, remotos, tempoSemaforo } = estado;
       const S = Fisica.ficha(c);
       ceuPelaHora(hora, c.x, c.z);
+      atualizarCacos(dt || 0);
+      for (const h of moinhos) h.rotation.z += (dt || 0) * 0.6;
+      const tPisca = performance.now() / 1000;
+      for (const g of giroflexParados) { const lig = Math.floor(tPisca * 3) % 2 === 0; g.mA.emissiveIntensity = lig ? 2.5 : 0.1; g.mB.emissiveIntensity = lig ? 0.1 : 2.5; }
+      relogioCena += dt || 0;
+      atualizarApe(estado.ape, estado.corPessoa, olhar || {}, dt);
+      atualizarPorta(dt || 0);
       // carro do jogador
       jogador.grupo.position.set(c.x, 0, c.z);
       jogador.grupo.rotation.order = "YZX";          // vira (y), depois arfagem (z) e rolagem (x) no próprio eixo do carro
@@ -587,7 +780,8 @@
       // moto deita na curva: tan(inclinação) = aceleração lateral / g
       if (jogador.moto) {
         const lat = (c.v * c.v / S.entreEixos) * Math.tan(c.direcao) * (c.derrapando ? 0.7 : 1);
-        const alvoInc = Math.max(-0.85, Math.min(0.85, Math.atan(lat / 9.8)));
+        let alvoInc = Math.max(-0.85, Math.min(0.85, Math.atan(lat / 9.8)));
+        if (c.caido) alvoInc = inclinacao >= 0 ? 1.38 : -1.38;          // caiu: moto deitada no chão
         inclinacao += (alvoInc - inclinacao) * Math.min(1, dt * 6);
         jogador.grupo.rotation.x = inclinacao;
       }
@@ -646,7 +840,9 @@
       camInterna.rotation.x = (cockpit.inclinacaoOlhar || -0.1) + olhar.pitch;
       camInterna.rotation.z = jogador.moto ? inclinacao * 0.45 : 0;   // o piloto segura um pouco a cabeça na curva
       const inclina = Math.max(-1, Math.min(1, olhar.yaw / 1.5));
-      camInterna.position.set(cockpit.olho.x + (Math.random() - 0.5) * (tremor * 0.08 + vib), cockpit.olho.y + (Math.random() - 0.5) * (tremor * 0.08 + vib), cockpit.olho.z + inclina * 0.12);
+      // olhando para trás o motorista gira o tronco e põe a cabeça para o meio do carro
+      const vira = Math.max(0, Math.min(1, (Math.abs(olhar.yaw) - 1.1) / 1.2)) * (jogador.moto ? 0 : 1);
+      camInterna.position.set(cockpit.olho.x + (Math.random() - 0.5) * (tremor * 0.08 + vib) + vira * 0.12, cockpit.olho.y + (Math.random() - 0.5) * (tremor * 0.08 + vib) + vira * 0.06, cockpit.olho.z + inclina * 0.12 * (1 - vira) + vira * 0.36);
       camCapo.rotation.set(-0.04 + olhar.pitch, -PI / 2 - olhar.yaw - (estado.olharTras ? PI : 0), 0);
       camPara.rotation.set(-0.02 + olhar.pitch * 0.5, -PI / 2 - olhar.yaw * 0.5, 0);
       if (modo === "perto" || modo === "longe") {
@@ -682,9 +878,11 @@
     let quadro = 0;
     function renderizar(modo, carro) {
       quadro++;
-      const cam = CAMERAS.find((c) => c.id === modo).cam;
+      const cam = /^pe[0-2]$/.test(modo) ? camPe : CAMERAS.find((c) => c.id === modo).cam;
       const interna = modo === "interna";
-      cockpit.grupo.visible = cockpit.moto || interna || modo === "perto" || modo === "longe" || modo === "cinema";
+      // por fora o carro mostra o interior escuro atrás dos vidros (antes ficava oco e parecia "quebrado")
+      cockpit.grupo.visible = cockpit.moto || interna;
+      if (jogador && jogador.interior) jogador.interior.visible = !interna;
       if (interna) {
         // um retrovisor por quadro (economiza processamento)
         cockpit.espelhos.forEach((e) => (e.malha.visible = false));
@@ -701,8 +899,10 @@
     }
 
     return {
-      renderer, scene, CAMERAS, atualizar, renderizar, redimensionar, definirMarcador, trocarVeiculo,
+      graficos: q, renderer, scene, CAMERAS, atualizar, renderizar, redimensionar, definirMarcador, trocarVeiculo, abrirPorta,
+      set aoFecharPorta(f) { aoFecharPorta = f; }, get portaAberta() { return !!(jogador && jogador.porta && jogador.porta.aberta > 0.5); },
       sacudir: (f) => (tremor = Math.min(1, tremor + f)),
+      estilhacos: (x, z, forca) => estilhacos(x, z, forca, jogador && jogador.grupo.children[0].material),
       get cockpit() { return cockpit; }, get jogador() { return jogador; }, noite: () => noite,
       info: () => ({ chamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }),
     };

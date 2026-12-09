@@ -71,6 +71,7 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
 .logo small { color: #7dff9a; letter-spacing: 4px; text-transform: uppercase; margin-top: 6px; }
 .botoesMenu { display: grid; gap: 10px; }
 .cfgLinha { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 14px; }
+.cfgGrupo { margin: 14px 0 2px; font-size: 13px; color: #8fb3d9; text-transform: uppercase; letter-spacing: 0.06em; }
 .cfgLinha input[type=text], .cfgLinha select { background: #1a2638; color: #fff; border: 1px solid #3a4a62; border-radius: 8px; padding: 6px 8px; font-family: inherit; font-size: 14px; min-width: 200px; }
 .cfgLinha input[type=range] { width: 200px; accent-color: #f2b705; }
 .cfgTecla { min-width: 110px; padding: 6px 10px; border-radius: 8px; border: 1px solid #3a4a62; background: #1a2638; color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; font-family: inherit; }

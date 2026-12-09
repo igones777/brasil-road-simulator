@@ -250,6 +250,12 @@
       marchas: 6, tanque: 17, consumo: 0.6,
     },
   };
+  // Tração: com tração dianteira o peso vai para trás na arrancada e as rodas da frente patinam
+  // antes; a traseira aproveita a transferência de peso; a integral usa as quatro rodas.
+  const TRACAO = { besouro: "traseira", classico: "traseira", perua: "traseira", turbojp: "traseira", cupe: "traseira", muscle: "traseira",
+    picapeus: "traseira", super: "integral", moto: "traseira", trail: "traseira", esportiva: "traseira" };
+  const FATOR_TRACAO = { dianteira: 0.82, traseira: 0.95, integral: 1.12 };
+  for (const [id, f] of Object.entries(CARROS)) f.tracao = f.tracao || TRACAO[id] || "dianteira";
   CARROS.hatch.tipo = "carro";
   CARROS.hatch.origem = "🇧🇷";
   // freio: multiplica a força do freio (pesado freia pior, esportivo freia melhor)
@@ -548,7 +554,9 @@
     c.freando = freioPedal > 0.05;
 
     const ader = (amb.aderencia || 8.5) * (S.grip || 1);
-    c.v += Math.max(-ader, Math.min(ader, a)) * dt;
+    const limTracao = ader * (FATOR_TRACAO[S.tracao] || 0.9);       // na arrancada, quem limita é a tração
+    c.patinando = a > limTracao * 1.02 && av < 25;
+    c.v += Math.max(-ader, Math.min(limTracao, a)) * dt;
     const terra = S.terra === undefined ? 1 : S.terra;
     let desacel = MOTOR.rolamento + MOTOR.arrasto * (S.arrasto || 1) * c.v * c.v + freioMotor + (amb.terra ? (MOTOR.terra + av * 0.03) * terra : 0);
     desacel += Math.min(ader, MOTOR.freio * (S.freio || 1) * freioPedal);
@@ -581,6 +589,19 @@
     fx = Math.cos(c.ang); fz = Math.sin(c.ang);
     c.x = rx + fx * meio; c.z = rz + fz * meio;
     c.giroRodas += (c.v * dt) / S.raioRoda;
+
+    // --- depois de uma batida: o carro roda e desliza até a borracha segurar ---
+    if (c.giroImpacto) {
+      c.ang += c.giroImpacto * dt;
+      c.giroImpacto *= Math.exp(-3.2 * dt);
+      if (Math.abs(c.giroImpacto) < 0.02) c.giroImpacto = 0;
+    }
+    if (c.empX || c.empZ) {
+      c.x += c.empX * dt; c.z += c.empZ * dt;
+      const atrito = Math.exp(-4.5 * dt);
+      c.empX *= atrito; c.empZ *= atrito;
+      if (Math.hypot(c.empX, c.empZ) < 0.05) c.empX = c.empZ = 0;
+    }
 
     // --- suspensão: mergulha na freada, agacha na arrancada, inclina para fora na curva ---
     if (S.tipo !== "moto" && dt > 0) {
@@ -631,7 +652,8 @@
   function colisoes(c, colisor, moveis, relogio, ultimaBatida) {
     const S = ficha(c), ev = [];
     let A = cantos(c.x, c.z, c.ang, S.comp, S.larg);
-    const resolver = (m, chave, tipo) => {
+    // px/pz: centro do que bateu (para saber de que lado veio o golpe e girar o carro)
+    const resolver = (m, chave, tipo, px, pz, outro) => {
       c.x += m.nx * (m.prof + 0.002);
       c.z += m.nz * (m.prof + 0.002);
       const vn = c.v * (Math.cos(c.ang) * m.nx + Math.sin(c.ang) * m.nz);
@@ -640,34 +662,67 @@
       const impacto = -vn;
       const fator = Math.min(1, impacto / Math.max(Math.abs(c.v), 1e-6));
       c.v *= 1 - 1.3 * fator;
+      // giro e empurrão: batida fora do centro faz o carro rodar; parte da energia vira deslizamento
+      if (impacto > 1.2 && px !== undefined) {
+        let rx = px - c.x, rz = pz - c.z; const rl = Math.hypot(rx, rz) || 1, lim = S.comp / 2;
+        if (rl > lim) { rx *= lim / rl; rz *= lim / rl; }
+        const torque = rx * m.nz - rz * m.nx;
+        const massa = S.massa || 1;
+        c.giroImpacto = Math.max(-2.6, Math.min(2.6, (c.giroImpacto || 0) + (torque * impacto * 0.32) / (S.comp * massa)));
+        c.empX = (c.empX || 0) + m.nx * impacto * 0.3; c.empZ = (c.empZ || 0) + m.nz * impacto * 0.3;
+        // o outro veículo é jogado para o lado oposto (mais leve = vai mais longe)
+        if (outro) {
+          const aJ = S.comp * S.larg * massa, aO = outro.comp * outro.larg * (outro.tipo === "caminhao" || outro.tipo === "onibus" ? 3 : 1);
+          const k = Math.min(1.4, (1.6 * aJ) / (aJ + aO));
+          outro.vbx = (outro.vbx || 0) - m.nx * impacto * k; outro.vbz = (outro.vbz || 0) - m.nz * impacto * k;
+          const ox = c.x - outro.x, oz = c.z - outro.z;
+          outro.giroBat = Math.max(-3, Math.min(3, (outro.giroBat || 0) - ((ox * m.nz - oz * m.nx) * impacto * k * 0.12) / outro.comp));
+          if ((outro.tipo === "moto" || outro.tipo === "trail" || outro.tipo === "esportiva") && impacto > 2.2) outro.derrubar = true;
+        }
+      }
       const ultima = ultimaBatida[chave];
       if (impacto > 0.4 && (ultima === undefined || relogio - ultima > 0.8)) {
         ultimaBatida[chave] = relogio;
         const dano = Math.min(100 - c.dano, impacto * 4 + 1);
         c.dano += dano; c.batidas++;
-        ev.push({ tipo: "batida", em: tipo, impacto, dano });
+        ev.push({ tipo: "batida", em: tipo, impacto, dano, x: c.x - m.nx * S.larg * 0.5, z: c.z - m.nz * S.larg * 0.5 });
       }
     };
     for (const o of colisor.vizinhos(c.x, c.z)) {
       if (o.circulo) {
         const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), lim = o.r + S.larg / 2;
         if (d >= lim || d === 0) continue;
-        resolver({ nx: dx / d, nz: dz / d, prof: lim - d }, o.id, o.tipo || "obstaculo");
+        resolver({ nx: dx / d, nz: dz / d, prof: lim - d }, o.id, o.tipo || "obstaculo", o.x, o.z);
       } else {
         const dx = o.x - c.x, dz = o.z - c.z, r = Math.hypot(o.comp, o.larg) / 2 + 3;
         if (dx * dx + dz * dz > r * r) continue;
         const m = sat(A, o.cantos);
-        if (m) resolver(m, o.id, o.tipo || "obstaculo");
+        if (m) resolver(m, o.id, o.tipo || "obstaculo", c.x - m.nx * S.comp * 0.4, c.z - m.nz * S.comp * 0.4);
       }
     }
     for (const mv of moveis) {
       const dx = mv.x - c.x, dz = mv.z - c.z;
       if (dx * dx + dz * dz > 100) continue;
       const m = sat(A, cantos(mv.x, mv.z, mv.ang, mv.comp, mv.larg));
-      if (m) {
-        resolver(m, "m" + mv.id, "carro");
+      if (!m) continue;
+      if (mv.tipo === "pedestre" || mv.tipo === "bike") {
+        // gente é leve: o carro só perde um pouco de velocidade (não bate como num muro)
+        if (mv.batido !== undefined && relogio - mv.batido < 1.5) continue;
+        const vn = -c.v * (Math.cos(c.ang) * m.nx + Math.sin(c.ang) * m.nz);
+        if (vn > 0.4) {
+          c.v *= mv.tipo === "bike" ? 0.86 : 0.9;
+          if (ultimaBatida["m" + mv.id] === undefined || relogio - ultimaBatida["m" + mv.id] > 0.8) {
+            ultimaBatida["m" + mv.id] = relogio;
+            const dano = Math.min(100 - c.dano, vn * 0.6);
+            c.dano += dano;
+            ev.push({ tipo: "batida", em: mv.tipo, impacto: vn, dano, x: mv.x, z: mv.z });
+          }
+        }
         mv.batido = relogio;
+        continue;
       }
+      resolver(m, "m" + mv.id, "carro", mv.x, mv.z, mv);
+      mv.batido = relogio;
     }
     return ev;
   }
@@ -683,7 +738,7 @@
   }
 
   global.Fisica = {
-    CARROS, MOTOR, ehMoto, normalizarAng, cantos, sat, paraLocal, pontoNaCaixa, torque, nomeMarcha,
+    CARROS, MOTOR, TRACAO, FATOR_TRACAO, ehMoto, normalizarAng, cantos, sat, paraLocal, pontoNaCaixa, torque, nomeMarcha,
     criarCarro, ficha, atualizarCarro, subirMarcha, reduzirMarcha, engatarRe, alternarFreioMao, ignicao,
     criarColisor, colisoes, naVaga,
   };

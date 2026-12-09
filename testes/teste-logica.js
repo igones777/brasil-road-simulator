@@ -134,11 +134,75 @@ ok(sobre <= 1, "carros não se atravessam (" + sobre + " sobreposições)");
   for (let t = 0; t < 240; t += 0.1) { gente.atualizar(0.1, perto, 12, t); atravessou += gente.lista.filter((p) => p.fase === "atravessando").length; }
   const peds = gente.lista.filter((p) => p.tipo === "pedestre"), bikes = gente.lista.filter((p) => p.tipo === "bike");
   ok(peds.length >= 10 && bikes.length >= 3, peds.length + " pedestres e " + bikes.length + " ciclistas perto de Campinas ao meio-dia");
-  const naCalcada = peds.filter((p) => p.fase === "andando").every((p) => { const l = M.localizar(p.x, p.z, 2); return l && l.dist > l.e.hw + 1.4 && l.dist < l.e.hw + 3.5; });
+  const naCalcada = peds.filter((p) => p.fase === "andando").every((p) => { const l = p.e.tipo === "rua" ? M.localizarRua(p.x, p.z) : M.localizar(p.x, p.z, 2); return l && l.dist > l.e.hw + 1.4 && l.dist < l.e.hw + 3.5; });
   ok(naCalcada, "pedestres andam na calçada (fora da pista)");
   const noAcost = bikes.every((p) => { const l = M.localizar(p.x, p.z, 2); return l && l.dist > l.e.hwPista - 0.2 && l.dist <= l.e.hw + 0.2; });
   ok(noAcost, "ciclistas andam no acostamento");
   ok(atravessou > 0, "pedestres atravessam na faixa do semáforo");
+}
+// ---- ruas das cidades, delegacias e empresas ----
+{
+  for (const c of M.cidades) {
+    const rs = M.ruas.filter((r) => r.cidade === c), emp = M.empresas.filter((e) => e.cidade === c);
+    ok(rs.length >= 2 && emp.some((e) => e.cat === "delegacia") && emp.length >= 4, c.nome + ": " + rs.length + " ruas, delegacia e " + (emp.length - 1) + " empresas");
+  }
+  const r = M.ruas[0], p = M.pontoFaixa(r, r.L / 2, 1, 0);
+  ok(M.ondeEsta(p.x, p.z).tipo === "rua" && M.ondeEsta(p.x, p.z).rua === r, "o jogo sabe que você está na " + r.nome);
+  const emCima = M.predios.filter((b) => { const q = M.localizarRua(b.x, b.z); return q && q.dist < q.e.hw + 2; }).length;
+  ok(emCima === 0, "nenhum prédio em cima das ruas (" + emCima + ")");
+  const tr = Trafego.criar(M, { rand: (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })() });
+  const q0 = M.pontoEm(r, 10), jog = { x: q0.x + 40, z: q0.z + 40, ang: 0, v: 0, comp: 4, larg: 1.8 };
+  let viuBalao = false;
+  for (let t = 0; t < 90; t += 0.05) { tr.atualizar(0.05, jog, 28); if (tr.carros.some((c) => c.fase === "balao")) viuBalao = true; }
+  ok(tr.carros.some((c) => c.fase === "rua") && viuBalao && !tr.carros.some((c) => isNaN(c.x)), "carros sobem e descem as ruas e fazem a volta no balão");
+}
+// ---- batidas: giro, empurrão e moto no chão ----
+{
+  const b = Fisica.criarCarro({ modelo: "hatch", x: 0, z: 0, ang: 0, automatico: true, freioMao: false }); b.motorLigado = true; b.v = 15;
+  const outro = { id: 1, x: 2.6, z: 1.2, ang: 1.57, comp: 4.4, larg: 1.8, tipo: "sedan" };
+  const ev = Fisica.colisoes(b, { vizinhos: () => [] }, [outro], 1, {});
+  const a0 = b.ang; for (let k = 0; k < 60; k++) Fisica.atualizarCarro(b, {}, 1 / 60, { aderencia: 8.5 });
+  ok(ev.length === 1 && Math.abs(b.ang - a0) > 0.1, "batida fora do centro faz o carro rodar (" + ((b.ang - a0) * 57.3).toFixed(0) + "°)");
+  ok(Math.hypot(outro.vbx, outro.vbz) > 3 && Math.abs(outro.giroBat) > 0.05, "o carro atingido é empurrado e roda");
+  const moto = { id: 2, x: 2.3, z: 0.3, ang: 1.57, comp: 2.1, larg: 0.8, tipo: "moto" }; b.v = 10; b.x = b.z = 0; b.ang = 0;
+  Fisica.colisoes(b, { vizinhos: () => [] }, [moto], 5, {});
+  ok(moto.derrubar === true, "moto atingida cai");
+}
+// ---- a pé ----
+{
+  require("../js/ape.js");
+  const c = Fisica.criarCarro({ modelo: "hatch", x: 100, z: 100, ang: 0, automatico: true, freioMao: false });
+  const pe = Ape.sair(c);
+  ok(Math.hypot(pe.x - c.x, pe.z - c.z) > 1 && Ape.pertoDoVeiculo(pe, c), "sai pela porta, do lado do carro");
+  const parede = { x: pe.x + 4, z: pe.z, ang: 0, comp: 2, larg: 10 }, col = { vizinhos: () => [parede] };
+  pe.ang = 0;
+  for (let t = 0; t < 6; t += 1 / 30) Ape.atualizar(pe, { frente: true, correr: true }, 1 / 30, col, [], t);
+  ok(pe.x < parede.x - 1 + 0.01 && pe.andou > 3, "anda, corre e não atravessa parede");
+  const carroVindo = { x: pe.x - 0.4, z: pe.z, ang: 0, comp: 4, larg: 1.8, v: 10 };
+  const r = Ape.atualizar(pe, {}, 1 / 30, { vizinhos: () => [] }, [carroVindo], 10);
+  ok(r.atropelado && pe.caido, "um carro rápido derruba quem está a pé");
+  const pe2 = Ape.sair(c), vazio = { vizinhos: () => [] }; pe2.camAng = 0; let alto = 0;
+  for (let t = 0; t < 1.5; t += 1 / 60) { Ape.atualizar(pe2, { pular: t < 0.05, direita: true }, 1 / 60, vazio, [], 20 + t); alto = Math.max(alto, pe2.y); }
+  ok(alto > 0.7 && pe2.y === 0 && pe2.z > Ape.sair(c).z + 1, "pula (" + alto.toFixed(2) + " m), volta ao chão e anda de lado com D");
+  const pe3 = Ape.sair(c); pe3.camAng = 1.2; pe3.ang = 0;
+  for (let t = 0; t < 2; t += 1 / 60) Ape.atualizar(pe3, { frente: true }, 1 / 60, vazio, [], 30 + t);
+  ok(Math.abs(Math.atan2(pe3.z - Ape.sair(c).z, pe3.x - Ape.sair(c).x) - 1.2) < 0.05 && Math.abs(pe3.ang - 1.2) < 0.05, "W anda para onde a câmera olha e o corpo vira junto");
+}
+// ---- tração e teclas ----
+{
+  const arranca = (id) => { const k = Fisica.criarCarro({ modelo: id, x: 0, z: 0, ang: 0, automatico: true, freioMao: false }); k.motorLigado = true; Fisica.subirMarcha(k);
+    for (let t = 0; t < 2; t += 1 / 60) Fisica.atualizarCarro(k, { acelerar: 1 }, 1 / 60, { aderencia: 8.5 }); return k.v * 3.6; };
+  ok(Fisica.CARROS.super.tracao === "integral" && Fisica.CARROS.muscle.tracao === "traseira" && Fisica.CARROS.hatch.tracao === "dianteira", "cada carro tem sua tração");
+  ok(arranca("super") > arranca("muscle"), "na arrancada a tração integral sai na frente da traseira (" + arranca("super").toFixed(0) + " × " + arranca("muscle").toFixed(0) + " km/h em 2 s)");
+  require("../js/config.js");
+  for (const pf of Object.keys(Config.PERFIS)) {
+    const t = Config.teclasDoPerfil(pf); let conf = 0;
+    for (const a of Config.ACOES) for (const b of Config.ACOES) if (a.id < b.id && t[a.id] === t[b.id] && Config.conflitam(a.ctx, b.ctx)) conf++;
+    ok(conf === 0, "perfil de teclas " + pf + " sem conflito");
+  }
+  const cfg = { teclas: Config.teclasDoPerfil("wasd") };
+  ok(Config.acaoDaTecla(cfg, "KeyW", "carro") === "acelerar" && Config.acaoDaTecla(cfg, "KeyW", "pe") === "peFrente" && Config.acaoDaTecla(cfg, "KeyE", "pe") === "sair" && Config.acaoDaTecla(cfg, "ArrowUp", "carro") === "ignicao",
+    "WASD: W acelera no carro e anda a pé, E entra/sai, ↑ liga o motor");
 }
 console.log(falhas ? "\n" + falhas + " FALHA(S)" : "\nTUDO OK");
 process.exit(falhas ? 1 : 0);

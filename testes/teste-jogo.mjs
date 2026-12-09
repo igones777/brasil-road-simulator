@@ -43,7 +43,7 @@ async function abrirAba() {
 
 const A = await abrirAba();
 const { cdp, ev } = A;
-const VK = { KeyQ: 81, KeyE: 69, KeyW: 87, KeyR: 82, KeyI: 73, Space: 32, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, KeyL: 76, KeyK: 75, KeyZ: 90, KeyX: 88, KeyB: 66, KeyP: 80, KeyC: 67, KeyH: 72, KeyF: 70, Escape: 27, KeyV: 86 };
+const VK = { KeyQ: 81, KeyE: 69, KeyW: 87, KeyR: 82, KeyI: 73, Space: 32, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, KeyL: 76, KeyK: 75, KeyZ: 90, KeyX: 88, KeyB: 66, KeyP: 80, KeyC: 67, KeyH: 72, KeyF: 70, Escape: 27, KeyV: 86, KeyT: 84, ShiftLeft: 16 };
 const tecla = async (code, tipo) => cdp("Input.dispatchKeyEvent", { type: tipo, code, key: code.replace(/^Key/, "").toLowerCase(), windowsVirtualKeyCode: VK[code] || 0 });
 const segurar = (c) => tecla(c, "keyDown"), soltar = (c) => tecla(c, "keyUp");
 const apertar = async (c) => { await segurar(c); await espera(40); await soltar(c); await espera(40); };
@@ -309,6 +309,25 @@ await passo("guincho leva ao posto e cobra", async () => {
   checar(onde === "posto" && (await ev(`__jogo.J.dinheiro`)) < antes, "guincho: " + onde);
 });
 
+await passo("a pé: sair do carro (T), andar, correr, pular, trocar a visão e entrar de novo", async () => {
+  await ev(`(() => { const c = __jogo.carro, M = __jogo.M, r = M.ruas.find((x) => x.cidade.id === "ca"), p = M.pontoFaixa(r, 30, 1, 0); Object.assign(c, { x: p.x, z: p.z, ang: p.ang, v: 0 }); })()`);
+  await espera(400);
+  await segurar("KeyT"); await espera(120); await soltar("KeyT");
+  await aguardar(A, `!!__jogo.ape`, 5);
+  const p0 = await ev(`({ x: __jogo.ape.x, z: __jogo.ape.z })`);
+  await segurar("ShiftLeft"); await segurar("ArrowUp"); await esperarSim(2.5); await soltar("ArrowUp"); await soltar("ShiftLeft");
+  await segurar("Space"); await esperarSim(0.1); await soltar("Space"); await esperarSim(0.2);
+  checar((await ev(`__jogo.ape.pulos || 0`)) >= 1, "não pulou com Espaço");
+  const p1 = await ev(`({ x: __jogo.ape.x, z: __jogo.ape.z, onde: __jogo.M.ondeEsta(__jogo.ape.x, __jogo.ape.z).tipo })`);
+  const andou = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+  checar(andou > 2, "não andou: " + andou.toFixed(1) + " m");
+  for (const k of [0, 1, 2]) { await segurar("KeyC"); await espera(80); await soltar("KeyC"); await espera(500); await foto("a-pe-" + k); }
+  await ev(`(() => { const c = __jogo.carro, a = __jogo.ape; a.x = c.x + Math.sin(c.ang) * 1.8; a.z = c.z - Math.cos(c.ang) * 1.8; })()`);
+  await segurar("KeyT"); await espera(120); await soltar("KeyT");
+  await aguardar(A, `!__jogo.ape`, 5);
+  console.log("   andou a pé: " + andou.toFixed(1) + " m (" + p1.onde + ")");
+});
+
 await passo("salvar, recarregar a página e continuar", async () => {
   await ev(`(() => { const c = __jogo.carro, M = __jogo.M, p = M.pontoFaixa(M.porId.pj, 900, -1, 0); Object.assign(c, { x: p.x, z: p.z, ang: p.ang, v: 0 }); })()`);
   const antes = await ev(`({ x: __jogo.carro.x, d: __jogo.J.dinheiro })`);
@@ -316,7 +335,7 @@ await passo("salvar, recarregar a página e continuar", async () => {
   await ev(`window.__paginaVelha = true`);
   await cdp("Page.navigate", { url: `http://127.0.0.1:${PORTA}/?teste&pular=2` });
   // espera a página nova de verdade (senão o clique pode cair na página antiga, que ainda está aberta)
-  await aguardar(A, `!window.__paginaVelha && !!(document.getElementById("mContinuar") && !document.getElementById("mContinuar").disabled)`, 30).catch(() => {});
+  await aguardar(A, `!window.__paginaVelha && !!window.__jogo && !!(document.getElementById("mContinuar") && !document.getElementById("mContinuar").disabled)`, 60).catch(() => {});
   checar(!(await ev(`document.getElementById("mContinuar").disabled`)), "Continuar desabilitado");
   await ev(`document.getElementById("mContinuar").click()`);
   await aguardar(A, `!!(window.__jogo && __jogo.carro && !document.getElementById("hud").classList.contains("escondida"))`);

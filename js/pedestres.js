@@ -32,7 +32,9 @@
 
     function nascer(tipo, perto, min, max) {
       for (let t = 0; t < 30; t++) {
-        const e = M.estradas[Math.floor(rand() * M.estradas.length)];
+        // pedestres também andam nas calçadas das ruas da cidade
+        const naRua = tipo === "pedestre" && M.ruas && M.ruas.length && rand() < 0.45;
+        const e = naRua ? M.ruas[Math.floor(rand() * M.ruas.length)] : M.estradas[Math.floor(rand() * M.estradas.length)];
         const s = 20 + rand() * (e.L - 40);
         if (tipo === "pedestre" && !M.urbano(e, s)) continue;
         const q = M.pontoEm(e, s), d = Math.hypot(q.x - perto.x, q.z - perto.z);
@@ -88,7 +90,8 @@
         if (p.fase === "andando") {
           p.s += p.v * p.dir * dt;
           p.andou += p.v * dt;
-          if (!M.urbano(p.e, p.s) || p.s < 30 || p.s > p.e.L - 30) { p.dir = -p.dir; p.s += p.v * p.dir * dt * 2; }
+          const margem = p.e.tipo === "rua" ? 4 : 30;
+          if (!M.urbano(p.e, p.s) || p.s < margem || p.s > p.e.L - margem) { p.dir = -p.dir; p.s += p.v * p.dir * dt * 2; }
           // chegou numa faixa de pedestre: às vezes atravessa
           const sm = M.semaforos.find((x) => x.e === p.e && Math.abs(x.s - p.s) < 0.8);
           if (sm && p.ultimaFaixa !== sm && rand() < 0.6) { p.fase = "esperando"; p.sm = sm; p.s = sm.s; }

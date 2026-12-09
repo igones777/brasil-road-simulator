@@ -286,16 +286,39 @@
       case "couro": m = S({ color: 0x1d1e22, roughness: 0.75 }); break;
       case "tecido": m = S({ color: 0x34373d, roughness: 1 }); break;
       case "cromado": m = S({ color: 0xd9dde2, metalness: 0.9, roughness: 0.25 }); break;
+      case "vidroPorta": m = S({ color: 0x1b2833, metalness: 0.2, roughness: 0.08, transparent: true, opacity: 0.5, side: T.DoubleSide }); break;
       case "borracha": m = S({ color: 0x0c0c0c, roughness: 0.9 }); break;
       default: throw new Error("material desconhecido " + nome);
     }
     MAT[nome] = m;
+    if (COM_REFLEXO[nome]) reflexoEm(m, COM_REFLEXO[nome]);
     return m;
   }
   function matPintura(cor) {
     const k = "pintura" + cor;
-    if (!MAT[k]) MAT[k] = new T.MeshStandardMaterial({ color: new T.Color(cor), metalness: 0.35, roughness: 0.35 });
+    if (!MAT[k]) { MAT[k] = new T.MeshStandardMaterial({ color: new T.Color(cor), metalness: 0.35, roughness: 0.35 }); reflexoEm(MAT[k], 1); }
     return MAT[k];
+  }
+
+  // Reflexos (gráficos alto/ultra): um "céu" pré-filtrado espelhado na pintura, cromados e vidros.
+  // A força acompanha a luz do dia (à noite quase não reflete).
+  let REFLEXO = null, forcaReflexo = 1;
+  const COM_REFLEXO = { vidro: 1.4, vidroPorta: 1.4, cromado: 1.2, aro: 0.8, metalEscuro: 0.5 };
+  function reflexoEm(m, k) {
+    if (!REFLEXO) return;
+    m.envMap = REFLEXO; m.userData.reflexo = k; m.envMapIntensity = k * forcaReflexo; m.needsUpdate = true;
+  }
+  function definirReflexo(tex) {
+    REFLEXO = tex;
+    for (const [nome, m] of Object.entries(MAT)) {
+      if (nome.startsWith("pintura")) reflexoEm(m, 1);
+      else if (COM_REFLEXO[nome]) reflexoEm(m, COM_REFLEXO[nome]);
+    }
+  }
+  function luzReflexo(f) {
+    if (!REFLEXO || Math.abs(f - forcaReflexo) < 0.02) return;
+    forcaReflexo = f;
+    for (const m of Object.values(MAT)) if (m.userData && m.userData.reflexo) m.envMapIntensity = m.userData.reflexo * f;
   }
 
   // -----------------------------------------------------------------
@@ -405,7 +428,12 @@
       caixaGeo(0.02, 0.12, 0.4, L / 2 + 0.01, B + 0.26, 0),
       caixaGeo(0.02, 0.12, 0.4, -L / 2 - 0.01, p.mala - 0.36, 0),
     ]);
-    const interior = caixaGeo(p.xPB - p.xVT - 0.35, p.teto - p.capo - 0.12, W - 0.4, (p.xPB + p.xVT) / 2, (p.capo + p.teto) / 2 - 0.05, 0);
+    // interior escuro no formato da cabine (um pouco menor que os vidros, para não furar o para-brisa)
+    const cxC = (p.xPB + p.xTF + p.xTT + p.xVT) / 4, cyC = (p.capo + p.teto) / 2;
+    const ci = new T.Shape(), enc = (x, y) => [cxC + (x - cxC) * 0.94, cyC + (y - cyC) * 0.9];
+    ci.moveTo(...enc(p.xPB, p.capo)); ci.lineTo(...enc(p.xTF, p.teto)); ci.lineTo(...enc(p.xTT, p.teto)); ci.lineTo(...enc(p.xVT, p.yVT)); ci.lineTo(...enc(p.xPB, p.capo));
+    const interior = new T.ExtrudeGeometry(ci, { depth: larguraCab - 0.14, bevelEnabled: false });
+    interior.translate(0, -0.04, -(larguraCab - 0.14) / 2);
 
     const extraPintura = listaPintura.length ? fundir(listaPintura) : null, cromo = listaCromo.length ? fundir(listaCromo) : null;
     // faixas no capô e no teto (muscle): duas listras brancas
@@ -468,6 +496,24 @@
     return G;
   }
 
+  // Porta do motorista: painel na cor do carro, vidro seguindo a coluna A, forro por dentro
+  // e o "vão" escuro que aparece na lateral enquanto ela está aberta
+  const GEO_PORTA = {};
+  function geometriaPorta(modelo, p) {
+    if (GEO_PORTA[modelo]) return GEO_PORTA[modelo];
+    const B = p.B || 0.3, xh = p.xPB - 0.04;
+    const d = Math.max(0.85, Math.min(p.doisLugares ? 1.3 : 1.12, xh - (p.xTT + 0.35)));
+    const yb = B + 0.08, yc = p.capo - 0.02, yt = p.teto - 0.06;
+    const painel = caixaGeo(d, yc - yb, 0.035, -d / 2, (yb + yc) / 2, -0.012);
+    const forro = caixaGeo(d - 0.06, yc - yb - 0.06, 0.02, -d / 2, (yb + yc) / 2, 0.02);
+    const xA = Math.max(-d + 0.25, p.xTF - xh);                                   // onde a coluna A encontra o teto
+    const s = new T.Shape();
+    s.moveTo(-0.05, yc); s.lineTo(xA, yt); s.lineTo(-d + 0.05, yt); s.lineTo(-d + 0.05, yc); s.closePath();
+    const vidro = new T.ShapeGeometry(s); vidro.translate(0, 0, 0.09);
+    const vao = caixaGeo(d - 0.04, yc - yb - 0.02, 0.01, xh - d / 2, (yb + yc) / 2, -p.W / 2 - 0.006);
+    return (GEO_PORTA[modelo] = { xh, d, painel, vidro, forro, vao });
+  }
+
   // -----------------------------------------------------------------
   //  Criar um veículo pronto para a cena
   //  op.jogador: sem caixa de interior (o cockpit entra no lugar)
@@ -495,7 +541,19 @@
     if (G.cromo) add(G.cromo, mat("cromado"), false);
     if (G.faixas) add(G.faixas, mat("branco"), false);
     if (G.placa) add(G.placa, mat("placa"), false);
-    if (!extra && !op.jogador) add(G.interior, mat("interior"), false);
+    // porta do motorista (lado esquerdo = -z): só aparece aberta; fechada, a lataria já desenha a porta
+    let porta = null;
+    if (!extra) {
+      const P = geometriaPorta(modelo, p);
+      const pivo = new T.Group(); pivo.position.set(P.xh, 0, -p.W / 2); pivo.visible = false; grupo.add(pivo);
+      const painel = new T.Mesh(P.painel, matPintura(cor)); painel.castShadow = true; pivo.add(painel);
+      pivo.add(new T.Mesh(P.vidro, mat("vidroPorta")));
+      pivo.add(new T.Mesh(P.forro, mat("interior")));
+      const vao = new T.Mesh(P.vao, mat("escuro")); vao.visible = false; grupo.add(vao);
+      porta = { pivo, vao, aberta: 0 };
+    }
+    // interior escuro: atrás dos vidros (no carro do jogador some na câmera interna, onde aparece o painel)
+    const interior = !extra ? add(G.interior, mat("interior"), false) : null;
     // setas: cantos da frente e de trás (esquerda = -z)
     const hl = p.L / 2, hw = p.W / 2, ys = (p.nariz || 0.7) - 0.02, yt = (p.mala || 1) - 0.12;
     for (const [lado, m] of [[-1, mats.setaE], [1, mats.setaD]]) {
@@ -529,7 +587,7 @@
         if (i === 0) pivos.push(pivo);
       }
     });
-    return { grupo, rodas, pivos, mats, giro, perfil: p, modelo };
+    return { grupo, rodas, pivos, mats, giro, perfil: p, modelo, interior, porta };
   }
 
   // -----------------------------------------------------------------
@@ -720,7 +778,10 @@
   }
 
   // Pedestre simples (usado ao sair do carro)
-  function criarPessoa(cor) {
+  // op.detalhe: o personagem do jogador — joelhos, cotovelos, mãos, pés, pescoço,
+  // cabeça que vira, cabelo e olhos (os pedestres usam a versão simples, mais leve)
+  function criarPessoa(cor, op) {
+    if (op && op.detalhe) return criarPersonagem(cor);
     const g = new T.Group();
     const mPele = new T.MeshStandardMaterial({ color: 0xc68642, roughness: 0.8 });
     const mRoupa = new T.MeshStandardMaterial({ color: new T.Color(cor), roughness: 0.8 });
@@ -735,6 +796,48 @@
     const cabeca = new T.Mesh(new T.SphereGeometry(0.12, 12, 10), mPele); cabeca.position.y = 1.66; g.add(cabeca);
     const bracos = [membro(0.1, 0.6, 0.1, mRoupa, 0, 1.48, 0.28), membro(0.1, 0.6, 0.1, mRoupa, 0, 1.48, -0.28)];
     return { grupo: g, pernas, bracos };
+  }
+
+  function criarPersonagem(cor) {
+    const g = new T.Group();
+    const mPele = new T.MeshStandardMaterial({ color: 0xc68642, roughness: 0.75 });
+    const mRoupa = new T.MeshStandardMaterial({ color: new T.Color(cor), roughness: 0.85 });
+    const mCalca = new T.MeshStandardMaterial({ color: 0x2b3a55, roughness: 0.9 });
+    const mTenis = new T.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.6 });
+    const mCabelo = new T.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.9 });
+    const mOlho = new T.MeshBasicMaterial({ color: 0x111111 });
+    const caixa = (w, h, d, m, x, y, z, pai) => { const me = new T.Mesh(new T.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.castShadow = true; pai.add(me); return me; };
+    const piv = (x, y, z, pai) => { const p = new T.Group(); p.position.set(x, y, z); pai.add(p); return p; };
+    const corpo = piv(0, 0, 0, g);                      // tudo acima do chão (inclina ao correr)
+    const quadril = piv(0, 0.92, 0, corpo);
+    caixa(0.24, 0.16, 0.38, mCalca, 0, 0.02, 0, quadril);
+    const pernas = [], canelas = [];
+    for (const lado of [1, -1]) {
+      const coxa = piv(0, 0, lado * 0.1, quadril);
+      caixa(0.16, 0.46, 0.16, mCalca, 0, -0.23, 0, coxa);
+      const joelho = piv(0, -0.46, 0, coxa);
+      caixa(0.14, 0.42, 0.14, mCalca, 0, -0.21, 0, joelho);
+      caixa(0.27, 0.08, 0.13, mTenis, 0.05, -0.43, 0, joelho);          // pé
+      pernas.push(coxa); canelas.push(joelho);
+    }
+    const tronco = piv(0, 0.98, 0, corpo);
+    caixa(0.26, 0.56, 0.44, mRoupa, 0, 0.28, 0, tronco);
+    caixa(0.1, 0.08, 0.1, mPele, 0, 0.6, 0, tronco);                    // pescoço
+    const cabeca = piv(0, 0.66, 0, tronco);
+    const cranio = new T.Mesh(new T.SphereGeometry(0.12, 14, 12), mPele); cranio.position.y = 0.1; cranio.scale.set(1, 1.12, 0.95); cranio.castShadow = true; cabeca.add(cranio);
+    const cabelo = new T.Mesh(new T.SphereGeometry(0.126, 14, 8, 0, PI * 2, 0, PI * 0.55), mCabelo); cabelo.position.set(-0.01, 0.12, 0); cabelo.scale.set(1, 1.1, 0.97); cabeca.add(cabelo);
+    caixa(0.02, 0.025, 0.025, mOlho, 0.112, 0.12, 0.042, cabeca); caixa(0.02, 0.025, 0.025, mOlho, 0.112, 0.12, -0.042, cabeca);
+    caixa(0.05, 0.05, 0.035, mPele, 0.125, 0.085, 0, cabeca);          // nariz
+    const bracos = [], antebracos = [], maos = [];
+    for (const lado of [1, -1]) {
+      const ombro = piv(0, 0.5, lado * 0.28, tronco);
+      caixa(0.11, 0.3, 0.11, mRoupa, 0, -0.14, 0, ombro);
+      const cotovelo = piv(0, -0.29, 0, ombro);
+      caixa(0.09, 0.27, 0.09, mPele, 0, -0.13, 0, cotovelo);
+      const mao = caixa(0.1, 0.1, 0.06, mPele, 0, -0.3, 0, cotovelo);
+      bracos.push(ombro); antebracos.push(cotovelo); maos.push(mao);
+    }
+    return { grupo: g, corpo, tronco, cabeca, pernas, canelas, bracos, antebracos, maos, detalhe: true };
   }
 
   // Bicicleta com ciclista. A pessoa é a mesma de criarPessoa, sentada e
@@ -771,7 +874,7 @@
   }
 
   global.Modelos = {
-    T, texturaCanvas, ruido, fundir, colorir, uvMundo, caixaGeo, barraGeo, tex, texFachada, texTexto, mat, matPintura,
+    T, texturaCanvas, ruido, fundir, colorir, uvMundo, caixaGeo, barraGeo, tex, texFachada, texTexto, mat, matPintura, definirReflexo, luzReflexo,
     PERFIS, PERFIS_EXTRA, PERFIS_MOTO, geometriasCarro, criarVeiculo, criarMoto, criarPessoa, criarBicicleta, barra3,
   };
 })(window);

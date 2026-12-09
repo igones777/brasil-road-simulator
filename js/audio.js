@@ -6,6 +6,7 @@
 (function (global) {
   "use strict";
   let ctx = null, geral = null, mudo = false, volume = 0.7;
+  let ronco, gRonco, turbo, gTurbo, gFreio, gAmb, proxAmb = 0;
   let motorA, motorB, filtro, gMotor, gVento, fVento, gPneu, buzinaO, gBuzina, gSirene, sirene, gArranque;
 
   function ruidoBuffer(seg) {
@@ -24,9 +25,24 @@
     gMotor = ctx.createGain(); gMotor.gain.value = 0;
     motorA = ctx.createOscillator(); motorA.type = "sawtooth";
     motorB = ctx.createOscillator(); motorB.type = "square";
-    const gB = ctx.createGain(); gB.gain.value = 0.35;
+    gB = ctx.createGain(); gB.gain.value = 0.35;
     motorA.connect(filtro); motorB.connect(gB); gB.connect(filtro); filtro.connect(gMotor); gMotor.connect(geral);
     motorA.start(); motorB.start();
+    // ronco: um oscilador lento modula o volume do motor (V8 "borbulha", 4 cilindros quase não)
+    ronco = ctx.createOscillator(); ronco.type = "sine"; ronco.frequency.value = 8;
+    gRonco = ctx.createGain(); gRonco.gain.value = 0;
+    ronco.connect(gRonco); gRonco.connect(gMotor.gain); ronco.start();
+    // turbo: assobio que sobe com o giro e some quando solta o acelerador
+    turbo = ctx.createOscillator(); turbo.type = "sine"; turbo.frequency.value = 2000;
+    gTurbo = ctx.createGain(); gTurbo.gain.value = 0;
+    turbo.connect(gTurbo); gTurbo.connect(geral); turbo.start();
+    // chiado de freio (pastilha) e ambiente (passarinhos de dia, grilos à noite)
+    const fFreio = ctx.createBiquadFilter(); fFreio.type = "bandpass"; fFreio.frequency.value = 3800; fFreio.Q.value = 18;
+    gFreio = ctx.createGain(); gFreio.gain.value = 0;
+    loopRuido().connect(fFreio); fFreio.connect(gFreio); gFreio.connect(geral);
+    const fAmb = ctx.createBiquadFilter(); fAmb.type = "lowpass"; fAmb.frequency.value = 600;
+    gAmb = ctx.createGain(); gAmb.gain.value = 0;
+    loopRuido().connect(fAmb); fAmb.connect(gAmb); gAmb.connect(geral);
     // vento (aumenta com a velocidade)
     fVento = ctx.createBiquadFilter(); fVento.type = "bandpass"; fVento.frequency.value = 500; fVento.Q.value = 0.6;
     gVento = ctx.createGain(); gVento.gain.value = 0;
@@ -52,22 +68,63 @@
     sirene.connect(gSirene); gSirene.connect(geral); sirene.start();
   }
 
-  // c = carro do jogador; amb = {interna (câmera dentro), dt}
+  // Voz de cada motor: tom (grave/agudo), aspereza (mais "quadrada"), ronco (V8/6 cil. borbulhando),
+  // brilho (filtro mais aberto = mais agudo/esportivo), turbo (assobio)
+  const VOZES = {
+    hatch:     { tom: 1.0,  aspereza: 0.35, ronco: 0.1,  brilho: 1.0 },
+    quadrado:  { tom: 1.08, aspereza: 0.45, ronco: 0.08, brilho: 0.9 },
+    besouro:   { tom: 0.82, aspereza: 0.9,  ronco: 0.35, brilho: 0.75, cil: 0.5 },    // boxer a ar: batido e rouco
+    perua:     { tom: 0.78, aspereza: 0.85, ronco: 0.3,  brilho: 0.7,  cil: 0.5 },
+    classico:  { tom: 0.7,  aspereza: 0.5,  ronco: 0.55, brilho: 0.8 },                // 6 em linha
+    sedajp:    { tom: 1.05, aspereza: 0.2,  ronco: 0.05, brilho: 0.9 },                // macio e silencioso
+    mini:      { tom: 1.15, aspereza: 0.4,  ronco: 0.08, brilho: 1.05 },
+    hothatch:  { tom: 1.0,  aspereza: 0.45, ronco: 0.15, brilho: 1.3, turbo: 0.6 },
+    turbojp:   { tom: 0.92, aspereza: 0.4,  ronco: 0.25, brilho: 1.35, turbo: 1 },
+    cupe:      { tom: 0.98, aspereza: 0.4,  ronco: 0.2,  brilho: 1.3,  turbo: 0.8 },
+    muscle:    { tom: 0.6,  aspereza: 0.7,  ronco: 1,    brilho: 0.95 },               // V8 borbulhando
+    picapeus:  { tom: 0.6,  aspereza: 0.6,  ronco: 0.85, brilho: 0.8 },
+    super:     { tom: 1.15, aspereza: 0.55, ronco: 0.3,  brilho: 1.6 },                // V10 gritando
+    moto:      { tom: 1.25, aspereza: 0.6,  ronco: 0.4,  brilho: 1.1, cil: 0.5 },
+    trail:     { tom: 1.1,  aspereza: 0.75, ronco: 0.6,  brilho: 1.0, cil: 0.5 },
+    esportiva: { tom: 1.5,  aspereza: 0.5,  ronco: 0.2,  brilho: 1.7 },
+  };
+  const VOZ_PADRAO = { tom: 1, aspereza: 0.35, ronco: 0.1, brilho: 1 };
+  let gB = null;
+
+  // c = carro do jogador; amb = {interna (câmera dentro), modelo, hora, ape}
   function atualizar(c, amb) {
     if (!ctx) return;
     const t = ctx.currentTime;
     const ligado = c.motorLigado && !amb.pausado;
     const giro = Math.max(0.3, c.rpm / 1000);
-    const tom = amb.tom || 1;   // muscle: ronco grave · moto: mais agudo
-    motorA.frequency.setTargetAtTime(giro * 30 * tom, t, 0.05);
-    motorB.frequency.setTargetAtTime(giro * 15 * tom, t, 0.05);
-    filtro.frequency.setTargetAtTime(250 + giro * 180 + (c.acelerador || 0) * 600, t, 0.06);
-    const abafado = amb.interna ? 0.75 : 1;
-    gMotor.gain.setTargetAtTime(ligado ? (0.045 + (c.acelerador || 0) * 0.05 + giro * 0.004) * abafado : 0, t, 0.08);
+    const voz = VOZES[amb.modelo] || VOZ_PADRAO, tomM = (amb.tom || 1) * voz.tom;
+    const acel = c.acelerador || 0;
+    motorA.frequency.setTargetAtTime(giro * 30 * tomM, t, 0.05);
+    motorB.frequency.setTargetAtTime(giro * 15 * tomM, t, 0.05);
+    if (gB) gB.gain.setTargetAtTime(0.15 + voz.aspereza * 0.6, t, 0.2);
+    filtro.frequency.setTargetAtTime((250 + giro * 180 + acel * 600) * voz.brilho, t, 0.06);
+    const abafado = amb.interna ? 0.75 : 1, longe = amb.ape ? 0.55 : 1;
+    const vol = ligado ? (0.045 + acel * 0.05 + giro * 0.004) * abafado * longe : 0;
+    gMotor.gain.setTargetAtTime(vol, t, 0.08);
+    ronco.frequency.setTargetAtTime(giro * 4 * (voz.cil || 1), t, 0.05);
+    gRonco.gain.setTargetAtTime(vol * voz.ronco * 0.6, t, 0.1);
+    turbo.frequency.setTargetAtTime(1800 + giro * 450, t, 0.1);
+    gTurbo.gain.setTargetAtTime(ligado && voz.turbo ? voz.turbo * acel * Math.min(1, giro / 5) * 0.012 * abafado * longe : 0, t, acel > 0.1 ? 0.25 : 0.06);
+    const kmhF = Math.abs(c.v) * 3.6;
+    gFreio.gain.setTargetAtTime(!amb.pausado && c.freando && kmhF > 3 && kmhF < 25 ? 0.006 : 0, t, 0.08);
+    // ambiente: de dia um "farfalhar" leve com passarinhos; à noite, grilos
+    const h = amb.hora === undefined ? 12 : amb.hora, noite = h < 5.5 || h > 19;
+    gAmb.gain.setTargetAtTime(amb.pausado ? 0 : (amb.ape ? 0.02 : 0.006), t, 0.5);
+    if (!amb.pausado && t > proxAmb) {
+      proxAmb = t + (noite ? 0.25 + Math.random() * 0.5 : 1.2 + Math.random() * 3) / (amb.ape ? 1 : 0.5);
+      const k = amb.ape ? 1 : amb.interna ? 0.25 : 0.5;
+      if (noite) { for (let i = 0; i < 3; i++) tom(4300 + Math.random() * 300, 0.03, 0.012 * k, "sine", i * 0.06); }
+      else { const f = 2400 + Math.random() * 1800; tom(f, 0.08, 0.02 * k, "sine"); tom(f * 1.18, 0.07, 0.016 * k, "sine", 0.1); }
+    }
     const kmh = Math.abs(c.v) * 3.6;
     gVento.gain.setTargetAtTime(amb.pausado ? 0 : Math.min(0.12, (kmh / 160) * 0.12) * (amb.interna ? 0.6 : 1), t, 0.2);
     fVento.frequency.setTargetAtTime(300 + kmh * 6, t, 0.2);
-    gPneu.gain.setTargetAtTime(!amb.pausado && c.derrapando && kmh > 10 ? 0.07 : 0, t, 0.05);
+    gPneu.gain.setTargetAtTime(!amb.pausado && ((c.derrapando && kmh > 10) || (c.patinando && kmh > 2)) ? (c.patinando ? 0.05 : 0.07) : 0, t, 0.05);
     gArranque.gain.setTargetAtTime(c.partida > 0 && !amb.pausado ? 0.12 : 0, t, 0.03);
     gBuzina.gain.setTargetAtTime(amb.buzina && !amb.pausado ? 0.09 : 0, t, 0.015);
     const ds = amb.sirene;   // distância da viatura mais próxima com sirene
@@ -110,9 +167,13 @@
   const caixa = () => [880, 1320].forEach((f, i) => tom(f, 0.15, 0.12, "sine", i * 0.1));
   const radar = () => { estalo(0.6, 4000, 0.08); tom(1200, 0.1, 0.1, "square", 0.05); };
   const limpador = () => estalo(0.08, 700, 0.18);
+  // porta: trinco abrindo (clique metálico) ou batida surda fechando
+  const porta = (abrindo) => { if (abrindo) { estalo(0.25, 2200, 0.03); tom(320, 0.05, 0.04, "square", 0.02); } else { estalo(0.7, 300, 0.12); tom(70, 0.18, 0.25, "sine"); estalo(0.2, 2400, 0.02); } };
+  // passo: um "toc" curto e abafado; correndo, mais forte
+  const passo = (forte) => estalo(forte ? 0.32 : 0.18, 380 + Math.random() * 160, 0.035);
 
   function alternarMudo() { mudo = !mudo; if (geral) geral.gain.value = mudo ? 0 : volume; return mudo; }
   function definirVolume(v) { volume = v; if (geral && !mudo) geral.gain.value = v; }
 
-  global.Som = { iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, alternarMudo, definirVolume };
+  global.Som = { iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, alternarMudo, definirVolume, VOZES };
 })(window);

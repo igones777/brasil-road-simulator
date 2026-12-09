@@ -23,10 +23,52 @@
     return { rpmMax, rpmPasso: rpmMax > 10 ? 2 : 1, kmhMax, kmhPasso: kmhMax > 300 ? 40 : 20 };
   }
 
+  // ---------- interior de cada carro ----------
+  // painel/forro: cor; banco: [cor1, cor2, padrão]; volante: normal | fino | esportivo | onibus;
+  // bancos: normal | concha | inteirico; quadro: normal | classico | esportivo | digital;
+  // friso: cor da faixa no painel ("pintura" = cor do carro); antigo: sem tela no painel (GPS de ventosa)
+  const ESTILOS = {
+    hatch:    { painel: 0x34373e, forro: 0x3b3e44, banco: ["#3a3d44", "#2b2d33", "listras"], volante: "normal", bancos: "normal", quadro: "normal" },
+    quadrado: { painel: 0x2d2f33, forro: 0x50545c, banco: ["#4b5a73", "#36415a", "listras"], volante: "normal", bancos: "normal", quadro: "classico", friso: 0x6c7077, antigo: true },
+    besouro:  { painel: "pintura", forro: 0xd9d2c0, banco: ["#8a4b2a", "#6e3b20", "gomos"], volante: "fino", corVolante: 0xe8e0c8, bancos: "normal", quadro: "classico", antigo: true, umRelogio: true },
+    classico: { painel: 0x2a1a14, forro: 0x5a1e22, banco: ["#7a1f2a", "#5c1520", "gomos"], volante: "fino", corVolante: 0x1c1410, bancos: "inteirico", quadro: "classico", friso: 0x7a4a24, antigo: true },
+    kombi:    { painel: "pintura", forro: 0xcfcab9, banco: ["#585a5e", "#46484c", "gomos"], volante: "onibus", corVolante: 0x202020, bancos: "inteirico", quadro: "classico", antigo: true, umRelogio: true },
+    sedan:    { painel: 0x2b2a28, forro: 0xbdb3a0, banco: ["#c9b99a", "#b3a385", "liso"], volante: "normal", bancos: "normal", quadro: "normal", friso: 0x5b3a22 },
+    mini:     { painel: "pintura", forro: 0xe4dccb, banco: ["#efe6d2", "#b8322c", "listras"], volante: "normal", corVolante: 0xe8e0c8, bancos: "normal", quadro: "classico", umRelogio: true },
+    picape:   { painel: 0x2c2620, forro: 0x6b5a46, banco: ["#7a5230", "#5e3e24", "gomos"], volante: "normal", bancos: "normal", quadro: "normal", friso: 0x8c8f94 },
+    hothatch: { painel: 0x232427, forro: 0x2c2d31, banco: ["#c0262c", "#2a2b30", "xadrez"], volante: "esportivo", bancos: "concha", quadro: "esportivo", friso: 0xc0262c },
+    turbojp:  { painel: 0x1b1c1f, forro: 0x222327, banco: ["#1c1d21", "#2d5bd6", "listras"], volante: "esportivo", bancos: "concha", quadro: "digital", friso: 0x2a2b2f },
+    cupe:     { painel: 0x1d1e21, forro: 0x26272b, banco: ["#1f2024", "#b52025", "liso"], volante: "esportivo", bancos: "concha", quadro: "esportivo", friso: 0xa9adb3 },
+    muscle:   { painel: 0x1a1a1c, forro: 0x232325, banco: ["#151517", "#e8e8e8", "listras"], volante: "fino", corVolante: 0x111111, bancos: "normal", quadro: "esportivo", friso: 0xb8bcc2 },
+    super:    { painel: 0x151517, forro: 0x1c1c1f, banco: ["#b0151b", "#111113", "gomos"], volante: "esportivo", corVolante: 0x2a2a2d, bancos: "concha", quadro: "digital", friso: 0x2b2b2e, carbono: true },
+  };
+  function texBanco(c1, c2, padrao) {
+    const cv = document.createElement("canvas"); cv.width = cv.height = 64;
+    const g = cv.getContext("2d");
+    g.fillStyle = c1; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = c2;
+    if (padrao === "listras") for (let x = 0; x < 64; x += 16) g.fillRect(x, 0, 6, 64);
+    else if (padrao === "xadrez") { g.globalAlpha = 0.55; for (let k = 0; k < 64; k += 16) { g.fillRect(k, 0, 5, 64); g.fillRect(0, k, 64, 5); } g.globalAlpha = 1; g.fillStyle = "#ececec"; for (let k = 8; k < 64; k += 16) { g.fillRect(k, 0, 1, 64); g.fillRect(0, k, 64, 1); } }
+    else if (padrao === "gomos") for (let y = 0; y < 64; y += 13) g.fillRect(0, y, 64, 2);
+    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4, 4); t.colorSpace = T.SRGBColorSpace;
+    return t;
+  }
+
   function criar(veiculo, qualidade) {
     const p = veiculo.perfil, g = new T.Group();
     veiculo.grupo.add(g);
-    const olho = new T.Vector3(-0.24, p.olhoY || p.teto - 0.235, -0.37);
+    // cabine avançada (perua): motorista sentado lá na frente, em cima da roda
+    const dx = Math.max(0, p.xPB - 1.0);
+    const olho = new T.Vector3(-0.24 + dx, p.olhoY || p.teto - 0.235, -0.37);
+    const EST = ESTILOS[veiculo.modelo] || ESTILOS.hatch;
+    const pintura = veiculo.grupo.children[0].material;
+    const corDe = (c) => (c === "pintura" ? pintura.color.getHex() : c);
+    const matPainel = new T.MeshStandardMaterial({ color: corDe(EST.painel), roughness: EST.painel === "pintura" ? 0.35 : 0.75, metalness: EST.painel === "pintura" ? 0.3 : 0 });
+    const matForro = new T.MeshStandardMaterial({ color: EST.forro, roughness: 1 });
+    const texB = texBanco(EST.banco[0], EST.banco[1], EST.banco[2]);
+    const matBanco = new T.MeshStandardMaterial({ map: texB, roughness: EST.banco[2] === "liso" || EST.banco[2] === "gomos" ? 0.6 : 0.95 });
+    const matVolante = new T.MeshStandardMaterial({ color: EST.corVolante || 0x18191c, roughness: 0.5 });
+    const materiais = [matPainel, matForro, matBanco, matVolante, texB];
     const resEsp = qualidade === "alto" ? 1 : qualidade === "baixo" ? 0.5 : 0.75;
 
     // ---------- painel, console, forros, bancos ----------
@@ -37,22 +79,87 @@
       caixaGeo(0.9, 0.18, 0.22, -0.2, p.capo - 0.35, 0),                         // túnel entre os bancos
       caixaGeo(0.06, 0.05, 0.2, p.xPB - 0.33, p.capo + 0.05, 0.42),               // saídas de ar
       caixaGeo(0.06, 0.05, 0.2, p.xPB - 0.33, p.capo + 0.05, -0.75),
-    ]), mat("painel")));
+    ]), matPainel));
+    // friso no painel (madeira, alumínio, carbono ou a cor do carro)
+    if (EST.friso) {
+      const mf = new T.MeshStandardMaterial({ color: EST.friso, roughness: EST.carbono ? 0.3 : 0.45, metalness: EST.friso === 0x8c8f94 || EST.friso === 0xa9adb3 || EST.friso === 0xb8bcc2 || EST.friso === 0x6c7077 ? 0.8 : 0.1 });
+      materiais.push(mf);
+      g.add(new T.Mesh(caixaGeo(0.02, 0.05, p.W - 0.5, p.xPB - 0.44, p.capo - 0.02, 0.12), mf));
+    }
+    // carros antigos: rádio toca-fitas no console
+    if (EST.antigo) {
+      const radio = new T.Mesh(caixaGeo(0.03, 0.06, 0.2, p.xPB - 0.69, p.capo - 0.22, 0), mat("metalEscuro")); g.add(radio);
+      const visor = new T.Mesh(caixaGeo(0.005, 0.02, 0.1, p.xPB - 0.706, p.capo - 0.21, 0.02), new T.MeshBasicMaterial({ color: 0x6fe39a })); g.add(visor);
+    }
     g.add(new T.Mesh(fundir([
       caixaGeo(p.xPB - p.xVT, p.capo - 0.35, 0.05, (p.xPB + p.xVT) / 2, (p.capo + 0.35) / 2 + 0.03, p.W / 2 - 0.13),
       caixaGeo(p.xPB - p.xVT, p.capo - 0.35, 0.05, (p.xPB + p.xVT) / 2, (p.capo + 0.35) / 2 + 0.03, -p.W / 2 + 0.13),
       caixaGeo(p.xTF - p.xTT, 0.02, p.W - 0.3, (p.xTF + p.xTT) / 2, p.teto - 0.04, 0),
       caixaGeo(0.5, 0.04, 0.12, p.xPB - 0.35, p.capo - 0.1, p.W / 2 - 0.2),        // apoio de braço da porta
       caixaGeo(0.5, 0.04, 0.12, p.xPB - 0.35, p.capo - 0.1, -p.W / 2 + 0.2),
-    ]), mat("tecido")));
+    ]), matForro));
     const x1 = p.xPB - 0.1, y1 = p.capo + 0.05, x2 = p.xVT, y2 = p.yVT + 0.05;
     const acab = [caixaGeo(Math.hypot(x2 - x1, y2 - y1), 0.03, p.W - 0.2, (x1 + x2) / 2, (y1 + y2) / 2, 0, Math.atan2(y2 - y1, x2 - x1))];
-    const bancos = [-0.37, 0.37].map((z) => caixaGeo(0.55, 0.12, 0.5, -0.45, p.capo - 0.05, z));
-    const encostos = [-0.37, 0.37].map((z) => caixaGeo(0.12, 0.62, 0.5, -0.78, p.capo + 0.22, z, -0.2));
-    const cabecas = [-0.37, 0.37].map((z) => caixaGeo(0.1, 0.16, 0.26, -0.86, p.capo + 0.4, z, -0.2));
-    const traseiro = p.doisLugares ? [caixaGeo(0.1, p.teto - p.capo - 0.1, p.W - 0.3, p.xTT + 0.05, (p.teto + p.capo) / 2 - 0.05, 0)]   // parede do motor
-      : [caixaGeo(0.5, 0.12, p.W - 0.35, -1.25, p.capo - 0.08, 0), caixaGeo(0.12, 0.55, p.W - 0.35, -1.52, p.capo + 0.18, 0, -0.15)];
-    g.add(new T.Mesh(fundir(acab.concat(bancos, encostos, cabecas, traseiro)), mat("couro")));
+    let bancos, encostos, cabecas;
+    if (EST.bancos === "inteirico") {
+      // banco inteiriço na frente (de lado a lado), sem apoio de cabeça
+      bancos = [caixaGeo(0.58, 0.14, p.W - 0.32, -0.45, p.capo - 0.05, 0)];
+      encostos = [caixaGeo(0.13, 0.55, p.W - 0.32, -0.78, p.capo + 0.18, 0, -0.18)];
+      cabecas = [];
+    } else if (EST.bancos === "concha") {
+      // bancos concha: abas laterais altas e encosto de cabeça junto
+      bancos = [-0.37, 0.37].flatMap((z) => [caixaGeo(0.55, 0.1, 0.46, -0.45, p.capo - 0.09, z), caixaGeo(0.5, 0.12, 0.07, -0.45, p.capo - 0.0, z - 0.23), caixaGeo(0.5, 0.12, 0.07, -0.45, p.capo - 0.0, z + 0.23)]);
+      encostos = [-0.37, 0.37].flatMap((z) => [caixaGeo(0.12, 0.82, 0.46, -0.8, p.capo + 0.3, z, -0.16), caixaGeo(0.2, 0.55, 0.07, -0.74, p.capo + 0.2, z - 0.24, -0.16), caixaGeo(0.2, 0.55, 0.07, -0.74, p.capo + 0.2, z + 0.24, -0.16)]);
+      cabecas = [];
+    } else {
+      bancos = [-0.37, 0.37].map((z) => caixaGeo(0.55, 0.12, 0.5, -0.45, p.capo - 0.05, z));
+      encostos = [-0.37, 0.37].map((z) => caixaGeo(0.12, 0.62, 0.5, -0.78, p.capo + 0.22, z, -0.2));
+      cabecas = EST.antigo ? [] : [-0.37, 0.37].map((z) => caixaGeo(0.1, 0.16, 0.26, -0.86, p.capo + 0.4, z, -0.2));
+    }
+    const traseiro = p.doisLugares ? [caixaGeo(0.1, p.teto - p.capo - 0.1, p.W - 0.3, p.xTT + 0.05, (p.teto + p.capo) / 2 - 0.05, 0)] : [];   // parede do motor
+    g.add(new T.Mesh(fundir(acab.concat(traseiro)), mat("couro")));
+    // banco de trás: mesmo tecido da frente, encosto bipartido; apoios de cabeça nos carros novos
+    if (!p.doisLugares) {
+      const xr = Math.max(p.xTT + 0.15, -1.3), lr = p.W - 0.36;
+      const tras = [caixaGeo(0.5, 0.13, lr, xr, p.capo - 0.08, 0),
+        caixaGeo(0.12, 0.56, lr / 2 - 0.01, xr - 0.27, p.capo + 0.18, -lr / 4, -0.15), caixaGeo(0.12, 0.56, lr / 2 - 0.01, xr - 0.27, p.capo + 0.18, lr / 4, -0.15)];
+      if (!EST.antigo) for (const z of [-0.42, 0, 0.42]) tras.push(caixaGeo(0.09, 0.13, 0.22, xr - 0.33, p.capo + 0.52, z, -0.15));
+      g.add(new T.Mesh(fundir(tras), matBanco));
+      // tampão do porta-malas atrás do banco
+      if (p.xVT < xr - 0.45) g.add(new T.Mesh(caixaGeo(Math.min(0.7, xr - 0.4 - p.xVT), 0.02, p.W - 0.3, xr - 0.4 - Math.min(0.7, xr - 0.4 - p.xVT) / 2, p.capo + 0.12, 0), matForro));
+    }
+    // tapetes: um por lugar, de borracha com borda (os antigos, de carpete na cor do forro)
+    const mTapete = new T.MeshStandardMaterial({ color: EST.antigo ? new T.Color(EST.forro).multiplyScalar(0.45) : 0x1c1d20, roughness: 1 });
+    materiais.push(mTapete);
+    const tapetes = [];
+    for (const z of [-0.37, 0.37]) tapetes.push(caixaGeo(0.55, 0.012, 0.42, p.xPB - 0.98 + dx, 0.345, z));
+    if (!p.doisLugares) for (const z of [-0.37, 0.37]) tapetes.push(caixaGeo(0.4, 0.012, 0.4, Math.max(p.xTT + 0.15, -1.3) + 0.42, 0.345, z));
+    g.add(new T.Mesh(fundir(tapetes), mTapete));
+    // portas por dentro: maçaneta cromada, alto-falante e manivela (antigos) ou botões do vidro elétrico
+    const zp = p.W / 2 - 0.16, xm = p.xPB - 0.62 + dx;
+    const portaInt = [], cromoInt = [];
+    for (const l of [-1, 1]) {
+      cromoInt.push(caixaGeo(0.1, 0.025, 0.02, xm - 0.05, p.capo - 0.02, l * zp));                       // maçaneta
+      portaInt.push(caixaGeo(0.18, 0.12, 0.015, xm + 0.12, 0.55, l * (zp + 0.01)));                     // grade do alto-falante
+      portaInt.push(caixaGeo(0.4, 0.1, 0.05, xm + 0.05, 0.62, l * (zp - 0.02)));                        // bolsa da porta
+      if (EST.antigo) cromoInt.push(caixaGeo(0.025, 0.12, 0.02, xm - 0.25, p.capo - 0.17, l * zp), caixaGeo(0.06, 0.02, 0.04, xm - 0.25, p.capo - 0.23, l * (zp - 0.02)));  // manivela
+      else portaInt.push(caixaGeo(0.08, 0.012, 0.04, xm + 0.08, p.capo - 0.075, l * (zp - 0.04)), caixaGeo(0.08, 0.012, 0.04, xm - 0.02, p.capo - 0.075, l * (zp - 0.04))); // botões
+    }
+    g.add(new T.Mesh(fundir(portaInt), mat("metalEscuro")));
+    g.add(new T.Mesh(fundir(cromoInt), mat("cromado")));
+    // porta-luvas (lado do passageiro), com o trinco
+    g.add(new T.Mesh(caixaGeo(0.02, 0.14, 0.36, p.xPB - 0.455, p.capo - 0.13, 0.4), matPainel));
+    g.add(new T.Mesh(caixaGeo(0.02, 0.02, 0.08, p.xPB - 0.468, p.capo - 0.08, 0.4), mat(EST.antigo ? "cromado" : "metalEscuro")));
+    // quebra-sóis e luz de teto
+    const xq = p.xTF - 0.12;
+    g.add(new T.Mesh(fundir([caixaGeo(0.2, 0.02, 0.36, xq, p.teto - 0.075, -0.37, 0.12), caixaGeo(0.2, 0.02, 0.36, xq, p.teto - 0.075, 0.37, 0.12)]), matForro));
+    const luzTeto = new T.Mesh(caixaGeo(0.1, 0.02, 0.16, (p.xTF + p.xTT) / 2, p.teto - 0.055, 0), new T.MeshStandardMaterial({ color: 0xf2efe6, emissive: 0xfff3d0, emissiveIntensity: 0 }));
+    materiais.push(luzTeto.material); g.add(luzTeto);
+    // cintos de segurança (diagonal do ombro até a fivela)
+    const cintos = [-0.37, 0.37].map((z) => M.barraGeo(-0.72 + dx, p.capo + 0.6, -0.42 + dx, p.capo + 0.02, z + (z < 0 ? -0.17 : 0.17) * 0.4, 0.05));
+    g.add(new T.Mesh(fundir(cintos), mat("borracha")));
+    const assentos = bancos.concat(encostos, cabecas); assentos.forEach((q) => q.translate(dx, 0, 0));
+    g.add(new T.Mesh(fundir(assentos), matBanco));
     g.add(new T.Mesh(caixaGeo(1.6, 0.02, p.W - 0.3, -0.3, 0.33, 0), mat("borracha")));   // carpete
     // colunas do para-brisa por dentro (plástico), mais finas que a lataria vista de fora
     const zc = (p.W - 0.2) / 2 - 0.04;
@@ -64,22 +171,29 @@
     const texQuadro = new T.CanvasTexture(cvQuadro);
     texQuadro.colorSpace = T.SRGBColorSpace;
     const quadro = new T.Mesh(new T.PlaneGeometry(0.44, 0.165), new T.MeshBasicMaterial({ map: texQuadro, toneMapped: false }));
-    quadro.position.set(p.xPB - 0.46, p.capo + 0.075, -0.37);
+    quadro.position.set(p.xPB - 0.46, p.capo + (EST.quadro === "digital" ? 0.1 : 0.075), -0.37);
     quadro.lookAt(olho);
     g.add(quadro);
 
     // ---------- volante ----------
     const montagem = new T.Group();
     montagem.position.set(p.xPB - 0.64, p.capo - 0.05, -0.37);
-    montagem.rotation.z = -0.42;
+    montagem.rotation.z = EST.volante === "onibus" ? -0.95 : EST.volante === "fino" ? -0.3 : -0.42;   // na perua o volante é quase deitado
     const eixo = new T.Group(); eixo.rotation.y = PI / 2; montagem.add(eixo);
     const giro = new T.Group(); eixo.add(giro);
-    giro.add(new T.Mesh(new T.TorusGeometry(0.185, 0.024, 10, 40), mat("volante")));
-    giro.add(new T.Mesh(fundir([caixaGeo(0.17, 0.04, 0.02, 0.09, -0.01, 0), caixaGeo(0.17, 0.04, 0.02, -0.09, -0.01, 0), caixaGeo(0.04, 0.17, 0.02, 0, -0.09, 0)]), mat("volante")));
-    const cubo = new T.Mesh(new T.CylinderGeometry(0.06, 0.065, 0.05, 20), mat("metalEscuro"));
+    const V = EST.volante;
+    const raioV = V === "onibus" ? 0.215 : V === "fino" ? 0.2 : V === "esportivo" ? 0.168 : 0.185;
+    const grossura = V === "fino" || V === "onibus" ? 0.012 : V === "esportivo" ? 0.03 : 0.024;
+    giro.add(new T.Mesh(new T.TorusGeometry(raioV, grossura, 10, 40), matVolante));
+    const raios = V === "fino" || V === "onibus"
+      ? [caixaGeo(raioV * 2 - 0.02, 0.012, 0.01, 0, 0, 0)]                                                         // dois raios finos, retos
+      : [caixaGeo(raioV - 0.02, 0.04, 0.02, raioV / 2, -0.01, 0), caixaGeo(raioV - 0.02, 0.04, 0.02, -raioV / 2, -0.01, 0), caixaGeo(0.04, raioV - 0.02, 0.02, 0, -raioV / 2, 0)];
+    giro.add(new T.Mesh(fundir(raios), V === "esportivo" ? mat("aro") : V === "fino" || V === "onibus" ? mat("cromado") : matVolante));
+    const cubo = new T.Mesh(new T.CylinderGeometry(V === "fino" ? 0.045 : 0.06, V === "fino" ? 0.05 : 0.065, 0.05, 20), V === "fino" ? matVolante : mat("metalEscuro"));
     cubo.rotation.x = PI / 2; giro.add(cubo);
-    const marca = new T.Mesh(new T.BoxGeometry(0.03, 0.025, 0.03), new T.MeshBasicMaterial({ color: 0xffc400 }));
-    marca.position.set(0, 0.185, 0.015); giro.add(marca);
+    const marca = new T.Mesh(new T.BoxGeometry(0.03, 0.025, 0.03), new T.MeshBasicMaterial({ color: V === "esportivo" ? 0xe01818 : 0xffc400 }));
+    marca.position.set(0, raioV, 0.015); giro.add(marca);
+    if (V === "fino" || V === "onibus") marca.visible = false;
     const coluna = new T.Mesh(new T.CylinderGeometry(0.035, 0.05, 0.32, 10), mat("volante"));
     coluna.rotation.z = PI / 2; coluna.position.set(0.16, 0, 0); montagem.add(coluna);
     // alavanca da seta (à esquerda da coluna): sobe = direita, desce = esquerda
@@ -90,13 +204,49 @@
     const haste2 = new T.Mesh(new T.BoxGeometry(0.02, 0.02, 0.16), mat("volante")); haste2.position.z = 0.08; alavancaLimp.add(haste2);
     g.add(montagem);
 
+    // ---------- mãos no volante e braços do motorista ----------
+    // As mãos seguram em "10 e 2" e acompanham o volante; passando de ~60° elas trocam de
+    // pegada (como quem vira o volante de mão em mão). Os braços ligam o ombro à mão.
+    const mPele = new T.MeshStandardMaterial({ color: 0xc68642, roughness: 0.75 });
+    const mManga = new T.MeshStandardMaterial({ color: 0x2b3a55, roughness: 0.85 });
+    materiais.push(mPele, mManga);
+    const pegas = new T.Group(); eixo.add(pegas);
+    const pontosMao = [1, -1].map((l) => { const o = new T.Object3D(); o.position.set(l * raioV * 0.86, raioV * 0.48, -0.04); pegas.add(o); return o; });
+    const segmento = (r, mt) => { const m = new T.Mesh(new T.CylinderGeometry(r, r * 0.9, 1, 8), mt); g.add(m); return m; };
+    const bracos = [0, 1].map((i) => ({
+      mao: (() => { const m = new T.Mesh(new T.BoxGeometry(0.075, 0.1, 0.06), mPele); g.add(m); return m; })(),
+      ante: segmento(0.034, mPele), braco: segmento(0.048, mManga),
+      ombro: new T.Vector3(olho.x - 0.12, olho.y - 0.32, -0.37 + (i ? 0.2 : -0.2)), lado: i ? 1 : -1,
+    }));
+    const vA = new T.Vector3(), vE = new T.Vector3(), vD = new T.Vector3(), EIXO_Y = new T.Vector3(0, 1, 0);
+    function poseSegmento(m, a, b) {
+      vD.subVectors(b, a); const L = vD.length() || 1e-3;
+      m.position.copy(a).addScaledVector(vD, 0.5); m.scale.set(1, L, 1);
+      m.quaternion.setFromUnitVectors(EIXO_Y, vD.divideScalar(L));
+    }
+    function atualizarMaos() {
+      const a = giro.rotation.z, passo = 2.1;
+      pegas.rotation.z = a - passo * Math.round(a / passo);
+      g.updateMatrixWorld(true);
+      // as duas pegadas, cada uma com o ombro do seu lado (z menor = esquerda)
+      const pos = pontosMao.map((o) => g.worldToLocal(o.getWorldPosition(new T.Vector3())));
+      pos.sort((p1, p2) => p1.z - p2.z);
+      bracos.forEach((b, i) => {
+        const m = pos[i];
+        vE.addVectors(b.ombro, m).multiplyScalar(0.5); vE.y -= 0.13; vE.z += b.lado * 0.07;   // cotovelo para baixo e para fora
+        poseSegmento(b.braco, b.ombro, vE);
+        poseSegmento(b.ante, vE, m);
+        b.mao.position.copy(m); b.mao.quaternion.copy(b.ante.quaternion);
+      });
+    }
+
     // ---------- câmbio e freio de mão ----------
     const base = new T.Group(); base.position.set(p.xPB - 0.78, p.capo - 0.22, 0); g.add(base);
     const coifa = new T.Mesh(new T.CylinderGeometry(0.05, 0.08, 0.08, 12), mat("borracha")); base.add(coifa);
     const alavanca = new T.Group(); base.add(alavanca);
     const vara = new T.Mesh(new T.CylinderGeometry(0.012, 0.015, 0.22, 8), mat("cromado")); vara.position.y = 0.11; alavanca.add(vara);
     const bola = new T.Mesh(new T.SphereGeometry(0.035, 14, 10), mat("couro")); bola.position.y = 0.23; alavanca.add(bola);
-    const freioMao = new T.Group(); freioMao.position.set(-0.25, p.capo - 0.24, 0); g.add(freioMao);
+    const freioMao = new T.Group(); freioMao.position.set(-0.25 + dx, p.capo - 0.24, 0); g.add(freioMao);
     const fm = new T.Mesh(new T.BoxGeometry(0.28, 0.035, 0.05), mat("couro")); fm.position.x = 0.14; freioMao.add(fm);
     const botao = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.03, 8), mat("cromado")); botao.rotation.z = PI / 2; botao.position.x = 0.29; freioMao.add(botao);
 
@@ -151,7 +301,12 @@
     veiculo.grupo.add(camRe);
     const matTela = new T.MeshBasicMaterial({ map: texGps, toneMapped: false });
     const tela = new T.Mesh(new T.PlaneGeometry(0.2, 0.125), matTela);
-    tela.position.set(p.xPB - 0.36, p.capo - 0.04, 0.0);
+    if (EST.antigo) {
+      tela.scale.setScalar(0.75);
+      tela.position.set(p.xPB - 0.27, p.capo + 0.2, 0.08);
+      const suporte = new T.Mesh(fundir([caixaGeo(0.04, 0.09, 0.02, p.xPB - 0.24, p.capo + 0.12, 0.08), caixaGeo(0.03, 0.1, 0.17, p.xPB - 0.26, p.capo + 0.2, 0.08)]), mat("metalEscuro"));
+      g.add(suporte);
+    } else tela.position.set(p.xPB - 0.36, p.capo - 0.04, 0.0);
     tela.lookAt(olho);
     g.add(tela);
 
@@ -166,29 +321,40 @@
       if (k === chave) return;
       chave = k;
       const gx = cvQuadro.getContext("2d"), W = 640, Hh = 240;
-      gx.fillStyle = "#05070b"; gx.fillRect(0, 0, W, Hh);
+      const Q = EST.quadro;
+      const PAL = Q === "classico" ? { fundo: "#0b0b0a", aro: "#c8c8c8", num: "#efe6cc", agulha: "#f4f4f4", risco: "#efe6cc" }
+        : Q === "esportivo" ? { fundo: "#060606", aro: "#3a1010", num: "#ffffff", agulha: "#ff2020", risco: "#ffffff" }
+        : { fundo: "#05070b", aro: "#2a3340", num: "#cfd8e3", agulha: "#ff5a1f", risco: "#e9eef5" };
+      gx.fillStyle = PAL.fundo; gx.fillRect(0, 0, W, Hh);
       gx.textAlign = "center"; gx.textBaseline = "middle";
+      if (Q === "digital") { desenharDigital(gx, c, S, kmh, est, pisca); texQuadro.needsUpdate = true; return; }
       function relogio(cx, cy, r, max, passo, valor, rotulo, vermelho, fmt) {
         const ini = PI * 0.75, fim = PI * 2.25;
-        gx.lineWidth = 3; gx.strokeStyle = "#2a3340"; gx.beginPath(); gx.arc(cx, cy, r, ini, fim); gx.stroke();
+        if (Q === "classico") { gx.lineWidth = 7; gx.strokeStyle = PAL.aro; gx.beginPath(); gx.arc(cx, cy, r + 5, 0, 7); gx.stroke(); }
+        gx.lineWidth = 3; gx.strokeStyle = PAL.aro; gx.beginPath(); gx.arc(cx, cy, r, ini, fim); gx.stroke();
         if (vermelho) { gx.lineWidth = 6; gx.strokeStyle = "#c01818"; gx.beginPath(); gx.arc(cx, cy, r - 3, ini + (fim - ini) * (vermelho / max), fim); gx.stroke(); }
         gx.font = "bold 15px Arial";
         for (let v = 0; v <= max; v += passo) {
           const a = ini + (fim - ini) * (v / max);
-          gx.strokeStyle = "#e9eef5"; gx.lineWidth = 2;
+          gx.strokeStyle = PAL.risco; gx.lineWidth = 2;
           gx.beginPath(); gx.moveTo(cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2)); gx.lineTo(cx + Math.cos(a) * (r - 13), cy + Math.sin(a) * (r - 13)); gx.stroke();
-          gx.fillStyle = vermelho && v >= vermelho ? "#ff5050" : "#cfd8e3";
+          gx.fillStyle = vermelho && v >= vermelho ? "#ff5050" : PAL.num;
           gx.fillText(fmt ? fmt(v) : v, cx + Math.cos(a) * (r - 27), cy + Math.sin(a) * (r - 27));
         }
         const av = ini + (fim - ini) * Math.min(1.04, valor / max);
-        gx.strokeStyle = "#ff5a1f"; gx.lineWidth = 4;
+        gx.strokeStyle = PAL.agulha; gx.lineWidth = 4;
         gx.beginPath(); gx.moveTo(cx - Math.cos(av) * 10, cy - Math.sin(av) * 10); gx.lineTo(cx + Math.cos(av) * (r - 8), cy + Math.sin(av) * (r - 8)); gx.stroke();
         gx.fillStyle = "#222"; gx.beginPath(); gx.arc(cx, cy, 8, 0, 7); gx.fill();
         gx.fillStyle = "#8fa0b5"; gx.font = "12px Arial"; gx.fillText(rotulo, cx, cy + r * 0.45);
       }
       const E = escalas(S);
-      relogio(120, 120, 100, E.rpmMax, E.rpmPasso, c.rpm / 1000, "RPM x1000", S.rpmMax / 1000);
-      relogio(520, 120, 100, E.kmhMax, E.kmhPasso, kmh, "km/h", 0);
+      if (EST.umRelogio) relogio(520, 120, 100, E.kmhMax, E.kmhPasso, kmh, "km/h", 0);   // carros simples: só o velocímetro
+      else {
+        relogio(120, 120, 100, E.rpmMax, E.rpmPasso, c.rpm / 1000, "RPM x1000", S.rpmMax / 1000);
+        relogio(520, 120, 100, E.kmhMax, E.kmhPasso, kmh, "km/h", 0);
+      }
+      // luz de troca de marcha nos esportivos
+      if (Q === "esportivo" && c.rpm > S.rpmMax * 0.92) { gx.fillStyle = "#ff2020"; gx.beginPath(); gx.arc(320, 50, 9, 0, 7); gx.fill(); }
       // centro: marcha, hodômetro, relógio, limite
       gx.fillStyle = c.marcha === "R" ? "#ff5a5a" : c.marcha === "N" ? "#29d3ff" : "#7dff9a";
       gx.font = "bold 58px Arial";
@@ -223,10 +389,33 @@
       texQuadro.needsUpdate = true;
     }
 
+    // painel digital: barra de giro em arco, velocidade grande e marcha
+    function desenharDigital(gx, c, S, kmh, est, pisca) {
+      const n = 40, f = Math.min(1, c.rpm / (S.corte || S.rpmMax));
+      for (let i = 0; i < n; i++) {
+        const a = PI * 1.08 + (i / (n - 1)) * PI * 0.84, aceso = i / n < f, vermelho = i / n > S.rpmMax / (S.corte || S.rpmMax) - 0.03;
+        gx.strokeStyle = aceso ? (vermelho ? "#ff2a2a" : i / n > 0.7 ? "#ffd02b" : "#29d3ff") : "#17202c";
+        gx.lineWidth = 14; gx.beginPath(); gx.arc(320, 250, 210, a, a + 0.05); gx.stroke();
+      }
+      gx.fillStyle = "#ffffff"; gx.font = "bold 86px Arial"; gx.fillText(Math.round(kmh), 320, 95);
+      gx.fillStyle = "#8fa0b5"; gx.font = "bold 16px Arial"; gx.fillText("km/h", 320, 145);
+      gx.fillStyle = c.marcha === "R" ? "#ff5a5a" : c.marcha === "N" ? "#29d3ff" : "#7dff9a"; gx.font = "bold 54px Arial";
+      gx.fillText(c.automatico && c.marcha !== "N" && c.marcha !== "R" ? "D" + c.marcha : c.marcha, 170, 100);
+      gx.fillStyle = "#9fb0c4"; gx.font = "15px monospace"; gx.fillText(String(Math.floor(c.odometro / 100) / 10) + " km", 520, 175); gx.fillText(est.hora || "", 520, 130);
+      const comb = c.combustivel / S.tanque;
+      for (let i = 0; i < 8; i++) { gx.fillStyle = comb > i / 8 + 0.01 ? (comb < 0.15 ? "#ff3030" : "#cfd8e3") : "#17202c"; gx.fillRect(470 + i * 13, 200, 10, 18); }
+      if (est.limite) { gx.strokeStyle = "#d01818"; gx.lineWidth = 4; gx.fillStyle = "#fff"; gx.beginPath(); gx.arc(120, 213, 17, 0, 7); gx.fill(); gx.stroke(); gx.fillStyle = "#111"; gx.font = "bold 15px Arial"; gx.fillText(est.limite, 120, 214); }
+      const luz = (x, y, txt, cor, acesa) => { if (!acesa) return; gx.fillStyle = cor; gx.font = "bold 16px Arial"; gx.fillText(txt, x, y); };
+      luz(220, 30, "◀", "#2ee66b", (c.luzes.seta < 0 || c.luzes.alerta) && pisca); luz(420, 30, "▶", "#2ee66b", (c.luzes.seta > 0 || c.luzes.alerta) && pisca);
+      luz(120, 60, "(P)", "#ff2b2b", c.freioMao); luz(520, 60, "≡D", c.luzes.alto ? "#3a7bff" : "#2ee66b", c.luzes.farol > 0);
+      luz(120, 90, "🔋", "#ff2b2b", !c.motorLigado); luz(520, 90, "⚠", "#ffb02b", c.danoMotor > 30);
+    }
+
     // Atualiza peças móveis. est = {pisca, hora, limite, dt}
     function atualizar(c, est) {
       const S = Fisica.ficha(c);
       giro.rotation.z = (c.direcao / S.direcaoMax) * Fisica.MOTOR.giroVolanteMax;
+      atualizarMaos();
       const Hm = S.marchas > 5 ? H6 : H;
       const alvo = Hm[c.automatico && c.marcha !== "N" && c.marcha !== "R" ? "3" : c.marcha] || Hm.N;
       alavanca.rotation.z += (-alvo[0] * 4 - alavanca.rotation.z) * Math.min(1, est.dt * 18);
@@ -252,7 +441,8 @@
 
     function descartar() { espelhos.forEach((e) => e.rt.dispose()); rtRe.dispose(); texQuadro.dispose(); texGps.dispose(); }
 
-    return { grupo: g, olho, espelhos, rtRe, camRe, tela, cvGps, texGps, atualizar, mostrarTela, limpadores, descartar };
+    const descartarTudo = () => { descartar(); materiais.forEach((m) => m.dispose()); };
+    return { grupo: g, olho, espelhos, rtRe, camRe, tela, cvGps, texGps, atualizar, mostrarTela, limpadores, descartar: descartarTudo, estilo: EST };
   }
 
   // =====================================================================

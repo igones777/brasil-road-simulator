@@ -36,7 +36,7 @@
     }
 
     function posicionar(car) {
-      if (car.fase === "via") {
+      if (car.fase === "via" || car.fase === "rua") {
         const p = M.pontoEm(car.e, car.s), off = car.off * car.dir;
         car.x = p.x + p.nx * off; car.z = p.z + p.nz * off;
         car.ang = Math.atan2(p.tz * car.dir, p.tx * car.dir) + car.desvio;
@@ -73,6 +73,43 @@
         return car;
       }
       return null;
+    }
+
+    // ---------- trânsito das ruas da cidade ----------
+    const TIPOS_RUA = TIPOS.filter((t) => !["caminhao", "onibus", "ambulancia", "policia"].includes(t[0]));
+    const SOMA_RUA = TIPOS_RUA.reduce((a, t) => a + t[3], 0);
+    function nascerRua(ruas, perto) {
+      for (let tent = 0; tent < 12; tent++) {
+        const r = ruas[Math.floor(rand() * ruas.length)];
+        const s = 8 + rand() * (r.L - 14), dir = rand() < 0.5 ? 1 : -1;
+        const p = M.pontoEm(r, s);
+        if (Math.hypot(p.x - perto.x, p.z - perto.z) < 45) continue;
+        if (carros.some((o) => o.e === r && Math.abs(o.s - s) < 14)) continue;
+        let q = rand() * SOMA_RUA, t = TIPOS_RUA[0];
+        for (const tt of TIPOS_RUA) { q -= tt[3]; if (q <= 0) { t = tt; break; } }
+        const car = {
+          id: proxId++, tipo: t[0], modelo: t[0], comp: t[1], larg: t[2], cor: CORES[Math.floor(rand() * CORES.length)], giroflex: null,
+          fator: 0.75 + rand() * 0.25, e: r, s, dir, k: 0, off: M.offsetFaixa(r, 0), alvoOff: M.offsetFaixa(r, 0), desvio: 0,
+          fase: "rua", cam: null, cs: 0, v: 3, x: 0, z: 0, ang: 0, seta: 0, freando: false, andou: 0, parado: 0, esperando: 0, batido: -99, comprometido: false,
+        };
+        posicionar(car); carros.push(car);
+        return car;
+      }
+      return null;
+    }
+    // volta no balão de retorno (anti-horário, como numa rotatória) e desce a rua de novo
+    function montarBalao(car) {
+      const r = car.e, B = r.balao, rr = B.r - 3.4;
+      const ent = M.pontoFaixa(r, r.L, 1, 0), sai = M.pontoFaixa(r, r.L, -1, 0);
+      const tIn = Math.atan2(ent.z - B.z, ent.x - B.x), tOut = Math.atan2(sai.z - B.z, sai.x - B.x);
+      let delta = (((tIn - tOut) % (2 * PI)) + 2 * PI) % (2 * PI);
+      if (delta < 0.6) delta += 2 * PI;
+      const pts = [{ x: ent.x, z: ent.z }];
+      for (let a = tIn - 0.35; a >= tIn - delta + 0.35; a -= 0.2) pts.push({ x: B.x + Math.cos(a) * rr, z: B.z + Math.sin(a) * rr });
+      pts.push({ x: sai.x, z: sai.z });
+      let s = 0;
+      pts.forEach((p, i) => { if (i) s += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z); p.s = s; });
+      return { pts, total: s, e2: r, dir2: -1, s2: r.L, fase2: "rua", balao: true };
     }
 
     // ---------- caminhos pela rotatória ----------
@@ -194,7 +231,16 @@
         if (Math.hypot(c.x - jogador.x, c.z - jogador.z) > 1200) carros.splice(i, 1);
       }
       let novos = 0;
-      while (carros.length < quantidade && novos < 3) { if (!nascer(jogador, estado.tempo < 1 ? 60 : 450, 1000)) break; novos++; }
+      const naVia = carros.filter((c) => c.fase !== "rua" && !(c.cam && c.cam.balao)).length;
+      while (naVia + novos < quantidade && novos < 3) { if (!nascer(jogador, estado.tempo < 1 ? 60 : 450, 1000)) break; novos++; }
+      // ruas da cidade: alguns carros subindo e descendo perto do jogador
+      if (M.ruas && quantidade > 0) {
+        const ruasPerto = M.ruas.filter((r) => Math.hypot(r.x0 - jogador.x, r.z0 - jogador.z) < 420);
+        let nRua = carros.filter((c) => c.fase === "rua" || (c.cam && c.cam.balao)).length;
+        const alvo = Math.min(12, Math.round(ruasPerto.length * 1.6 * (quantidade / 28)));
+        for (let k = 0; k < 2 && nRua < alvo && ruasPerto.length; k++) if (nascerRua(ruasPerto, jogador)) nRua++;
+        for (let i = carros.length - 1; i >= 0; i--) if (carros[i].remover) carros.splice(i, 1);
+      }
 
       for (const car of carros) {
         let vAlvo;
@@ -218,7 +264,11 @@
             if (car.k === 0 && l && l.gap < 50 && l.v < vAlvo - 3 && faixaLivre(car, 1, jogador)) { car.k = 1; car.alvoOff = M.offsetFaixa(car.e, 1); car.seta = -1; car.tSeta = 3; }
             else if (car.k === 1 && (!l || l.gap > 60) && faixaLivre(car, 0, jogador) && estado.tempo % 2 < dt * 2) { car.k = 0; car.alvoOff = M.offsetFaixa(car.e, 0); car.seta = 1; car.tSeta = 3; }
           }
-        } else vAlvo = 8;
+        } else if (car.fase === "rua") {
+          vAlvo = (40 / 3.6) * car.fator;
+          const fim = car.dir > 0 ? car.e.L : 0, dist = (fim - car.s) * car.dir;
+          if (dist < 25) vAlvo = Math.min(vAlvo, 4 + dist * 0.3);            // chegando no balão ou na esquina
+        } else vAlvo = car.cam && car.cam.balao ? 4.5 : 8;
 
         // segue quem vai à frente (também o jogador)
         const l = lider(car, jogador);
@@ -229,6 +279,10 @@
         }
         // depois de uma batida fica parado um pouco (pisca-alerta)
         if (estado.tempo - car.batido < 6) { vAlvo = 0; car.alerta = true; } else car.alerta = false;
+        // moto derrubada: piloto no chão por uns segundos
+        if (car.derrubar) { car.derrubar = false; car.caidoAte = estado.tempo + 9; car.v = 0; }
+        car.caido = car.caidoAte > estado.tempo;
+        if (car.caido) { vAlvo = 0; car.v = 0; }
 
         const vAntes = car.v;
         if (car.v < vAlvo) car.v = Math.min(vAlvo, car.v + (car.tipo === "caminhao" || car.tipo === "onibus" ? 1.1 : 2.2) * dt);
@@ -238,7 +292,15 @@
         car.andou += anda;
         if (car.tSeta > 0) { car.tSeta -= dt; if (car.tSeta <= 0 && car.fase === "via") car.seta = 0; }
 
-        if (car.fase === "via") {
+        if (car.fase === "rua") {
+          car.s += anda * car.dir;
+          if (car.dir > 0 && car.s >= car.e.L) { car.s = car.e.L; car.cam = montarBalao(car); car.cs = 0; car.fase = "balao"; car.seta = -1; }
+          else if (car.dir < 0 && car.s <= 1) {
+            // chegou na esquina da rodovia: entra nela (some) se ninguém estiver vendo de perto; senão espera
+            if (Math.hypot(car.x - jogador.x, car.z - jogador.z) > 70) car.remover = true;
+            else { car.s = 1; car.v = 0; }
+          }
+        } else if (car.fase === "via") {
           // troca de faixa suave
           const dOff = car.alvoOff - car.off, passo = 1.1 * dt;
           car.off += Math.abs(dOff) < passo ? dOff : Math.sign(dOff) * passo;
@@ -257,10 +319,23 @@
             const c = car.cam;
             car.e = c.e2; car.dir = c.dir2; car.s = c.s2 + (car.cs - c.total) * c.dir2;
             car.k = 0; car.off = car.alvoOff = M.offsetFaixa(car.e, 0);
-            car.fase = "via"; car.cam = null; car.tSeta = 1.2;
+            car.fase = c.fase2 || "via"; car.cam = null; car.tSeta = 1.2;
           }
         }
         posicionar(car);
+        // efeito da batida: o carro é empurrado e roda; depois volta devagar para a faixa
+        if (car.vbx || car.vbz || car.giroBat || car.dx || car.dz || car.angBat) {
+          car.dx = (car.dx || 0) + (car.vbx || 0) * dt; car.dz = (car.dz || 0) + (car.vbz || 0) * dt;
+          car.angBat = (car.angBat || 0) + (car.giroBat || 0) * dt;
+          const at = Math.exp(-3 * dt);
+          car.vbx = (car.vbx || 0) * at; car.vbz = (car.vbz || 0) * at; car.giroBat = (car.giroBat || 0) * at;
+          if (estado.tempo - car.batido > 6 && !car.caido) {             // voltando para a faixa
+            const volta = Math.exp(-0.9 * dt);
+            car.dx *= volta; car.dz *= volta; car.angBat *= volta;
+            if (Math.hypot(car.dx, car.dz) < 0.03 && Math.abs(car.angBat) < 0.01) car.dx = car.dz = car.angBat = 0;
+          }
+          car.x += car.dx; car.z += car.dz; car.ang += car.angBat;
+        }
       }
     }
 
