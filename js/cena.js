@@ -880,9 +880,11 @@
       quadro++;
       const cam = /^pe[0-2]$/.test(modo) ? camPe : CAMERAS.find((c) => c.id === modo).cam;
       const interna = modo === "interna";
-      // por fora o carro mostra o interior escuro atrás dos vidros (antes ficava oco e parecia "quebrado")
-      cockpit.grupo.visible = cockpit.moto || interna;
-      if (jogador && jogador.interior) jogador.interior.visible = !interna;
+      const portaAberta = !!(jogador && jogador.porta && jogador.porta.aberta > 0.05);
+      // por fora o carro mostra o interior escuro atrás dos vidros (se a porta abre, mostra a cabine detalhada)
+      cockpit.grupo.visible = cockpit.moto || interna || portaAberta;
+      if (cockpit.definirMotorista) cockpit.definirMotorista(!/^pe[0-2]$/.test(modo));
+      if (jogador && jogador.interior) jogador.interior.visible = !interna && !portaAberta;
       if (interna) {
         // um retrovisor por quadro (economiza processamento)
         cockpit.espelhos.forEach((e) => (e.malha.visible = false));

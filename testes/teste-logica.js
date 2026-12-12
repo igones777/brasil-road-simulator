@@ -204,5 +204,22 @@ ok(sobre <= 1, "carros não se atravessam (" + sobre + " sobreposições)");
   ok(Config.acaoDaTecla(cfg, "KeyW", "carro") === "acelerar" && Config.acaoDaTecla(cfg, "KeyW", "pe") === "peFrente" && Config.acaoDaTecla(cfg, "KeyE", "pe") === "sair" && Config.acaoDaTecla(cfg, "ArrowUp", "carro") === "ignicao",
     "WASD: W acelera no carro e anda a pé, E entra/sai, ↑ liga o motor");
 }
+// ---- catálogo: 20 clássicos brasileiros + 3 motos ----
+{
+  const brs = Object.values(Fisica.CARROS).filter((c) => c.naGaragem !== false && c.grupo === "brasileiros");
+  const motos = Object.values(Fisica.CARROS).filter((c) => c.naGaragem !== false && c.grupo === "motos");
+  ok(brs.length === 20, "20 clássicos brasileiros na garagem (" + brs.length + ")");
+  ok(motos.length === 3, "3 motos mantidas na garagem (" + motos.length + ")");
+  let invalidos = 0;
+  for (const c of brs) {
+    if (!c.marca || !c.modeloNome || !c.ano || !c.potencia || !c.peso || !c.corPadrao) invalidos++;
+    const k = Fisica.criarCarro({ modelo: c.modelo, automatico: true, freioMao: false });
+    k.motorLigado = true; Fisica.subirMarcha(k);
+    for (let t = 0; t < 4; t += 1 / 60) Fisica.atualizarCarro(k, { acelerar: 1 }, 1 / 60, { aderencia: 8.5 });
+    if (!(k.v * 3.6 > 15)) invalidos++;
+  }
+  ok(invalidos === 0, "todos os 20 clássicos brasileiros têm ficha completa e aceleram");
+  ok(Fisica.CARROS.fusca_1975.tracao === "traseira" && Fisica.CARROS.opala_diplomata_1992.tracao === "traseira" && Fisica.CARROS.maverick_gt_1974.tracao === "traseira", "tração traseira nos clássicos certos");
+}
 console.log(falhas ? "\n" + falhas + " FALHA(S)" : "\nTUDO OK");
 process.exit(falhas ? 1 : 0);

@@ -204,9 +204,11 @@
       },
       marchas: 5, tanque: 35, consumo: 0.8,
     },
-    // ---- motos ----
+    // ---- motos (mantidas na garagem) ----
     moto: {
-      nome: "Street 160", modelo: "moto", tipo: "moto", desc: "A moto do dia a dia: econômica, leve e ágil no trânsito. Máxima de ~120 km/h.",
+      nome: "Street 160", marca: "Moto", modeloNome: "Street 160", modelo: "moto", tipo: "moto", grupo: "motos", naGaragem: true,
+      corPadrao: "#c0392b", peso: 122, potencia: "14,7 cv",
+      desc: "A moto do dia a dia: econômica, leve e ágil no trânsito. Máxima de ~120 km/h.",
       comp: 2.0, larg: 0.8, entreEixos: 1.33, raioRoda: 0.3, direcaoMax: 0.72,
       marchaLenta: 1300, rpmMax: 8500, corte: 9000, grip: 0.95, arrasto: 0.75, terra: 1.2,
       relacoes: {
@@ -220,7 +222,9 @@
       marchas: 5, tanque: 14, consumo: 0.35,
     },
     trail: {
-      nome: "Trail 300", modelo: "trail", tipo: "moto", desc: "Alta, de suspensão longa: anda bem na terra e no asfalto. Máxima de ~150 km/h.",
+      nome: "Trail 300", marca: "Moto", modeloNome: "Trail 300", modelo: "trail", tipo: "moto", grupo: "motos", naGaragem: true,
+      corPadrao: "#d35400", peso: 148, potencia: "25,4 cv",
+      desc: "Alta, de suspensão longa: anda bem na terra e no asfalto. Máxima de ~150 km/h.",
       comp: 2.15, larg: 0.85, entreEixos: 1.45, raioRoda: 0.34, direcaoMax: 0.72,
       marchaLenta: 1300, rpmMax: 9500, corte: 10000, grip: 0.95, arrasto: 0.85, terra: 0.35,
       relacoes: {
@@ -235,7 +239,9 @@
       marchas: 6, tanque: 13, consumo: 0.45,
     },
     esportiva: {
-      nome: "Esportiva 1000", modelo: "esportiva", tipo: "moto", desc: "Superbike de 1000 cc com carenagem. 0–100 em ~3 s e máxima de ~290 km/h. Cuidado!",
+      nome: "Esportiva 1000", marca: "Moto", modeloNome: "Esportiva 1000", modelo: "esportiva", tipo: "moto", grupo: "motos", naGaragem: true,
+      corPadrao: "#1f618d", peso: 198, potencia: "190 cv",
+      desc: "Superbike de 1000 cc com carenagem. 0–100 em ~3 s e máxima de ~290 km/h. Cuidado!",
       comp: 2.05, larg: 0.75, entreEixos: 1.42, raioRoda: 0.31, direcaoMax: 0.6,
       marchaLenta: 1400, rpmMax: 12500, corte: 13200, grip: 1.12, arrasto: 0.55, terra: 1.8,
       relacoes: {
@@ -250,6 +256,112 @@
       marchas: 6, tanque: 17, consumo: 0.6,
     },
   };
+  // Carros antigos da Etapa 1 ficam só para trânsito, manobrista, saves antigos e testes
+  for (const [id, f] of Object.entries(CARROS)) if (f.naGaragem === undefined) f.naGaragem = false;
+
+  // Helper para montar as marchas (escalonamento realista de 4 ou 5 marchas)
+  function montarRelacoes(vmaxKmh, forca1, marchas, vmaxRe) {
+    const f = marchas === 4 ? [0.28, 0.50, 0.75, 1.0] : [0.23, 0.42, 0.63, 0.83, 1.0];
+    const k = marchas === 4 ? [1.0, 0.70, 0.48, 0.33] : [1.0, 0.72, 0.50, 0.37, 0.28];
+    const rel = { R: { vmax: (vmaxRe || 28) / 3.6, forca: +(forca1 * 0.88).toFixed(2) } };
+    for (let i = 0; i < marchas; i++) rel[i + 1] = { vmax: (vmaxKmh * f[i]) / 3.6, forca: +(forca1 * k[i]).toFixed(2) };
+    return rel;
+  }
+
+  // ---- Catálogo: 20 Clássicos Brasileiros ----
+  const CLASSICOS_BR = [
+    { id: "fusca_1975", marca: "Volkswagen", modeloNome: "Fusca 1300", ano: 1975, tipo: "carro", corPadrao: "#dfd6b8", peso: 780, potencia: "46 cv",
+      comp: 4.07, larg: 1.54, entreEixos: 2.40, raioRoda: 0.30, direcaoMax: 0.62, marchaLenta: 800, rpmMax: 4600, corte: 5000,
+      grip: 0.90, arrasto: 1.15, terra: 0.75, tracao: "traseira", freio: 0.80, suspensao: 1.4, tanque: 40, consumo: 0.95,
+      marchas: 4, vmax: 126, forca1: 3.3, desc: "Boxer 1300 refrigerado a ar. Lento no asfalto, mas valente na estrada de terra." },
+    { id: "gol_gti_1993", marca: "Volkswagen", modeloNome: "Gol GTI Quadrado", ano: 1993, tipo: "esportivo", corPadrao: "#1b4f9c", peso: 980, potencia: "120 cv",
+      comp: 3.85, larg: 1.62, entreEixos: 2.36, raioRoda: 0.30, direcaoMax: 0.60, marchaLenta: 900, rpmMax: 6500, corte: 6900,
+      grip: 1.12, arrasto: 0.92, terra: 1.1, tracao: "dianteira", freio: 1.08, suspensao: 0.78, tanque: 47, consumo: 1.25,
+      marchas: 5, vmax: 196, forca1: 5.6, desc: "O primeiro nacional com injeção eletrônica. Motor AP 2.0 esperto e bancos Recaro." },
+    { id: "parati_gls_1994", marca: "Volkswagen", modeloNome: "Parati GLS", ano: 1994, tipo: "carro", corPadrao: "#7a2026", peso: 1020, potencia: "99 cv",
+      comp: 4.08, larg: 1.62, entreEixos: 2.36, raioRoda: 0.30, direcaoMax: 0.60, marchaLenta: 850, rpmMax: 6000, corte: 6400,
+      grip: 0.98, arrasto: 0.98, terra: 0.95, tracao: "dianteira", freio: 0.95, suspensao: 1.05, tanque: 47, consumo: 1.1,
+      marchas: 5, vmax: 176, forca1: 4.6, desc: "Perua clássica de motor AP 1.8: espaçosa, firme e ótima de estrada." },
+    { id: "saveiro_summer_1997", marca: "Volkswagen", modeloNome: "Saveiro Summer", ano: 1997, tipo: "carro", corPadrao: "#e6b800", peso: 990, potencia: "99 cv",
+      comp: 4.17, larg: 1.63, entreEixos: 2.47, raioRoda: 0.31, direcaoMax: 0.60, marchaLenta: 850, rpmMax: 6000, corte: 6400,
+      grip: 0.97, arrasto: 1.05, terra: 0.70, tracao: "dianteira", freio: 0.94, suspensao: 1.10, tanque: 53, consumo: 1.15,
+      marchas: 5, vmax: 172, forca1: 4.7, desc: "Picape leve da família quadrada: leve atrás e valente em estradas de terra." },
+    { id: "santana_gls_1991", marca: "Volkswagen", modeloNome: "Santana GLS", ano: 1991, tipo: "carro", corPadrao: "#4a535c", peso: 1110, potencia: "112 cv",
+      comp: 4.54, larg: 1.70, entreEixos: 2.55, raioRoda: 0.31, direcaoMax: 0.57, marchaLenta: 820, rpmMax: 6100, corte: 6500,
+      grip: 1.02, arrasto: 0.88, terra: 1.05, tracao: "dianteira", freio: 1.0, suspensao: 0.95, tanque: 72, consumo: 1.2,
+      marchas: 5, vmax: 186, forca1: 4.9, desc: "Sedã executivo dos anos 90 com motor AP 2.0 de ótimo torque em estrada." },
+    { id: "brasilia_1978", marca: "Volkswagen", modeloNome: "Brasília", ano: 1978, tipo: "carro", corPadrao: "#d67b27", peso: 890, potencia: "60 cv",
+      comp: 4.01, larg: 1.61, entreEixos: 2.40, raioRoda: 0.30, direcaoMax: 0.62, marchaLenta: 800, rpmMax: 4800, corte: 5200,
+      grip: 0.91, arrasto: 1.10, terra: 0.82, tracao: "traseira", freio: 0.84, suspensao: 1.32, tanque: 46, consumo: 1.0,
+      marchas: 4, vmax: 138, forca1: 3.7, desc: "Linhas retas, vidros amplos e motor boxer 1600 traseiro refrigerado a ar." },
+    { id: "kombi_1975", marca: "Volkswagen", modeloNome: "Kombi", ano: 1975, tipo: "carro", corPadrao: "#f2efe4", peso: 1250, potencia: "50 cv",
+      comp: 4.42, larg: 1.72, entreEixos: 2.40, raioRoda: 0.33, direcaoMax: 0.60, marchaLenta: 800, rpmMax: 4400, corte: 4800,
+      grip: 0.85, arrasto: 1.60, terra: 0.90, tracao: "traseira", freio: 0.75, suspensao: 1.6, tanque: 45, consumo: 1.3,
+      marchas: 4, vmax: 115, forca1: 3.1, desc: "Corujinha clássica de cabine avançada, volante quase horizontal e muita história." },
+    { id: "passat_gts_1988", marca: "Volkswagen", modeloNome: "Passat GTS Pointer", ano: 1988, tipo: "esportivo", corPadrao: "#b82323", peso: 1010, potencia: "99 cv",
+      comp: 4.29, larg: 1.62, entreEixos: 2.47, raioRoda: 0.30, direcaoMax: 0.58, marchaLenta: 850, rpmMax: 6200, corte: 6600,
+      grip: 1.08, arrasto: 0.86, terra: 1.1, tracao: "dianteira", freio: 1.04, suspensao: 0.82, tanque: 60, consumo: 1.2,
+      marchas: 5, vmax: 182, forca1: 5.0, desc: "Fastback esportivo dos anos 80 com faróis auxiliares e câmbio curto." },
+    { id: "opala_diplomata_1992", marca: "Chevrolet", modeloNome: "Opala Diplomata", ano: 1992, tipo: "carro", corPadrao: "#242930", peso: 1340, potencia: "121 cv",
+      comp: 4.78, larg: 1.76, entreEixos: 2.67, raioRoda: 0.33, direcaoMax: 0.56, marchaLenta: 700, rpmMax: 4800, corte: 5200,
+      grip: 0.93, arrasto: 1.04, terra: 1.2, tracao: "traseira", freio: 0.86, suspensao: 1.25, tanque: 84, consumo: 1.75, somGrave: true,
+      marchas: 5, vmax: 186, forca1: 5.4, desc: "6 cilindros em linha 4.1 com ronco grave, luxo de época e traseira solta." },
+    { id: "chevette_sl_1988", marca: "Chevrolet", modeloNome: "Chevette SL", ano: 1988, tipo: "carro", corPadrao: "#8ea0ad", peso: 880, potencia: "72 cv",
+      comp: 4.16, larg: 1.57, entreEixos: 2.40, raioRoda: 0.29, direcaoMax: 0.62, marchaLenta: 850, rpmMax: 5800, corte: 6200,
+      grip: 0.94, arrasto: 0.98, terra: 0.95, tracao: "traseira", freio: 0.90, suspensao: 1.12, tanque: 45, consumo: 0.95,
+      marchas: 5, vmax: 156, forca1: 4.0, desc: "Leve, ágil e com tração traseira divertida nas curvas e saídas." },
+    { id: "monza_classic_1990", marca: "Chevrolet", modeloNome: "Monza Classic SE", ano: 1990, tipo: "carro", corPadrao: "#2b4257", peso: 1120, potencia: "110 cv",
+      comp: 4.49, larg: 1.67, entreEixos: 2.57, raioRoda: 0.31, direcaoMax: 0.57, marchaLenta: 800, rpmMax: 6000, corte: 6400,
+      grip: 1.02, arrasto: 0.88, terra: 1.05, tracao: "dianteira", freio: 1.0, suspensao: 0.96, tanque: 57, consumo: 1.2,
+      marchas: 5, vmax: 184, forca1: 4.9, desc: "Sedã clássico confortável, macio e estável em rodovias duplicadas." },
+    { id: "kadett_gsi_1993", marca: "Chevrolet", modeloNome: "Kadett GSi", ano: 1993, tipo: "esportivo", corPadrao: "#c82829", peso: 1020, potencia: "121 cv",
+      comp: 4.00, larg: 1.66, entreEixos: 2.52, raioRoda: 0.31, direcaoMax: 0.58, marchaLenta: 880, rpmMax: 6500, corte: 6900,
+      grip: 1.14, arrasto: 0.82, terra: 1.15, tracao: "dianteira", freio: 1.10, suspensao: 0.76, tanque: 52, consumo: 1.3,
+      marchas: 5, vmax: 198, forca1: 5.8, desc: "Hatch esportivo aerodinâmico, entradas no capô e famoso painel digital." },
+    { id: "caravan_comodoro_1988", marca: "Chevrolet", modeloNome: "Caravan Comodoro", ano: 1988, tipo: "carro", corPadrao: "#5c2429", peso: 1380, potencia: "121 cv",
+      comp: 4.76, larg: 1.76, entreEixos: 2.67, raioRoda: 0.33, direcaoMax: 0.56, marchaLenta: 700, rpmMax: 4800, corte: 5200,
+      grip: 0.91, arrasto: 1.12, terra: 1.1, tracao: "traseira", freio: 0.84, suspensao: 1.30, tanque: 65, consumo: 1.8, somGrave: true,
+      marchas: 5, vmax: 180, forca1: 5.2, desc: "A perua clássica 6 cilindros derivada do Opala: pesada, longa e imponente." },
+    { id: "uno_turbo_1994", marca: "Fiat", modeloNome: "Uno Turbo", ano: 1994, tipo: "esportivo", corPadrao: "#d62828", peso: 925, potencia: "118 cv",
+      comp: 3.69, larg: 1.56, entreEixos: 2.36, raioRoda: 0.29, direcaoMax: 0.63, marchaLenta: 900, rpmMax: 6600, corte: 7000,
+      grip: 1.10, arrasto: 0.94, terra: 1.0, tracao: "dianteira", freio: 1.08, suspensao: 0.78, tanque: 50, consumo: 1.35,
+      marchas: 5, vmax: 196, forca1: 6.0, desc: "Pequeno foguete de bolso 1.4 turbo: leve, arisco e com assobio da turbina." },
+    { id: "tempra_turbo_1995", marca: "Fiat", modeloNome: "Tempra Turbo", ano: 1995, tipo: "esportivo", corPadrao: "#2d343d", peso: 1260, potencia: "165 cv",
+      comp: 4.35, larg: 1.70, entreEixos: 2.54, raioRoda: 0.31, direcaoMax: 0.57, marchaLenta: 900, rpmMax: 6700, corte: 7100,
+      grip: 1.14, arrasto: 0.80, terra: 1.15, tracao: "dianteira", freio: 1.12, suspensao: 0.78, tanque: 65, consumo: 1.5,
+      marchas: 5, vmax: 215, forca1: 6.6, desc: "Sedã 2.0 turbo italiano-brasileiro: dispara forte nas retas da SP-332." },
+    { id: "fiat_147_1980", marca: "Fiat", modeloNome: "147", ano: 1980, tipo: "carro", corPadrao: "#d6c89a", peso: 740, potencia: "56 cv",
+      comp: 3.63, larg: 1.54, entreEixos: 2.22, raioRoda: 0.28, direcaoMax: 0.65, marchaLenta: 850, rpmMax: 5800, corte: 6200,
+      grip: 0.94, arrasto: 1.02, terra: 0.85, tracao: "dianteira", freio: 0.90, suspensao: 1.18, tanque: 38, consumo: 0.8,
+      marchas: 4, vmax: 140, forca1: 3.8, desc: "Subcompacto valente e econômico que cabe em qualquer vaga da cidade." },
+    { id: "marea_turbo_1999", marca: "Fiat", modeloNome: "Marea Turbo", ano: 1999, tipo: "esportivo", corPadrao: "#263b59", peso: 1310, potencia: "182 cv",
+      comp: 4.39, larg: 1.74, entreEixos: 2.54, raioRoda: 0.31, direcaoMax: 0.57, marchaLenta: 880, rpmMax: 6800, corte: 7200,
+      grip: 1.16, arrasto: 0.76, terra: 1.2, tracao: "dianteira", freio: 1.15, suspensao: 0.76, tanque: 63, consumo: 1.65,
+      marchas: 5, vmax: 228, forca1: 7.1, desc: "5 cilindros 20V turbo com ronco inconfundível e fôlego de sobra." },
+    { id: "escort_xr3_1993", marca: "Ford", modeloNome: "Escort XR3", ano: 1993, tipo: "esportivo", corPadrao: "#c4242b", peso: 1030, potencia: "116 cv",
+      comp: 4.04, larg: 1.69, entreEixos: 2.52, raioRoda: 0.31, direcaoMax: 0.58, marchaLenta: 880, rpmMax: 6400, corte: 6800,
+      grip: 1.13, arrasto: 0.85, terra: 1.1, tracao: "dianteira", freio: 1.08, suspensao: 0.78, tanque: 55, consumo: 1.25,
+      marchas: 5, vmax: 193, forca1: 5.5, desc: "Esportivo dos anos 90 com aerofólio traseiro, faróis auxiliares e teto solar." },
+    { id: "maverick_gt_1974", marca: "Ford", modeloNome: "Maverick GT V8", ano: 1974, tipo: "esportivo", corPadrao: "#b8251e", peso: 1330, potencia: "197 cv",
+      comp: 4.55, larg: 1.79, entreEixos: 2.61, raioRoda: 0.33, direcaoMax: 0.54, marchaLenta: 750, rpmMax: 5800, corte: 6200,
+      grip: 1.02, arrasto: 0.96, terra: 1.35, tracao: "traseira", freio: 0.94, suspensao: 0.95, tanque: 61, consumo: 2.1, somGrave: true,
+      marchas: 4, vmax: 212, forca1: 7.8, desc: "Muscle brasileiro com motor V8 302, faixas de corrida e duas tomadas no capô." },
+    { id: "del_rey_1989", marca: "Ford", modeloNome: "Del Rey Ghia", ano: 1989, tipo: "carro", corPadrao: "#6c4f3d", peso: 1110, potencia: "90 cv",
+      comp: 4.50, larg: 1.67, entreEixos: 2.44, raioRoda: 0.31, direcaoMax: 0.58, marchaLenta: 820, rpmMax: 5600, corte: 6000,
+      grip: 0.98, arrasto: 0.95, terra: 0.95, tracao: "dianteira", freio: 0.94, suspensao: 1.10, tanque: 57, consumo: 1.15,
+      marchas: 5, vmax: 165, forca1: 4.3, desc: "Clássico sedã de luxo nacional: macio, elegante e confortável na rodovia." },
+  ];
+
+  for (const c of CLASSICOS_BR) {
+    CARROS[c.id] = Object.assign({
+      nome: c.marca + " " + c.modeloNome + " (" + c.ano + ")",
+      modelo: c.id,
+      grupo: "brasileiros",
+      origem: "🇧🇷",
+      naGaragem: true,
+      relacoes: montarRelacoes(c.vmax, c.forca1, c.marchas, 30),
+    }, c);
+  }
   // Tração: com tração dianteira o peso vai para trás na arrancada e as rodas da frente patinam
   // antes; a traseira aproveita a transferência de peso; a integral usa as quatro rodas.
   const TRACAO = { besouro: "traseira", classico: "traseira", perua: "traseira", turbojp: "traseira", cupe: "traseira", muscle: "traseira",

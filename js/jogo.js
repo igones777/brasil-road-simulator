@@ -30,13 +30,16 @@
 
   function novaPartida(perfil) {
     return {
-      perfil: Object.assign({ nome: "Motorista", cor: "#c0392b" }, perfil),
+      perfil: Object.assign({ nome: "Motorista", cor: "#4a535c" }, perfil),
       dinheiro: 5000, minutos: 7 * 60,
-      carro: { modelo: "hatch", x: M.inicio.x, z: M.inicio.z, ang: M.inicio.ang, marcha: "N", combustivel: 32, odometro: 48210 * 1000 / 6, dano: 6, danoMotor: 0, freioMao: true, motorLigado: false, etanol: 0, contaminado: false },
+      carro: { modelo: "santana_gls_1991", x: M.inicio.x, z: M.inicio.z, ang: M.inicio.ang, marcha: "N", combustivel: 50, odometro: 48210 * 1000 / 6, dano: 0, danoMotor: 0, freioMao: true, motorLigado: false, etanol: 0, contaminado: false },
       trabalho: null, destino: null, garagem: {},
       stats: { km: 0, trabalhos: 0, ganhos: 0, combustivel: 0, litros: 0, multas: 0, valorMultas: 0, batidas: 0, guinchos: 0, oficina: 0, tempo: 0, manobras: 0, ganhosManobra: 0 },
       multas: [], app: { notas: [], corridas: 0 },
     };
+  }
+  function corDoVeiculo(id) {
+    return (J && J.garagem && J.garagem[id] && J.garagem[id].cor) || (Fisica.CARROS[id] && Fisica.CARROS[id].corPadrao) || (J && J.perfil && J.perfil.cor) || "#c0392b";
   }
   function montarCarro() {
     const s = J.carro;
@@ -103,8 +106,8 @@
     J = partida;
     montarCarro();
     if (!cena) {
-      cena = Cena.criar($("palco"), M, { graficos: cfg.op.graficos, cor: J.perfil.cor, capturavel: modoTeste, modelo: carro.modeloId });
-    } else cena.trocarVeiculo(carro.modeloId, J.perfil.cor);
+      cena = Cena.criar($("palco"), M, { graficos: cfg.op.graficos, cor: corDoVeiculo(carro.modeloId), capturavel: modoTeste, modelo: carro.modeloId });
+    } else cena.trocarVeiculo(carro.modeloId, corDoVeiculo(carro.modeloId));
     trafego = Trafego.criar(M);
     gente = Pedestres.criar(M, { densidade: modoTeste && params.has("semTrafego") ? 0 : 1 });
     destino = null; rota = null; manobra = null; ape = null;
@@ -127,12 +130,26 @@
 
   // ---------- menu ----------
   $("mContinuar").onclick = async () => { const s = menuSave || (await Salvar.ler()); if (s) iniciarJogo(Object.assign(novaPartida(s.perfil), s)); };
-  $("mNovo").onclick = () => { $("nNome").value = cfg.op.nome; $("nCor").value = cfg.op.cor; $("nCambio").value = Config.tipoCambio(cfg.op); $("nAviso").textContent = menuSave ? "Atenção: começar um jogo novo substitui o jogo salvo quando salvar." : ""; mostrar("telaNovo"); };
+  $("mNovo").onclick = () => {
+    $("nNome").value = cfg.op.nome;
+    const vSel = $("nVeiculo").value, S = Fisica.CARROS[vSel];
+    $("nCor").value = (S && S.corPadrao) || cfg.op.cor;
+    $("nCambio").value = Config.tipoCambio(cfg.op);
+    $("nAviso").textContent = menuSave ? "Atenção: começar um jogo novo substitui o jogo salvo quando salvar." : "";
+    mostrar("telaNovo");
+  };
+  $("nVeiculo").onchange = () => {
+    const S = Fisica.CARROS[$("nVeiculo").value];
+    if (S && S.corPadrao) $("nCor").value = S.corPadrao;
+  };
   $("nVoltar").onclick = abrirMenu;
   $("nComecar").onclick = () => {
     cfg.op.nome = $("nNome").value.trim() || "Motorista"; cfg.op.cor = $("nCor").value; Config.definirCambio(cfg.op, $("nCambio").value); Config.salvar(cfg);
     const partida = novaPartida({ nome: cfg.op.nome, cor: cfg.op.cor }), id = $("nVeiculo").value;
-    if (Fisica.CARROS[id] && id !== "hatch") Object.assign(partida.carro, { modelo: id, combustivel: Fisica.CARROS[id].tanque * 0.7, odometro: 0, dano: 0 });
+    if (Fisica.CARROS[id]) {
+      Object.assign(partida.carro, { modelo: id, combustivel: Fisica.CARROS[id].tanque * 0.7, odometro: 0, dano: 0 });
+      partida.garagem[id] = { combustivel: Fisica.CARROS[id].tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false, cor: $("nCor").value };
+    }
     iniciarJogo(partida).then(() => salvarJogo(true));
   };
   $("mOnline").onclick = () => { $("oEndereco").value = localStorage.getItem("brs.servidor") || Rede.sugestao(); $("oAviso").textContent = ""; mostrar("telaOnline"); };
@@ -192,45 +209,181 @@
   });
   const ACOES_PAINEL = {};
 
-  // ---------- garagem: escolher carro, esportivo ou moto ----------
+  // ---------- garagem 3D: catálogo, busca, cor, visão 360° e andar a pé ----------
   const GRUPOS_GARAGEM = [
-    [(S) => (S.tipo || "carro") === "carro" && S.origem === "🇧🇷", "🇧🇷 Carros nacionais"],
-    [(S) => (S.tipo || "carro") === "carro" && S.origem !== "🇧🇷", "🌎 Carros importados"],
-    [(S) => S.tipo === "esportivo", "🏎️ Esportivos"],
-    [(S) => S.tipo === "moto", "🏍️ Motos"],
+    ["todos", "Todos", () => true],
+    ["brasileiros", "🇧🇷 Brasileiros", (S) => S.grupo === "brasileiros"],
+    ["japoneses", "🇯🇵 Japoneses", (S) => S.grupo === "japoneses"],
+    ["alemaes", "🇩🇪 Alemães", (S) => S.grupo === "alemaes"],
+    ["europeus", "🌍 Europeus", (S) => S.grupo === "europeus"],
+    ["americanos", "🇺🇸 Americanos", (S) => S.grupo === "americanos"],
+    ["motos", "🏍️ Motos", (S) => S.grupo === "motos"],
   ];
+  const PALETA_CORES = ["#1b4f9c", "#c82829", "#dfd6b8", "#f2efe4", "#242930", "#7a2026", "#e6b800", "#4a535c", "#2d6a4f", "#d67b27"];
+  let garagem3d = null, emGaragem = false, garagemVoltar = null, garagemGrupo = "todos", garagemBusca = "";
+
+  function catalogoGaragem() {
+    return Object.entries(Fisica.CARROS).filter(([, S]) => S.naGaragem !== false);
+  }
   function fichaTexto(S) {
-    return S.marchas + " marchas · tanque " + S.tanque + " L · giro máx. " + (S.rpmMax / 1000).toFixed(1).replace(".", ",") + " mil rpm";
+    const extras = [S.potencia, S.peso ? S.peso + " kg" : null, S.marchas + " marchas", "tração " + (S.tracao || "dianteira"), "tanque " + S.tanque + " L"].filter(Boolean);
+    return extras.join(" · ");
+  }
+  function atualizarBotoesGaragem() {
+    if (!garagem3d) return;
+    $("gCamPe").classList.toggle("ativo", garagem3d.modo === "pe");
+    $("gCamFora").classList.toggle("ativo", garagem3d.modo === "fora");
+    $("gCamDentro").classList.toggle("ativo", garagem3d.modo === "dentro");
+    $("gPorta").disabled = !garagem3d.temPorta;
+    $("gPorta").textContent = garagem3d.portaAberta ? "🚪 Fechar porta" : "🚪 Abrir porta";
+    const CAMS_G = ["1ª pessoa", "2ª pessoa", "3ª pessoa"];
+    $("gAjuda").innerHTML = garagem3d.modo === "pe"
+      ? "<b>🚶 A pé (" + CAMS_G[garagem3d.pe.cam] + ")</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> andar · <kbd>Shift</kbd> correr · Mouse: olhar 360°<br><kbd>" + K("camera") + "</kbd> visão · <kbd>F</kbd> abrir porta · <kbd>" + K("sair") + "</kbd> entrar e sair"
+      : garagem3d.modo === "fora"
+        ? "<b>🔄 Prévia 360° Externa</b><br>Arraste o mouse para girar · Roda do mouse: zoom"
+        : "<b>🪑 Prévia 360° Interna</b><br>Arraste o mouse para olhar painel, volante e bancos";
+  }
+  function atualizarInspectorGaragem() {
+    if (!garagem3d) return;
+    const id = garagem3d.modelo, S = Fisica.CARROS[id], cor = garagem3d.cor;
+    $("gNome").textContent = (S.origem ? S.origem + " " : "") + S.nome;
+    $("gSpecs").textContent = fichaTexto(S);
+    $("gDesc").textContent = S.desc || "";
+    $("gCor").value = cor;
+    const pal = $("gPaleta");
+    pal.innerHTML = "";
+    for (const hex of PALETA_CORES) {
+      const b = document.createElement("button");
+      b.className = "gSwatch" + (hex.toLowerCase() === cor.toLowerCase() ? " ativo" : "");
+      b.style.background = hex;
+      b.title = hex;
+      b.onclick = () => aplicarCorGaragem(hex);
+      pal.appendChild(b);
+    }
+    atualizarBotoesGaragem();
+  }
+  function aplicarCorGaragem(hex) {
+    if (!garagem3d) return;
+    garagem3d.definirCor(hex);
+    const id = garagem3d.modelo;
+    J.garagem = J.garagem || {};
+    J.garagem[id] = Object.assign(J.garagem[id] || { combustivel: Fisica.CARROS[id].tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false }, { cor: hex });
+    atualizarInspectorGaragem();
+  }
+  function renderizarListaGaragem() {
+    const todos = catalogoGaragem();
+    const tabs = $("gGrupos");
+    tabs.innerHTML = "";
+    for (const [gid, titulo, filtro] of GRUPOS_GARAGEM) {
+      const qtd = todos.filter(([, S]) => filtro(S)).length;
+      if (qtd === 0 && gid !== "todos") continue;
+      const bt = document.createElement("button");
+      bt.className = "gTab" + (garagemGrupo === gid ? " ativa" : "");
+      bt.textContent = titulo + " (" + qtd + ")";
+      bt.onclick = () => { garagemGrupo = gid; renderizarListaGaragem(); };
+      tabs.appendChild(bt);
+    }
+    const q = garagemBusca.trim().toLowerCase();
+    const filtroAtual = (GRUPOS_GARAGEM.find((g) => g[0] === garagemGrupo) || GRUPOS_GARAGEM[0])[2];
+    const lista = $("gLista");
+    lista.innerHTML = "";
+    const filtrados = todos.filter(([, S]) => filtroAtual(S) && (!q || S.nome.toLowerCase().includes(q) || (S.marca || "").toLowerCase().includes(q) || String(S.ano || "").includes(q)));
+    if (!filtrados.length) {
+      lista.innerHTML = '<p class="sub">Nenhum veículo encontrado.</p>';
+      return;
+    }
+    for (const [id, S] of filtrados) {
+      const usando = carro && carro.modeloId === id;
+      const naPlataforma = garagem3d && garagem3d.modelo === id;
+      const g = J.garagem && J.garagem[id];
+      const estado = usando ? " · em uso" : g ? " · " + (g.combustivel || 0).toFixed(0) + " L" : " · zero km";
+      const card = document.createElement("button");
+      card.className = "gCard" + (naPlataforma ? " ativo" : "");
+      card.innerHTML = '<div class="gTit"><span>' + (S.origem ? S.origem + " " : "") + S.nome + "</span><span>" + (S.potencia || "") + "</span></div>" +
+        '<div class="gSub">' + S.marchas + " marchas · " + (S.tracao || "dianteira") + estado + "</div>";
+      card.onclick = () => {
+        if (!garagem3d) return;
+        garagem3d.selecionar(id, corDoVeiculo(id));
+        Som.clique();
+        atualizarInspectorGaragem();
+        renderizarListaGaragem();
+      };
+      lista.appendChild(card);
+    }
   }
   function abrirGaragem(voltar) {
-    let h = '<p class="sub">Escolha com o veículo <b>parado</b>. Cada um guarda o próprio combustível, danos e quilometragem.</p>';
-    for (const [doGrupo, titulo] of GRUPOS_GARAGEM) {
-      h += "<h2>" + titulo + '</h2><div class="lista">';
-      for (const id in Fisica.CARROS) {
-        const S = Fisica.CARROS[id];
-        if (!doGrupo(S)) continue;
-        const usando = carro && carro.modeloId === id, g = J.garagem && J.garagem[id];
-        const estado = usando ? " · em uso" : g ? " · " + g.combustivel.toFixed(0) + " L, dano " + Math.round(g.dano) + "%" : " · zero km";
-        h += '<div class="item"><div class="txt"><b>' + (S.origem ? S.origem + " " : "") + S.nome + "</b>" + estado + "<br><small>" + S.desc + "<br>" + fichaTexto(S) + "</small></div>" +
-          (usando ? '<button class="botao sec" disabled>Em uso</button>' : '<button class="botao" data-acao="usarVeiculo" data-x="' + id + '">Usar</button>') + "</div>";
-      }
-      h += "</div>";
-    }
-    abrirPainel("Garagem", h, voltar);
+    if (!cena || !carro) return false;
+    if (manobra) { avisar("Você está no turno de manobrista: termine ou largue o turno antes", "erro"); return false; }
+    if (Math.abs(carro.v) > 0.5) { avisar("Pare o veículo para entrar na garagem", "erro"); return false; }
+    if (document.pointerLockElement) document.exitPointerLock();
+    emGaragem = true;
+    pausado = false;
+    garagemVoltar = voltar || null;
+    for (const k in teclas) teclas[k] = false;
+    mostrar(null);
+    $("hud").classList.add("escondida");
+    $("hudGaragem").classList.remove("escondida");
+    garagem3d = Garagem3D.criar(cena.renderer, palco, cena.graficos);
+    garagem3d.selecionar(carro.modeloId, corDoVeiculo(carro.modeloId));
+    garagem3d.resetarPosicaoPe();
+    $("gBusca").value = garagemBusca;
+    renderizarListaGaragem();
+    atualizarInspectorGaragem();
+    return true;
   }
+  function fecharGaragem(paraVoltar) {
+    if (!emGaragem) return;
+    if (document.pointerLockElement) document.exitPointerLock();
+    emGaragem = false;
+    for (const k in teclas) teclas[k] = false;
+    $("hudGaragem").classList.add("escondida");
+    $("gInteracao").classList.add("escondida");
+    if (garagem3d) { garagem3d.descartar(); garagem3d = null; }
+    if (paraVoltar) { pausado = true; mostrar(paraVoltar); }
+    else $("hud").classList.remove("escondida");
+  }
+  function entrarESairGaragem() {
+    if (!garagem3d) return;
+    const id = garagem3d.modelo, cor = garagem3d.cor;
+    J.garagem = J.garagem || {};
+    J.garagem[id] = Object.assign(J.garagem[id] || { combustivel: Fisica.CARROS[id].tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false }, { cor });
+    const trocou = id !== carro.modeloId;
+    if (trocou) trocarVeiculo(id, cor);
+    else cena.trocarVeiculo(id, cor);
+    fecharGaragem(null);
+    if (!Fisica.ehMoto(id)) { cena.abrirPorta(0.9); Som.porta(true); }
+    if (!trocou) avisar("🚗 " + Fisica.CARROS[id].nome + " pronto na pista!", "ok");
+    salvarJogo(true);
+  }
+  $("gBusca").addEventListener("input", (e) => { garagemBusca = e.target.value; renderizarListaGaragem(); });
+  $("gRecolher").onclick = () => {
+    const lat = $("gLateral");
+    lat.classList.toggle("recolhida");
+    $("gRecolher").textContent = lat.classList.contains("recolhida") ? "▶" : "◀";
+  };
+  $("gCor").addEventListener("input", (e) => aplicarCorGaragem(e.target.value));
+  $("gCamPe").onclick = () => { if (garagem3d) { garagem3d.definirModo("pe"); atualizarBotoesGaragem(); } };
+  $("gCamFora").onclick = () => { if (garagem3d) { garagem3d.definirModo("fora"); atualizarBotoesGaragem(); } };
+  $("gCamDentro").onclick = () => { if (garagem3d) { garagem3d.definirModo("dentro"); atualizarBotoesGaragem(); } };
+  $("gPorta").onclick = () => { if (garagem3d && garagem3d.temPorta) { const ab = garagem3d.alternarPorta(); Som.porta(ab); atualizarBotoesGaragem(); } };
+  $("gEntrar").onclick = entrarESairGaragem;
+  $("gFechar").onclick = () => fecharGaragem(garagemVoltar);
+
   // guarda o estado do veículo atual e monta o novo no mesmo lugar
-  function trocarVeiculo(id) {
+  function trocarVeiculo(id, corOpcional) {
     if (!Fisica.CARROS[id] || !carro || id === carro.modeloId) return false;
     if (manobra) { avisar("Você está no turno de manobrista: termine ou largue o turno antes", "erro"); return false; }
     if (Math.abs(carro.v) > 0.5) { avisar("Pare o veículo para trocar", "erro"); return false; }
     const atual = fotografar().carro;
     J.garagem = J.garagem || {};
-    J.garagem[atual.modelo] = { combustivel: atual.combustivel, dano: atual.dano, danoMotor: atual.danoMotor, odometro: atual.odometro, etanol: atual.etanol, contaminado: atual.contaminado };
+    J.garagem[atual.modelo] = { combustivel: atual.combustivel, dano: atual.dano, danoMotor: atual.danoMotor, odometro: atual.odometro, etanol: atual.etanol, contaminado: atual.contaminado, cor: corDoVeiculo(atual.modelo) };
     const S = Fisica.CARROS[id], g = J.garagem[id] || { combustivel: S.tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false };
+    const cor = corOpcional || g.cor || S.corPadrao || J.perfil.cor;
+    J.garagem[id] = Object.assign({}, g, { cor });
     J.carro = Object.assign({}, atual, g, { modelo: id, marcha: "N", motorLigado: false, freioMao: true });
     abastecendo = null;
     montarCarro();
-    cena.trocarVeiculo(id, J.perfil.cor);
+    cena.trocarVeiculo(id, cor);
     avisar((S.tipo === "moto" ? "🏍️ " : S.tipo === "esportivo" ? "🏎️ " : "🚗 ") + S.nome + " pronto! " + T("{ignicao} liga o motor"), "ok");
     Som.clique();
     salvarJogo(true);
@@ -723,6 +876,37 @@
   function trocarCamera(i) { modoCam = i; olhar.yaw = olhar.pitch = 0; avisar("🎥 " + cena.CAMERAS[i].nome, "", "cam", 100); }
   document.addEventListener("keydown", (e) => {
     if (ConfigUI.aberta()) return;
+    if (emGaragem && garagem3d) {
+      if (document.activeElement === $("gBusca")) {
+        if (e.code === "Escape") $("gBusca").blur();
+        return;
+      }
+      if (e.code === "Escape") { e.preventDefault(); fecharGaragem(garagemVoltar); return; }
+      const ag = Config.acaoDaTecla(cfg, e.code, "pe");
+      if (BLOQUEAR.includes(e.code)) e.preventDefault();
+      teclas[e.code] = true;
+      if (e.repeat) return;
+      if (e.code === "Digit1") { garagem3d.definirModo("pe"); atualizarBotoesGaragem(); return; }
+      if (e.code === "Digit2") { garagem3d.definirModo("fora"); atualizarBotoesGaragem(); return; }
+      if (e.code === "Digit3") { garagem3d.definirModo("dentro"); atualizarBotoesGaragem(); return; }
+      if (ag === "camera") {
+        if (garagem3d.modo === "pe") garagem3d.trocarCamPe();
+        else garagem3d.definirModo(garagem3d.modo === "fora" ? "dentro" : "pe");
+        atualizarBotoesGaragem();
+        return;
+      }
+      if (e.code === "KeyF" || ag === "interagir") {
+        if (garagem3d.temPorta && (garagem3d.modo !== "pe" || garagem3d.pertoDoCarro())) {
+          const ab = garagem3d.alternarPorta(); Som.porta(ab); atualizarBotoesGaragem();
+        }
+        return;
+      }
+      if (ag === "sair") {
+        if (garagem3d.modo !== "pe" || garagem3d.pertoDoCarro()) entrarESairGaragem();
+        return;
+      }
+      return;
+    }
     const a = Config.acaoDaTecla(cfg, e.code, ape ? "pe" : "carro");
     if (BLOQUEAR.includes(e.code) || (a && rodando)) e.preventDefault();
     Som.iniciar();
@@ -759,6 +943,10 @@
   window.addEventListener("mousemove", (e) => {
     if (telaAberta() || !rodando) return;
     if (document.pointerLockElement === palco || arrastando) {
+      if (emGaragem && garagem3d) {
+        garagem3d.girarMouse(e.movementX || 0, (e.movementY || 0) * (cfg.op.inverterY ? -1 : 1), cfg.op.sensibilidade);
+        return;
+      }
       const s = 0.0026 * cfg.op.sensibilidade;
       const lim = cena.CAMERAS[modoCam].id === "interna" ? 2.9 : PI;      // de dentro dá para olhar até o banco de trás
       olhar.yaw = Math.max(-lim, Math.min(lim, olhar.yaw + (e.movementX || 0) * s));
@@ -766,6 +954,8 @@
       ultimoMouse = performance.now() / 1000;
     }
   });
+  palco.addEventListener("wheel", (e) => { if (emGaragem && garagem3d) { e.preventDefault(); garagem3d.zoom(e.deltaY); } }, { passive: false });
+  window.addEventListener("resize", () => { if (emGaragem && garagem3d) garagem3d.redimensionar(palco.clientWidth, palco.clientHeight); });
   palco.addEventListener("dblclick", () => { olhar.yaw = olhar.pitch = 0; });
   palco.addEventListener("contextmenu", (e) => e.preventDefault());
 
@@ -977,6 +1167,23 @@
     const dt = Math.min(0.05, Math.max(0, (agora - ultimo) / 1000));
     ultimo = agora;
     if (rodando && cena) {
+      if (emGaragem && garagem3d) {
+        Som.atualizar(carro, { ape: true, pausado: true });
+        const digitando = document.activeElement === $("gBusca");
+        const entPe = digitando ? {} : {
+          frente: seg("peFrente") || !!teclas.ArrowUp, tras: seg("peTras") || !!teclas.ArrowDown,
+          esquerda: seg("peEsq"), direita: seg("peDir"),
+          girar: (teclas.ArrowRight ? 1 : 0) - (teclas.ArrowLeft ? 1 : 0),
+          correr: seg("correr"), pular: seg("pular"),
+        };
+        garagem3d.atualizar(dt, entPe, J.perfil.cor, (corr) => Som.passo(corr));
+        const perto = garagem3d.modo === "pe" && garagem3d.pertoDoCarro();
+        $("gInteracao").classList.toggle("escondida", !perto);
+        if (perto) $("gInteracao").textContent = T("{sair} — entrar e sair dirigindo") + (garagem3d.temPorta ? " · F — " + (garagem3d.portaAberta ? "fechar porta" : "abrir porta") : "");
+        diag.quadros++;
+        agendar(quadro);
+        return;
+      }
       const c = carro;
       const ativo = !pausado && !telaAberta();
       interacaoTxt = "";
@@ -1069,7 +1276,7 @@
         atualizarManobra(dt, kmh);
         if (onde0.tipo === "hotel" && !manobra && Math.abs(c.v) < 0.3 && !J.trabalho) mostrarInteracao(T("{interagir} — trampo de manobrista no " + onde0.hotel.nome));
         atualizarGps(dt);
-        if (rede) rede.enviar(c, J.perfil);
+        if (rede) rede.enviar(c, { nome: J.perfil.nome, cor: corDoVeiculo(c.modeloId) });
         // câmera volta para trás do carro
         if (cfg.op.recentrar && agora / 1000 - ultimoMouse > 1.5 && Math.abs(c.v) > 2 && !arrastando && document.pointerLockElement !== palco) { const k = Math.exp(-dt * 1.5); olhar.yaw *= k; olhar.pitch *= k; }
         tSalvar += dt;
@@ -1119,6 +1326,7 @@
       get rede() { return rede; }, get relogio() { return relogio; }, teclas, trocarVeiculo, abrirGaragem, olhar, diag, acao, iniciarJogo, novaPartida, definirDestino, salvarJogo, chamarGuincho, abrirPosto, abrirTrabalhos, abrirMapa, abrirGps, trocarCamera, ACOES_PAINEL,
       get manobra() { return manobra; }, get ape() { return ape; }, alternarApe, fotografar, abrirHotel, iniciarTurno, encerrarTurno, parados, interagir,
       get modoCam() { return cena.CAMERAS[modoCam].id; }, mostrar, abrirMenu,
+      get garagem3d() { return garagem3d; }, get emGaragem() { return emGaragem; }, fecharGaragem, entrarESairGaragem, aplicarCorGaragem,
     };
   }
   abrirMenu();

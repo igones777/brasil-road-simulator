@@ -65,10 +65,33 @@
       <p class="sub">Você começa em Artur Nogueira com R$ 5.000. Dá para trocar de veículo depois, na Garagem (menu Esc).</p>
       <div class="cfgLinha"><span>Seu nome</span><input type="text" id="nNome" maxlength="16" value="Motorista"></div>
       <div class="cfgLinha"><span>Veículo</span><select id="nVeiculo">
-        <optgroup label="Nacionais"><option value="hatch">Hatch 1.0 (usado)</option><option value="quadrado">Quadradinho 1.0</option><option value="besouro">Besouro 1300</option><option value="classico">Sedã clássico 4.1</option><option value="perua">Perua de carga</option></optgroup>
-        <optgroup label="Importados"><option value="sedajp">🇯🇵 Sedã japonês 2.0</option><option value="mini">🇮🇹 Mini italiano 1.4</option><option value="picapeus">🇺🇸 Picape americana V8</option></optgroup>
-        <optgroup label="Esportivos"><option value="hothatch">🇩🇪 Hot hatch alemão</option><option value="turbojp">🇯🇵 Esportivo japonês turbo</option><option value="cupe">Cupê GT 2.0 Turbo</option><option value="muscle">Muscle V8 5.0</option><option value="super">Superesportivo V10</option></optgroup>
-        <optgroup label="Motos"><option value="moto">Street 160</option><option value="trail">Trail 300</option><option value="esportiva">Esportiva 1000</option></optgroup>
+        <optgroup label="🇧🇷 Clássicos Brasileiros">
+          <option value="santana_gls_1991" selected>Volkswagen Santana GLS (1991)</option>
+          <option value="fusca_1975">Volkswagen Fusca 1300 (1975)</option>
+          <option value="gol_gti_1993">Volkswagen Gol GTI Quadrado (1993)</option>
+          <option value="parati_gls_1994">Volkswagen Parati GLS (1994)</option>
+          <option value="saveiro_summer_1997">Volkswagen Saveiro Summer (1997)</option>
+          <option value="brasilia_1978">Volkswagen Brasília (1978)</option>
+          <option value="kombi_1975">Volkswagen Kombi (1975)</option>
+          <option value="passat_gts_1988">Volkswagen Passat GTS Pointer (1988)</option>
+          <option value="opala_diplomata_1992">Chevrolet Opala Diplomata (1992)</option>
+          <option value="chevette_sl_1988">Chevrolet Chevette SL (1988)</option>
+          <option value="monza_classic_1990">Chevrolet Monza Classic SE (1990)</option>
+          <option value="kadett_gsi_1993">Chevrolet Kadett GSi (1993)</option>
+          <option value="caravan_comodoro_1988">Chevrolet Caravan Comodoro (1988)</option>
+          <option value="uno_turbo_1994">Fiat Uno Turbo (1994)</option>
+          <option value="tempra_turbo_1995">Fiat Tempra Turbo (1995)</option>
+          <option value="fiat_147_1980">Fiat 147 (1980)</option>
+          <option value="marea_turbo_1999">Fiat Marea Turbo (1999)</option>
+          <option value="escort_xr3_1993">Ford Escort XR3 (1993)</option>
+          <option value="maverick_gt_1974">Ford Maverick GT V8 (1974)</option>
+          <option value="del_rey_1989">Ford Del Rey Ghia (1989)</option>
+        </optgroup>
+        <optgroup label="🏍️ Motos">
+          <option value="moto">Street 160</option>
+          <option value="trail">Trail 300</option>
+          <option value="esportiva">Esportiva 1000</option>
+        </optgroup>
       </select></div>
       <div class="cfgLinha"><span>Cor do veículo</span><input type="color" id="nCor" value="#c0392b"></div>
       <div class="cfgLinha"><span>Câmbio</span><select id="nCambio"><option value="facil">Manual fácil (a embreagem é automática)</option><option value="manual">Manual completo (você segura a embreagem)</option><option value="auto">Automático</option></select></div>
@@ -127,6 +150,45 @@
     </div>
   </div>
 
+  <!-- ================= GARAGEM 3D ================= -->
+  <div id="hudGaragem" class="escondida">
+    <aside id="gLateral" class="vidro">
+      <div class="gCabecalho">
+        <h2>🏁 Garagem 3D</h2>
+        <button class="gMiniBtn" id="gRecolher" title="Recolher/expandir catálogo">◀</button>
+      </div>
+      <div id="gConteudoCat">
+        <input type="text" id="gBusca" placeholder="Buscar marca, modelo ou ano…" autocomplete="off" spellcheck="false">
+        <div id="gGrupos"></div>
+        <div id="gLista"></div>
+      </div>
+    </aside>
+    <div id="gAjuda" class="vidro"></div>
+    <div id="gInteracao" class="vidro escondida"></div>
+    <div id="gBarra" class="vidro">
+      <div class="gInfo">
+        <div>
+          <b id="gNome">—</b>
+          <div id="gSpecs" class="rotulo"></div>
+          <p id="gDesc" class="sub"></p>
+        </div>
+        <div class="gCorBox">
+          <span class="rotulo">Pintura</span>
+          <div id="gPaleta" class="gSwatches"></div>
+          <input type="color" id="gCor" value="#1b4f9c" title="Cor personalizada">
+        </div>
+      </div>
+      <div class="gAcoes">
+        <button class="botao sec" id="gCamPe">🚶 Andar (1)</button>
+        <button class="botao sec" id="gCamFora">🔄 360° Fora (2)</button>
+        <button class="botao sec" id="gCamDentro">🪑 360° Dentro (3)</button>
+        <button class="botao sec" id="gPorta">🚪 Abrir porta</button>
+        <button class="botao" id="gEntrar">🚗 Entrar e sair dirigindo</button>
+        <button class="botao sec" id="gFechar">Voltar (Esc)</button>
+      </div>
+    </div>
+  </div>
+
   <div id="carregando" class="tela escondida"><div class="caixa"><h1>Carregando o interior paulista…</h1><p class="sub">Gerando estradas, cidades e canaviais.</p></div></div>
   <pre id="diagnostico"></pre>
 
@@ -134,6 +196,7 @@
   <script src="js/config.js"></script>
   <script src="js/config-ui.js"></script>
   <script src="js/fisica.js"></script>
+  <script src="js/mapa-osm.js"></script>
   <script src="js/mapa.js"></script>
   <script src="js/economia.js"></script>
   <script src="js/gps.js"></script>
@@ -145,6 +208,7 @@
   <script src="js/rede.js"></script>
   <script src="js/modelos.js"></script>
   <script src="js/cockpit.js"></script>
+  <script src="js/garagem3d.js"></script>
   <script src="js/cena.js"></script>
   <script src="js/jogo.js"></script>
 </body>

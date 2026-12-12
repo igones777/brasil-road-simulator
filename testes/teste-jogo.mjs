@@ -302,6 +302,39 @@ await passo("manobrista: turno no hotel, estacionar o carro do hóspede e voltar
   console.log("   ganho no turno: R$ " + ((await ev(`__jogo.J.dinheiro`)) - din0).toFixed(2));
 });
 
+await passo("garagem 3D: catálogo dos 20 brasileiros, busca, cor, 360°, andar a pé e sair dirigindo", async () => {
+  await ev(`(() => { __jogo.carro.v = 0; __jogo.abrirGaragem(null); })()`);
+  await aguardar(A, `__jogo.emGaragem && !!__jogo.garagem3d`, 5);
+  const totalCards = await ev(`document.querySelectorAll("#gLista .gCard").length`);
+  checar(totalCards === 23, "esperava 23 veículos na garagem, veio " + totalCards);
+  await ev(`(() => { const inp = document.getElementById("gBusca"); inp.value = "Maverick"; inp.dispatchEvent(new Event("input")); })()`);
+  const filtrados = await ev(`document.querySelectorAll("#gLista .gCard").length`);
+  checar(filtrados === 1, "busca por Maverick deveria retornar 1, veio " + filtrados);
+  await ev(`document.querySelector("#gLista .gCard").click()`);
+  checar((await ev(`__jogo.garagem3d.modelo`)) === "maverick_gt_1974", "não selecionou Maverick GT V8");
+  await ev(`__jogo.aplicarCorGaragem("#00aa55")`);
+  checar((await ev(`__jogo.garagem3d.cor`)) === "#00aa55", "cor não aplicada");
+  await ev(`document.getElementById("gCamFora").click()`);
+  await espera(400);
+  await foto("12e-garagem-360-fora");
+  await ev(`document.getElementById("gCamDentro").click()`);
+  await espera(400);
+  await foto("12f-garagem-360-dentro");
+  await ev(`document.getElementById("gCamPe").click()`);
+  const p0 = await ev(`({ x: __jogo.garagem3d.pe.x, z: __jogo.garagem3d.pe.z })`);
+  await segurar("KeyW"); await espera(700); await soltar("KeyW");
+  const p1 = await ev(`({ x: __jogo.garagem3d.pe.x, z: __jogo.garagem3d.pe.z })`);
+  checar(Math.hypot(p1.x - p0.x, p1.z - p0.z) > 0.4, "personagem não andou na garagem");
+  await ev(`document.getElementById("gPorta").click()`);
+  await espera(500);
+  checar(await ev(`__jogo.garagem3d.portaAberta`), "porta não abriu na garagem");
+  await foto("12g-garagem-ape-porta");
+  await ev(`__jogo.entrarESairGaragem()`);
+  await aguardar(A, `!__jogo.emGaragem`, 5);
+  checar((await ev(`__jogo.carro.modeloId`)) === "maverick_gt_1974", "não saiu dirigindo o Maverick GT V8");
+  checar((await ev(`__jogo.J.garagem.maverick_gt_1974.cor`)) === "#00aa55", "cor personalizada não ficou salva");
+});
+
 await passo("guincho leva ao posto e cobra", async () => {
   const antes = await ev(`__jogo.J.dinheiro`);
   await ev(`__jogo.chamarGuincho()`);

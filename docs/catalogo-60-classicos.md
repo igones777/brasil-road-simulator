@@ -2,7 +2,7 @@
 
 Pedido: todos os 60 na garagem, de graça e sem desbloqueio. Cada um com nome, marca, modelo e ano, exterior e interior próprios, bancos dianteiros e traseiros, volante animado, portas que abrem, painel funcionando, som de motor próprio, física/potência/peso/câmbio próprios, prévia na garagem, visão 360° por dentro e por fora, e cor personalizável. O personagem anda pela garagem (WASD + mouse), chega perto, abre a porta, entra e sai dirigindo.
 
-Status: **ainda não feito** (próxima etapa). Ver "Decisões pendentes" no fim.
+Status: **etapa 1 concluída** (Garagem 3D navegável a pé + prévia 360° + cor personalizável + 20 Brasileiros implementados, mantendo as 3 motos). Faltam os 40 importados/esportivos dos grupos 2 a 5. Ver "Decisões" no fim.
 
 ## 1. Brasileiros
 | Nº | Marca | Modelo | Ano |

@@ -346,6 +346,47 @@
               aero: [-2.3, 1.0, "pintura", 0.05], escap: 4, tomada: true, faixas: true },
     super:  { L: 4.5, W: 1.95, eixo: 2.65, r: 0.34, B: 0.16, lr: 0.31, nariz: 0.46, capo: 0.68, xPB: 0.78, xTF: -0.04, xTT: -0.74, xVT: -1.85, yVT: 0.98, mala: 0.92, teto: 1.19, olhoY: 1.0,
               aero: [-2.0, 1.18, "escuro"], escap: 2, splitter: true, entradas: true, doisLugares: true },
+    // ---- 20 Clássicos Brasileiros ----
+    fusca_1975: { L: 4.07, W: 1.54, eixo: 2.40, r: 0.30, B: 0.30, lr: 0.18, nariz: 0.68, capo: 0.94, xPB: 0.56, xTF: 0.04, xTT: -0.88, xVT: -1.62, yVT: 0.96, mala: 0.80, teto: 1.50,
+                  cromadoParachoque: true, farolRedondo: 2, gradeMotor: true, fuscaParalama: true, escap: 2 },
+    gol_gti_1993: { L: 3.85, W: 1.62, eixo: 2.36, r: 0.30, B: 0.25, lr: 0.21, nariz: 0.68, capo: 0.88, xPB: 0.78, xTF: 0.24, xTT: -1.32, xVT: -1.78, yVT: 0.96, mala: 0.94, teto: 1.38,
+                    saiaPreta: true, farolAux: true, aero: [-1.74, 1.24, "escuro", 0.04], escap: 1, splitter: true },
+    parati_gls_1994: { L: 4.08, W: 1.62, eixo: 2.36, r: 0.30, B: 0.27, lr: 0.20, nariz: 0.68, capo: 0.88, xPB: 0.82, xTF: 0.28, xTT: -1.72, xVT: -1.96, yVT: 0.98, mala: 0.96, teto: 1.42,
+                       saiaPreta: true, farolAux: true, escap: 1 },
+    saveiro_summer_1997: { L: 4.17, W: 1.63, eixo: 2.47, r: 0.31, B: 0.28, lr: 0.21, nariz: 0.69, capo: 0.90, xPB: 0.84, xTF: 0.32, xTT: -0.26, xVT: -0.34, yVT: 0.98, mala: 0.96, teto: 1.44,
+                           cacamba: true, saiaPreta: true, farolAux: true, escap: 1 },
+    santana_gls_1991: { L: 4.54, W: 1.70, eixo: 2.55, r: 0.31, B: 0.26, lr: 0.21, nariz: 0.66, capo: 0.90, xPB: 0.88, xTF: 0.16, xTT: -1.04, xVT: -1.62, yVT: 0.96, mala: 0.94, teto: 1.40,
+                        farolAux: true, escap: 1 },
+    brasilia_1978: { L: 4.01, W: 1.61, eixo: 2.40, r: 0.30, B: 0.28, lr: 0.19, nariz: 0.70, capo: 0.90, xPB: 0.76, xTF: 0.28, xTT: -1.42, xVT: -1.88, yVT: 0.98, mala: 0.94, teto: 1.41,
+                     cromadoParachoque: true, farolRedondo: 4, gradeMotor: true, escap: 2 },
+    kombi_1975: { L: 4.42, W: 1.72, eixo: 2.40, r: 0.33, B: 0.32, lr: 0.20, nariz: 0.95, capo: 1.08, xPB: 1.72, xTF: 1.56, xTT: -1.94, xVT: -2.14, yVT: 1.22, mala: 1.22, teto: 1.95,
+                  cromadoParachoque: true, farolRedondo: 2, gradeMotor: true, escap: 1 },
+    passat_gts_1988: { L: 4.29, W: 1.62, eixo: 2.47, r: 0.30, B: 0.25, lr: 0.21, nariz: 0.65, capo: 0.86, xPB: 0.72, xTF: 0.10, xTT: -1.06, xVT: -1.92, yVT: 0.94, mala: 0.92, teto: 1.36,
+                       saiaPreta: true, farolAux: true, aero: [-2.0, 0.98, "escuro", 0.03], escap: 1 },
+    opala_diplomata_1992: { L: 4.78, W: 1.76, eixo: 2.67, r: 0.33, B: 0.26, lr: 0.22, nariz: 0.68, capo: 0.87, xPB: 0.62, xTF: -0.02, xTT: -1.06, xVT: -1.66, yVT: 0.93, mala: 0.92, teto: 1.37,
+                            cromadoParachoque: true, farolAux: true, escap: 2 },
+    chevette_sl_1988: { L: 4.16, W: 1.57, eixo: 2.40, r: 0.29, B: 0.27, lr: 0.19, nariz: 0.66, capo: 0.85, xPB: 0.64, xTF: 0.06, xTT: -0.96, xVT: -1.52, yVT: 0.90, mala: 0.89, teto: 1.35,
+                        cromadoParachoque: true, escap: 1 },
+    monza_classic_1990: { L: 4.49, W: 1.67, eixo: 2.57, r: 0.31, B: 0.26, lr: 0.21, nariz: 0.66, capo: 0.88, xPB: 0.82, xTF: 0.14, xTT: -1.00, xVT: -1.60, yVT: 0.95, mala: 0.94, teto: 1.39,
+                          farolAux: true, escap: 1 },
+    kadett_gsi_1993: { L: 4.00, W: 1.66, eixo: 2.52, r: 0.31, B: 0.23, lr: 0.22, nariz: 0.62, capo: 0.85, xPB: 0.72, xTF: 0.04, xTT: -1.26, xVT: -1.82, yVT: 0.96, mala: 0.94, teto: 1.38,
+                       saiaPreta: true, farolAux: true, capoEntradas: true, tetoSolar: true, aero: [-1.84, 1.24, "pintura", 0.03], escap: 2 },
+    caravan_comodoro_1988: { L: 4.76, W: 1.76, eixo: 2.67, r: 0.33, B: 0.27, lr: 0.22, nariz: 0.68, capo: 0.87, xPB: 0.62, xTF: -0.02, xTT: -1.96, xVT: -2.22, yVT: 0.96, mala: 0.95, teto: 1.41,
+                             cromadoParachoque: true, escap: 2 },
+    uno_turbo_1994: { L: 3.69, W: 1.56, eixo: 2.36, r: 0.29, B: 0.24, lr: 0.21, nariz: 0.70, capo: 0.90, xPB: 0.78, xTF: 0.34, xTT: -1.42, xVT: -1.76, yVT: 0.96, mala: 0.95, teto: 1.43,
+                      saiaPreta: true, farolAux: true, aero: [-1.70, 1.38, "pintura", 0.03], escap: 1, splitter: true },
+    tempra_turbo_1995: { L: 4.35, W: 1.70, eixo: 2.54, r: 0.31, B: 0.24, lr: 0.22, nariz: 0.64, capo: 0.88, xPB: 0.84, xTF: 0.14, xTT: -0.96, xVT: -1.56, yVT: 0.96, mala: 0.95, teto: 1.39,
+                         farolAux: true, aero: [-2.02, 1.02, "pintura", 0.03], escap: 2 },
+    fiat_147_1980: { L: 3.63, W: 1.54, eixo: 2.22, r: 0.28, B: 0.27, lr: 0.17, nariz: 0.70, capo: 0.88, xPB: 0.76, xTF: 0.32, xTT: -1.38, xVT: -1.72, yVT: 0.94, mala: 0.92, teto: 1.39,
+                     cromadoParachoque: true, farolRedondo: 2, escap: 1 },
+    marea_turbo_1999: { L: 4.39, W: 1.74, eixo: 2.54, r: 0.31, B: 0.22, lr: 0.23, nariz: 0.62, capo: 0.88, xPB: 0.82, xTF: 0.10, xTT: -0.96, xVT: -1.62, yVT: 0.97, mala: 0.96, teto: 1.39,
+                        farolAux: true, splitter: true, aero: [-2.06, 1.01, "pintura", 0.03], escap: 2 },
+    escort_xr3_1993: { L: 4.04, W: 1.69, eixo: 2.52, r: 0.31, B: 0.23, lr: 0.22, nariz: 0.63, capo: 0.86, xPB: 0.74, xTF: 0.08, xTT: -1.22, xVT: -1.80, yVT: 0.96, mala: 0.95, teto: 1.38,
+                       saiaPreta: true, farolAux: true, tetoSolar: true, aero: [-1.88, 1.18, "pintura", 0.04], escap: 2 },
+    maverick_gt_1974: { L: 4.55, W: 1.79, eixo: 2.61, r: 0.33, B: 0.25, lr: 0.25, nariz: 0.68, capo: 0.88, xPB: 0.36, xTF: -0.30, xTT: -1.10, xVT: -1.88, yVT: 0.93, mala: 0.91, teto: 1.34,
+                        cromadoParachoque: true, farolRedondo: 2, capoEntradas: true, faixas: true, escap: 2 },
+    del_rey_1989: { L: 4.50, W: 1.67, eixo: 2.44, r: 0.31, B: 0.27, lr: 0.20, nariz: 0.68, capo: 0.88, xPB: 0.76, xTF: 0.14, xTT: -0.96, xVT: -1.52, yVT: 0.95, mala: 0.93, teto: 1.39,
+                    cromadoParachoque: true, farolAux: true, escap: 1 },
   };
   const GEO_CARRO = {};
 
@@ -392,12 +433,52 @@
       caixaGeo(0.12, 0.1, 0.16, p.xPB - 0.05, p.capo + 0.08, -W / 2 - 0.08),
     ]);
     const listaEscuro = [
-      caixaGeo(0.12, 0.2, W - 0.04, L / 2 - 0.03, B + 0.1, 0),
-      caixaGeo(0.12, 0.22, W - 0.04, -L / 2 + 0.03, B + 0.12, 0),
       caixaGeo(0.06, 0.14, W * 0.45, L / 2 - 0.01, p.nariz - 0.2, 0),
       caixaGeo(p.L - 1.6, 0.08, W + 0.005, 0, B + 0.06, 0),                                         // saia lateral
     ];
     const listaPintura = [], listaCromo = [];
+    if (p.cromadoParachoque) {
+      // para-choques cromados e frisos laterais clássicos
+      listaCromo.push(
+        caixaGeo(0.14, 0.14, W + 0.02, L / 2 + 0.01, B + 0.12, 0),
+        caixaGeo(0.14, 0.14, W + 0.02, -L / 2 - 0.01, B + 0.14, 0),
+        caixaGeo(L * 0.72, 0.025, W + 0.01, 0, p.capo - 0.12, 0)
+      );
+      listaEscuro.push(caixaGeo(0.1, 0.04, W + 0.03, L / 2 + 0.02, B + 0.12, 0), caixaGeo(0.1, 0.04, W + 0.03, -L / 2 - 0.02, B + 0.14, 0));
+    } else {
+      listaEscuro.push(caixaGeo(0.12, 0.2, W - 0.04, L / 2 - 0.03, B + 0.1, 0), caixaGeo(0.12, 0.22, W - 0.04, -L / 2 + 0.03, B + 0.12, 0));
+    }
+    if (p.saiaPreta) {
+      // borrachões laterais, molduras e saia inferior esportiva
+      listaEscuro.push(caixaGeo(L - 0.3, 0.12, W + 0.025, 0, B + 0.09, 0));
+      for (const xR of [xr, xf]) for (const z of [-1, 1]) listaEscuro.push(caixaGeo(ra * 2.15, 0.14, 0.04, xR, rc + ra * 0.55, z * (W / 2 + 0.01)));
+    }
+    if (p.fuscaParalama) {
+      // para-lamas salientes e estribo lateral do Fusca
+      for (const xR of [xr, xf]) for (const z of [-1, 1]) listaPintura.push(caixaGeo(0.86, 0.34, 0.14, xR, rc + 0.16, z * (W / 2 - 0.02)));
+      listaEscuro.push(caixaGeo(xf - xr - 0.65, 0.06, W + 0.12, 0, B + 0.03, 0));
+    }
+    if (p.cacamba) {
+      // Saveiro: caçamba escura atrás da cabine e santantônio
+      const xCac = (p.xVT + (-L / 2 + 0.14)) / 2, lenCac = Math.max(0.9, p.xVT - (-L / 2 + 0.14));
+      listaEscuro.push(caixaGeo(lenCac, 0.04, W - 0.26, xCac, p.mala + 0.02, 0));
+      listaEscuro.push(caixaGeo(0.06, 0.36, W - 0.26, p.xVT - 0.08, p.mala + 0.16, 0));
+      listaPintura.push(
+        caixaGeo(lenCac, 0.14, 0.10, xCac, p.mala + 0.04, W / 2 - 0.08),
+        caixaGeo(lenCac, 0.14, 0.10, xCac, p.mala + 0.04, -W / 2 + 0.08),
+        caixaGeo(0.10, 0.14, W - 0.08, -L / 2 + 0.1, p.mala + 0.04, 0)
+      );
+    }
+    if (p.gradeMotor) {
+      for (let i = 0; i < 4; i++) listaEscuro.push(caixaGeo(0.03, 0.025, W * 0.44, -L / 2 + 0.02, p.mala - 0.12 - i * 0.055, 0));
+    }
+    if (p.tetoSolar) {
+      listaEscuro.push(caixaGeo(0.45, 0.02, 0.68, (p.xTF + p.xTT) / 2 + 0.12, p.teto + 0.025, 0));
+    }
+    if (p.capoEntradas) {
+      const xC = (p.xPB + L / 2 - 0.4) / 2 + 0.08, yC = (p.capo + p.nariz + 0.17) / 2 + 0.035;
+      for (const z of [-0.36, 0.36]) listaEscuro.push(caixaGeo(0.38, 0.04, 0.22, xC, yC, z, -0.05));
+    }
     if (p.splitter) listaEscuro.push(caixaGeo(0.35, 0.03, W - 0.1, L / 2 - 0.1, B - 0.02, 0), caixaGeo(0.4, 0.06, W - 0.3, -L / 2 + 0.15, B + 0.0, 0));   // lâmina e difusor
     if (p.entradas) for (const z of [1, -1]) listaEscuro.push(caixaGeo(0.7, 0.22, 0.04, xr + ra + 0.45, B + 0.32, z * (W / 2 + 0.005)));                // tomadas de ar laterais (motor central)
     if (p.aero) {
@@ -408,14 +489,29 @@
     }
     if (p.tomada) listaPintura.push(caixaGeo(0.7, 0.09, 0.5, (p.xPB + L / 2 - 0.4) / 2 + 0.1, (p.capo + p.nariz + 0.17) / 2 + 0.06, 0, -0.04)); // tomada de ar no capô
     if (p.escap) {
-      const n = p.escap, cano = new T.CylinderGeometry(0.045, 0.045, 0.14, 12); cano.rotateZ(PI / 2);
-      for (let i = 0; i < n; i++) { const z = n === 4 ? [-0.62, -0.5, 0.5, 0.62][i] : [-0.45, 0.45][i]; listaCromo.push(cano.clone().translate(-L / 2 - 0.02, B + 0.08, z)); }
+      const n = p.escap, cano = new T.CylinderGeometry(0.04, 0.04, 0.14, 12); cano.rotateZ(PI / 2);
+      const zs = n === 1 ? [-0.42] : n === 4 ? [-0.62, -0.5, 0.5, 0.62] : [-0.45, 0.45];
+      for (const z of zs) listaCromo.push(cano.clone().translate(-L / 2 - 0.02, B + 0.08, z));
     }
     const escuro = fundir(listaEscuro);
-    const farol = fundir([
-      caixaGeo(0.08, 0.12, 0.38, L / 2 - 0.02, p.nariz - 0.08, W / 2 - 0.32),
-      caixaGeo(0.08, 0.12, 0.38, L / 2 - 0.02, p.nariz - 0.08, -W / 2 + 0.32),
-    ]);
+    const faroisLista = [];
+    if (p.farolRedondo) {
+      const cyl = new T.CylinderGeometry(0.095, 0.095, 0.08, 16); cyl.rotateZ(PI / 2);
+      const zs = p.farolRedondo === 4 ? [W / 2 - 0.24, W / 2 - 0.46, -W / 2 + 0.46, -W / 2 + 0.24] : [W / 2 - 0.30, -W / 2 + 0.30];
+      for (const z of zs) faroisLista.push(cyl.clone().translate(L / 2 - 0.02, p.nariz - 0.08, z));
+    } else {
+      faroisLista.push(
+        caixaGeo(0.08, 0.12, 0.38, L / 2 - 0.02, p.nariz - 0.08, W / 2 - 0.32),
+        caixaGeo(0.08, 0.12, 0.38, L / 2 - 0.02, p.nariz - 0.08, -W / 2 + 0.32)
+      );
+    }
+    if (p.farolAux) {
+      faroisLista.push(
+        caixaGeo(0.06, 0.08, 0.18, L / 2 + 0.01, B + 0.13, W / 2 - 0.34),
+        caixaGeo(0.06, 0.08, 0.18, L / 2 + 0.01, B + 0.13, -W / 2 + 0.34)
+      );
+    }
+    const farol = fundir(faroisLista);
     const lanterna = fundir([
       caixaGeo(0.06, 0.13, 0.33, -L / 2 + 0.02, p.mala - 0.15, W / 2 - 0.25),
       caixaGeo(0.06, 0.13, 0.33, -L / 2 + 0.02, p.mala - 0.15, -W / 2 + 0.25),
@@ -529,15 +625,16 @@
     const grupo = new T.Group();
     const add = (geo, m, sombra) => { const me = new T.Mesh(geo, m); me.castShadow = sombra !== false; grupo.add(me); return me; };
     const proprio = (nome) => (op.proprios ? mat(nome).clone() : mat(nome));
+    const pinturaMat = op.pinturaPropria ? matPintura(cor).clone() : matPintura(cor);
     const mats = { lanterna: proprio("lanterna"), re: proprio("re"), farol: proprio("farol"), setaE: proprio("seta"), setaD: proprio("seta") };
-    add(G.pintura, matPintura(cor));
+    add(G.pintura, pinturaMat);
     if (G.carga) add(G.carga, mat("bau"));
     add(G.vidro, mat("vidro"), false);
     add(G.escuro, mat("escuro"));
     add(G.farol, mats.farol, false);
     add(G.lanterna, mats.lanterna, false);
     if (G.re) add(G.re, mats.re, false);
-    if (G.extraPintura) add(G.extraPintura, matPintura(cor));
+    if (G.extraPintura) add(G.extraPintura, pinturaMat);
     if (G.cromo) add(G.cromo, mat("cromado"), false);
     if (G.faixas) add(G.faixas, mat("branco"), false);
     if (G.placa) add(G.placa, mat("placa"), false);
@@ -546,7 +643,7 @@
     if (!extra) {
       const P = geometriaPorta(modelo, p);
       const pivo = new T.Group(); pivo.position.set(P.xh, 0, -p.W / 2); pivo.visible = false; grupo.add(pivo);
-      const painel = new T.Mesh(P.painel, matPintura(cor)); painel.castShadow = true; pivo.add(painel);
+      const painel = new T.Mesh(P.painel, pinturaMat); painel.castShadow = true; pivo.add(painel);
       pivo.add(new T.Mesh(P.vidro, mat("vidroPorta")));
       pivo.add(new T.Mesh(P.forro, mat("interior")));
       const vao = new T.Mesh(P.vao, mat("escuro")); vao.visible = false; grupo.add(vao);
@@ -587,7 +684,7 @@
         if (i === 0) pivos.push(pivo);
       }
     });
-    return { grupo, rodas, pivos, mats, giro, perfil: p, modelo, interior, porta };
+    return { grupo, rodas, pivos, mats, pinturaMat, giro, perfil: p, modelo, interior, porta };
   }
 
   // -----------------------------------------------------------------
@@ -659,7 +756,7 @@
     const grupo = new T.Group(); grupo.rotation.order = "YXZ";
     const proprio = (nome) => (op.proprios ? mat(nome).clone() : mat(nome));
     const mats = { lanterna: proprio("lanterna"), re: proprio("re"), farol: proprio("farol"), setaE: proprio("seta"), setaD: proprio("seta") };
-    const pintura = matPintura(cor);
+    const pintura = op.pinturaPropria ? matPintura(cor).clone() : matPintura(cor);
     // listas de peças por material: corpo (fixo) e frente (esterça)
     const C = { pintura: [], escuro: [], metal: [], cromado: [], couro: [], farol: [], lanterna: [], vidro: [] };
     const F = { pintura: [], escuro: [], metal: [], cromado: [], farol: [] };
@@ -774,7 +871,7 @@
     const viseira = new T.Mesh(new T.SphereGeometry(0.158, 14, 8, PI - 0.75, 1.5, 1.05, 0.75), mat("escuro")); cabeca.add(viseira);
 
     const perfil = Object.assign({ moto: true }, p);
-    return { grupo, rodas: [rodaF, rodaT], pivos: [frente], frente, mats, giro: null, perfil, modelo, moto: true, piloto, cabeca, olhoPiloto: new T.Vector3(cab[0] + 0.07, cab[1] + 0.01, 0) };
+    return { grupo, rodas: [rodaF, rodaT], pivos: [frente], frente, mats, pinturaMat: pintura, giro: null, perfil, modelo, moto: true, piloto, cabeca, olhoPiloto: new T.Vector3(cab[0] + 0.07, cab[1] + 0.01, 0) };
   }
 
   // Pedestre simples (usado ao sair do carro)

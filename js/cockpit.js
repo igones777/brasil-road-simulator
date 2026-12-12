@@ -41,6 +41,27 @@
     cupe:     { painel: 0x1d1e21, forro: 0x26272b, banco: ["#1f2024", "#b52025", "liso"], volante: "esportivo", bancos: "concha", quadro: "esportivo", friso: 0xa9adb3 },
     muscle:   { painel: 0x1a1a1c, forro: 0x232325, banco: ["#151517", "#e8e8e8", "listras"], volante: "fino", corVolante: 0x111111, bancos: "normal", quadro: "esportivo", friso: 0xb8bcc2 },
     super:    { painel: 0x151517, forro: 0x1c1c1f, banco: ["#b0151b", "#111113", "gomos"], volante: "esportivo", corVolante: 0x2a2a2d, bancos: "concha", quadro: "digital", friso: 0x2b2b2e, carbono: true },
+    // ---- 20 Clássicos Brasileiros ----
+    fusca_1975:            { painel: "pintura", forro: 0xd9d2c0, banco: ["#8a4b2a", "#6e3b20", "gomos"], volante: "fino", corVolante: 0xe8e0c8, bancos: "normal", quadro: "classico", antigo: true, umRelogio: true },
+    gol_gti_1993:          { painel: 0x222428, forro: 0x2b2d32, banco: ["#2c3038", "#1d4b8f", "xadrez"], volante: "esportivo", bancos: "concha", quadro: "esportivo", friso: 0x2a5ea8, antigo: true },
+    parati_gls_1994:       { painel: 0x282a2e, forro: 0x454850, banco: ["#4b4e57", "#353840", "listras"], volante: "normal", bancos: "normal", quadro: "normal", friso: 0x555860, antigo: true },
+    saveiro_summer_1997:   { painel: 0x26282c, forro: 0x3b3e44, banco: ["#4a4d54", "#d9a726", "listras"], volante: "esportivo", bancos: "normal", quadro: "normal", friso: 0xd9a726, antigo: true },
+    santana_gls_1991:      { painel: 0x2a2926, forro: 0x7a7468, banco: ["#59544c", "#454039", "liso"], volante: "normal", bancos: "normal", quadro: "normal", friso: 0x6b4423, antigo: true },
+    brasilia_1978:         { painel: 0x252422, forro: 0xcdc4b0, banco: ["#78543a", "#5c3f2b", "gomos"], volante: "fino", corVolante: 0x1c1c1c, bancos: "normal", quadro: "classico", antigo: true },
+    kombi_1975:            { painel: "pintura", forro: 0xcfcab9, banco: ["#585a5e", "#46484c", "gomos"], volante: "onibus", corVolante: 0x202020, bancos: "inteirico", quadro: "classico", antigo: true, umRelogio: true },
+    passat_gts_1988:       { painel: 0x222326, forro: 0x303238, banco: ["#2b2d33", "#b52828", "xadrez"], volante: "esportivo", bancos: "concha", quadro: "esportivo", friso: 0xb52828, antigo: true },
+    opala_diplomata_1992:  { painel: 0x241d19, forro: 0x5a2328, banco: ["#6e212a", "#4e151d", "gomos"], volante: "fino", corVolante: 0x1c1512, bancos: "inteirico", quadro: "classico", friso: 0x7a4a24, antigo: true },
+    chevette_sl_1988:      { painel: 0x2b2d30, forro: 0x5c574d, banco: ["#6a6357", "#504a40", "listras"], volante: "fino", corVolante: 0x1c1d20, bancos: "normal", quadro: "classico", friso: 0x70747a, antigo: true },
+    monza_classic_1990:    { painel: 0x292b2f, forro: 0x4f5560, banco: ["#3c4a5e", "#2b3646", "liso"], volante: "normal", bancos: "normal", quadro: "normal", friso: 0x78502c, antigo: true },
+    kadett_gsi_1993:       { painel: 0x1f2126, forro: 0x2a2c32, banco: ["#2b2d33", "#c82829", "xadrez"], volante: "esportivo", bancos: "concha", quadro: "digital", friso: 0xc82829, antigo: true },
+    caravan_comodoro_1988: { painel: 0x251e1a, forro: 0x5d4b3c, banco: ["#6e5744", "#544132", "gomos"], volante: "fino", corVolante: 0x1e1814, bancos: "inteirico", quadro: "classico", friso: 0x7a4a24, antigo: true },
+    uno_turbo_1994:        { painel: 0x212328, forro: 0x303238, banco: ["#222429", "#d62828", "listras"], volante: "esportivo", bancos: "concha", quadro: "esportivo", friso: 0xd62828, antigo: true },
+    tempra_turbo_1995:     { painel: 0x25272c, forro: 0x3b3e45, banco: ["#32363d", "#24272d", "liso"], volante: "esportivo", bancos: "concha", quadro: "esportivo", friso: 0x8a8f98, antigo: true },
+    fiat_147_1980:         { painel: 0x2c2b29, forro: 0xbcb39f, banco: ["#8f7a56", "#705f42", "listras"], volante: "fino", corVolante: 0x201f1d, bancos: "normal", quadro: "classico", antigo: true, umRelogio: true },
+    marea_turbo_1999:      { painel: 0x1d1f24, forro: 0x2a2d34, banco: ["#242934", "#181c24", "liso"], volante: "esportivo", bancos: "concha", quadro: "esportivo", friso: 0x9aa0a8 },
+    escort_xr3_1993:       { painel: 0x24262b, forro: 0x33363e, banco: ["#353a44", "#c4242b", "xadrez"], volante: "esportivo", bancos: "concha", quadro: "esportivo", friso: 0xc4242b, antigo: true },
+    maverick_gt_1974:      { painel: 0x1b1a1c, forro: 0x262528, banco: ["#1b1b1e", "#e5e5e5", "listras"], volante: "fino", corVolante: 0x141414, bancos: "normal", quadro: "esportivo", friso: 0xb8bcc2, antigo: true },
+    del_rey_1989:          { painel: 0x2d2119, forro: 0x735b49, banco: ["#785c47", "#5c4534", "gomos"], volante: "normal", corVolante: 0x2b1e16, bancos: "normal", quadro: "classico", friso: 0x8a5228, antigo: true },
   };
   function texBanco(c1, c2, padrao) {
     const cv = document.createElement("canvas"); cv.width = cv.height = 64;
@@ -116,10 +137,11 @@
       encostos = [-0.37, 0.37].map((z) => caixaGeo(0.12, 0.62, 0.5, -0.78, p.capo + 0.22, z, -0.2));
       cabecas = EST.antigo ? [] : [-0.37, 0.37].map((z) => caixaGeo(0.1, 0.16, 0.26, -0.86, p.capo + 0.4, z, -0.2));
     }
-    const traseiro = p.doisLugares ? [caixaGeo(0.1, p.teto - p.capo - 0.1, p.W - 0.3, p.xTT + 0.05, (p.teto + p.capo) / 2 - 0.05, 0)] : [];   // parede do motor
+    const doisLugares = !!(p.doisLugares || p.cacamba);
+    const traseiro = doisLugares ? [caixaGeo(0.1, p.teto - p.capo - 0.1, p.W - 0.3, p.xTT + 0.05, (p.teto + p.capo) / 2 - 0.05, 0)] : [];   // parede do motor/cabine
     g.add(new T.Mesh(fundir(acab.concat(traseiro)), mat("couro")));
     // banco de trás: mesmo tecido da frente, encosto bipartido; apoios de cabeça nos carros novos
-    if (!p.doisLugares) {
+    if (!doisLugares) {
       const xr = Math.max(p.xTT + 0.15, -1.3), lr = p.W - 0.36;
       const tras = [caixaGeo(0.5, 0.13, lr, xr, p.capo - 0.08, 0),
         caixaGeo(0.12, 0.56, lr / 2 - 0.01, xr - 0.27, p.capo + 0.18, -lr / 4, -0.15), caixaGeo(0.12, 0.56, lr / 2 - 0.01, xr - 0.27, p.capo + 0.18, lr / 4, -0.15)];
@@ -133,7 +155,7 @@
     materiais.push(mTapete);
     const tapetes = [];
     for (const z of [-0.37, 0.37]) tapetes.push(caixaGeo(0.55, 0.012, 0.42, p.xPB - 0.98 + dx, 0.345, z));
-    if (!p.doisLugares) for (const z of [-0.37, 0.37]) tapetes.push(caixaGeo(0.4, 0.012, 0.4, Math.max(p.xTT + 0.15, -1.3) + 0.42, 0.345, z));
+    if (!doisLugares) for (const z of [-0.37, 0.37]) tapetes.push(caixaGeo(0.4, 0.012, 0.4, Math.max(p.xTT + 0.15, -1.3) + 0.42, 0.345, z));
     g.add(new T.Mesh(fundir(tapetes), mTapete));
     // portas por dentro: maçaneta cromada, alto-falante e manivela (antigos) ou botões do vidro elétrico
     const zp = p.W / 2 - 0.16, xm = p.xPB - 0.62 + dx;
@@ -441,8 +463,11 @@
 
     function descartar() { espelhos.forEach((e) => e.rt.dispose()); rtRe.dispose(); texQuadro.dispose(); texGps.dispose(); }
 
+    function definirMotorista(vis) { bracos.forEach((b) => { b.mao.visible = b.ante.visible = b.braco.visible = !!vis; }); }
+    function definirCor(hex) { if (EST.painel === "pintura") matPainel.color.set(hex); }
+
     const descartarTudo = () => { descartar(); materiais.forEach((m) => m.dispose()); };
-    return { grupo: g, olho, espelhos, rtRe, camRe, tela, cvGps, texGps, atualizar, mostrarTela, limpadores, descartar: descartarTudo, estilo: EST };
+    return { grupo: g, olho, espelhos, rtRe, camRe, tela, cvGps, texGps, atualizar, mostrarTela, definirMotorista, definirCor, limpadores, descartar: descartarTudo, estilo: EST };
   }
 
   // =====================================================================

@@ -87,6 +87,27 @@
     moto:      { tom: 1.25, aspereza: 0.6,  ronco: 0.4,  brilho: 1.1, cil: 0.5 },
     trail:     { tom: 1.1,  aspereza: 0.75, ronco: 0.6,  brilho: 1.0, cil: 0.5 },
     esportiva: { tom: 1.5,  aspereza: 0.5,  ronco: 0.2,  brilho: 1.7 },
+    // ---- 20 Clássicos Brasileiros ----
+    fusca_1975:            { tom: 0.82, aspereza: 0.92, ronco: 0.35, brilho: 0.75, cil: 0.5 },  // boxer 1300 a ar
+    gol_gti_1993:          { tom: 1.02, aspereza: 0.48, ronco: 0.18, brilho: 1.25 },            // AP 2.0 esportivo
+    parati_gls_1994:       { tom: 0.96, aspereza: 0.42, ronco: 0.14, brilho: 1.02 },            // AP 1.8
+    saveiro_summer_1997:   { tom: 0.98, aspereza: 0.44, ronco: 0.15, brilho: 1.05 },            // AP 1.8
+    santana_gls_1991:      { tom: 0.92, aspereza: 0.36, ronco: 0.16, brilho: 0.95 },            // AP 2.0 sedã
+    brasilia_1978:         { tom: 0.85, aspereza: 0.88, ronco: 0.32, brilho: 0.78, cil: 0.5 },  // boxer 1600 a ar
+    kombi_1975:            { tom: 0.78, aspereza: 0.85, ronco: 0.30, brilho: 0.70, cil: 0.5 },  // boxer Kombi
+    passat_gts_1988:       { tom: 1.00, aspereza: 0.46, ronco: 0.18, brilho: 1.18 },            // 1.8S curto
+    opala_diplomata_1992:  { tom: 0.68, aspereza: 0.50, ronco: 0.58, brilho: 0.82 },            // 6 cil. em linha 4.1
+    chevette_sl_1988:      { tom: 1.06, aspereza: 0.46, ronco: 0.12, brilho: 0.96 },            // 1.6 OHC
+    monza_classic_1990:    { tom: 0.90, aspereza: 0.34, ronco: 0.15, brilho: 0.94 },            // 2.0
+    kadett_gsi_1993:       { tom: 1.04, aspereza: 0.45, ronco: 0.18, brilho: 1.28 },            // 2.0 MPFI
+    caravan_comodoro_1988: { tom: 0.66, aspereza: 0.52, ronco: 0.60, brilho: 0.80 },            // 6 cil. em linha 4.1
+    uno_turbo_1994:        { tom: 1.12, aspereza: 0.46, ronco: 0.16, brilho: 1.32, turbo: 0.9 }, // 1.4 turbo
+    tempra_turbo_1995:     { tom: 0.96, aspereza: 0.42, ronco: 0.22, brilho: 1.30, turbo: 0.85 },// 2.0 16V turbo
+    fiat_147_1980:         { tom: 1.12, aspereza: 0.52, ronco: 0.10, brilho: 0.88 },            // 1050/1300
+    marea_turbo_1999:      { tom: 0.88, aspereza: 0.38, ronco: 0.42, brilho: 1.42, turbo: 1.0 },// 5 cilindros 20V turbo
+    escort_xr3_1993:       { tom: 1.00, aspereza: 0.45, ronco: 0.18, brilho: 1.22 },            // 2.0
+    maverick_gt_1974:      { tom: 0.58, aspereza: 0.72, ronco: 1.00, brilho: 0.95 },            // V8 302 borbulhando
+    del_rey_1989:          { tom: 0.94, aspereza: 0.38, ronco: 0.14, brilho: 0.88 },            // 1.8 CHT/AP
   };
   const VOZ_PADRAO = { tom: 1, aspereza: 0.35, ronco: 0.1, brilho: 1 };
   let gB = null;
