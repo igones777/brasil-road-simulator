@@ -9,9 +9,19 @@
 </head>
 <body>
   <div id="palco"></div>
+  <div id="telaCelular" class="tela escondida">
+    <section id="fone" role="dialog" aria-label="Celular">
+      <header><span>BR　● 4G</span><span id="celHora"></span></header>
+      <nav><button id="celVoltar" aria-label="Início">‹</button><b id="celTitulo"></b><button id="celSair" aria-label="Fechar">×</button></nav>
+      <div id="celAviso" role="status"></div><div id="apps"></div>
+      <footer>BRASIL ROAD　 · 　Y PARA FECHAR</footer>
+    </section>
+  </div>
 
   <!-- ================= HUD ================= -->
   <div id="hud" class="escondida">
+    <div id="manobras"><div id="procurado" hidden></div><div id="equilibrio" hidden>GRAU · dose L <div><i id="ponteiro"></i></div></div></div>
+    <button id="hCelular">📱 Celular　Y</button>
     <div id="hTopo" class="vidro">
       <div><span class="rotulo">Dinheiro</span><b id="hDinheiro">R$ 0</b></div>
       <div><span class="rotulo">Hora</span><b id="hHora">07:00</b></div>
@@ -122,6 +132,7 @@
       <div class="botoes coluna">
         <button class="botao" id="pContinuar">Continuar (Esc)</button>
         <button class="botao sec" id="pSalvar">Salvar agora</button>
+        <button class="botao sec" id="pCelular">📱 Celular (Y)</button>
         <button class="botao sec" id="pGaragem">🏁 Garagem (carros, esportivos e motos)</button>
         <button class="botao sec" id="pGuincho">Chamar guincho</button>
         <button class="botao sec" id="pConfig">Configurações</button>
@@ -196,11 +207,11 @@
   <script src="js/config.js"></script>
   <script src="js/config-ui.js"></script>
   <script src="js/fisica.js"></script>
-  <script src="js/mapa-osm.js"></script>
   <script src="js/mapa.js"></script>
   <script src="js/economia.js"></script>
   <script src="js/gps.js"></script>
   <script src="js/trafego.js"></script>
+  <script src="js/perseguicao.js"></script>
   <script src="js/pedestres.js"></script>
   <script src="js/ape.js"></script>
   <script src="js/audio.js"></script>
@@ -210,6 +221,8 @@
   <script src="js/cockpit.js"></script>
   <script src="js/garagem3d.js"></script>
   <script src="js/cena.js"></script>
+  <script src="js/vida.js"></script>
+  <script src="js/celular.js"></script>
   <script src="js/jogo.js"></script>
 </body>
 </html>

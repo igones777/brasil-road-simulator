@@ -265,7 +265,18 @@
             else if (car.k === 1 && (!l || l.gap > 60) && faixaLivre(car, 0, jogador) && estado.tempo % 2 < dt * 2) { car.k = 0; car.alvoOff = M.offsetFaixa(car.e, 0); car.seta = 1; car.tSeta = 3; }
           }
         } else if (car.fase === "rua") {
-          vAlvo = (40 / 3.6) * car.fator;
+          vAlvo = (car.e.vel / 3.6) * car.fator;
+          const pare = car.e.paradas?.[car.dir];
+          if (pare !== undefined && car.pareCumprido !== car.dir) {
+            const falta = (pare-car.s)*car.dir - car.comp/2;
+            if (falta >= -1 && falta < 30) {
+              vAlvo = Math.min(vAlvo,Math.sqrt(7*Math.max(0,falta-0.35)));
+              if (car.v < 0.1 && falta < 1) {
+                car.tempoPare = (car.tempoPare || 0) + dt;
+                if (car.tempoPare >= 1) { car.pareCumprido = car.dir; car.tempoPare = 0; }
+              }
+            }
+          }
           const fim = car.dir > 0 ? car.e.L : 0, dist = (fim - car.s) * car.dir;
           if (dist < 25) vAlvo = Math.min(vAlvo, 4 + dist * 0.3);            // chegando no balão ou na esquina
         } else vAlvo = car.cam && car.cam.balao ? 4.5 : 8;

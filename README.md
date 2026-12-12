@@ -38,6 +38,7 @@ Há dois perfis prontos em **Configurações → Teclas**: **WASD** (o padrão) 
 | Freio de mão | Espaço | Espaço |
 | Seta esquerda / direita · pisca-alerta | G / H · J | Z / X · B |
 | Faróis / farol alto | L / K | L / K |
+| Grau (moto em movimento) / farol da moto | Dose L / Shift+L | Dose L / Shift+L |
 | Buzina (segurar) · limpador | B · P | H · P |
 | Olhar para trás (segurar) | C | V |
 | Interagir (posto, entrega, hotel) | Enter | F |
@@ -202,3 +203,22 @@ node testes/teste-logica.js      # física, GPS e trânsito (sem navegador)
 node testes/teste-servidor.mjs   # servidor online (precisa do npm install em servidor/)
 node testes/teste-jogo.mjs       # abre o Chrome sem janela e joga: menu, câmbio, câmeras, GPS, posto, trabalho, radar, salvar, online
 ```
+
+## Grau e perseguição
+Na moto em movimento, use a câmera 4 e segure L até o indicador entrar no verde.
+Alterne toques e pausas para equilibrar. Acelerar aumenta a força de subida.
+Frear baixa a roda. Passar do limite reduz a velocidade e exige soltar L.
+Shift + L aciona o farol nas motos.
+
+Três viaturas seguem o trajeto do jogador, inclusive a pé. Para escapar,
+abra mais de 220 m da viatura mais próxima e percorra mais 350 m sem perder
+essa vantagem. Se a distância cair para 220 m ou menos, a contagem recomeça.
+Se ficar a menos de 7 m de uma viatura e abaixo de 7,2 km/h por 2 segundos,
+o jogo aplica uma multa.
+
+## Bairros
+Há 160 vias urbanas. Ruas residenciais têm uma faixa por sentido. Avenidas
+e rodovias têm duas por sentido. Os círculos verdes no mapa marcam as praças.
+As transversais têm placas de PARE e linhas de retenção antes da avenida.
+Em curvas fechadas na cidade, o jogo reduz a velocidade progressivamente
+quando o volante se aproxima do batente.

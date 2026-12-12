@@ -15,7 +15,7 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
 #hTopo b { font-size: 17px; }
 #hDinheiro { color: #7dff9a; }
 #hDinheiro.negativo { color: #ff6b6b; }
-#hTrabalho { top: 70px; left: 12px; padding: 8px 12px; max-width: 340px; font-size: 13px; line-height: 1.4; }
+#hTrabalho { top: 117px; left: 12px; padding: 8px 12px; max-width: 340px; font-size: 13px; line-height: 1.4; }
 #hTrabalho b { color: #ffd200; }
 #hGps { top: 12px; right: 244px; width: 330px; padding: 8px 12px; font-size: 14px; }
 #hInstrucao { font-weight: 700; line-height: 1.3; }
@@ -134,3 +134,33 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
   #gAjuda { display: none; }
   #gLateral { bottom: 205px; }
 }
+
+#manobras {position:absolute;top:12%;left:50%;transform:translateX(-50%);text-align:center;font:bold 13px system-ui;color:white;pointer-events:none}
+#manobras > div {background:#091523e8;padding:8px 16px;margin:5px;border-radius:8px}
+#procurado {border-left:5px solid #399bff;border-right:5px solid #ff485a}
+#equilibrio div {position:relative;width:190px;height:7px;margin:7px auto 2px;background:linear-gradient(to right,#70849b 40%,#3edf98 40% 75%,#ffc447 75% 88%,#fa4d49 88%);border-radius:5px}
+#ponteiro {position:absolute;top:-3px;height:13px;width:4px;background:white;box-shadow:0 0 3px black}
+
+#hCelular {pointer-events:auto;position:fixed;left:12px;top:77px;background:#092d31ef;color:#98ffcf;border:1px solid #63e5b2;border-radius:20px;padding:7px 13px;font-weight:700;cursor:pointer;z-index:4}
+#fone {width:min(385px,96vw);height:min(718px,95dvh);border:6px solid #070d12;outline:1px solid #789196;border-radius:34px;background:linear-gradient(150deg,#153841,#091a28 48%,#0a1220);box-shadow:0 22px 80px #000a;display:flex;flex-direction:column;overflow:hidden;color:#f5fffb;font:15px/1.45 'Segoe UI',sans-serif}
+#fone header,#fone nav {display:flex;align-items:center;justify-content:space-between}
+#fone header {padding:14px 24px 5px;font-size:12px;letter-spacing:1px}
+#fone nav {padding:4px 14px 10px;font-size:20px}
+#fone button {font:inherit;font-weight:650;cursor:pointer;border:0;background:#90f4c6;color:#06332b;border-radius:13px;padding:10px 14px;margin:3px}
+#fone button:hover,#fone button:focus-visible {filter:brightness(1.15);outline:2px solid white}
+#fone nav button {background:#ffffff12;color:white;font-size:24px;width:37px;height:37px;line-height:30px;padding:0}
+#fone nav button:disabled {visibility:hidden}
+#fone footer {font-size:10px;color:#99bcca;text-align:center;letter-spacing:1.4px;padding:12px}
+#apps {flex:1;overflow:auto;scrollbar-width:thin;padding:0 16px}
+#apps .saldo {border-radius:19px;padding:17px;background:linear-gradient(120deg,#91efbf,#42d5c5);color:#082e2f;font-weight:600;margin-bottom:15px}
+#apps .saldo b {display:block;font-size:28px;letter-spacing:-1px;margin:1px 0 6px}
+#apps .icones {display:grid;grid-template-columns:repeat(3,1fr);gap:12px 3px;margin:12px 0}
+#apps .icones button {background:none;color:#ecf9ff;font-size:12px;padding:3px 0;margin:0}
+#apps i {display:grid;place-items:center;font:normal 26px system-ui;width:51px;height:51px;margin:0 auto 4px;border-radius:16px;background:#205461;color:#9affcc;box-shadow:inset 0 1px #ffffff35}
+#apps .icones button:nth-child(3n+2) i {background:#29416a}
+#apps .icones button:nth-child(3n) i {background:#573957;color:#ffcf84}
+#apps article {border:1px solid #ffffff16;border-radius:17px;background:#ffffff0b;padding:14px;margin-bottom:10px}
+#apps p {color:#c1d7dc;font-size:14px;margin:5px 0 10px}
+#apps h3 {font-size:14px;margin:14px 2px}
+#apps input,#apps select {width:100%;border:1px solid #537987;background:#071823;color:white;margin:5px 0 10px;padding:12px;border-radius:10px;font-size:16px}
+#celAviso:not(:empty) {background:#513d23;color:#ffdd96;margin:0 16px 10px;border-radius:10px;padding:9px 12px}

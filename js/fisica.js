@@ -455,7 +455,7 @@
     const id = CARROS[ini.modelo] ? ini.modelo : "hatch", S = CARROS[id];
     return {
       modeloId: id,
-      x: ini.x, z: ini.z, ang: ini.ang, v: 0, direcao: 0,
+      x: ini.x, z: ini.z, ang: ini.ang, v: 0, direcao: 0, grau: 0,
       marcha: ini.marcha || "N",
       freioMao: ini.freioMao !== undefined ? ini.freioMao : true,
       embreagem: false, acoplamento: 1,
@@ -590,17 +590,41 @@
 
     // --- volante (sensível à velocidade) ---
     const av = Math.abs(c.v);
-    const maxDir = S.direcaoMax / (1 + Math.pow(av / 14, 2) * 0.9);
-    const taxa = MOTOR.volanteVel / (1 + av / 12);
+    // O auxílio urbano desaparece gradualmente até 72 km/h.
+    const urbano = Math.max(0, Math.min(1, (20 - av) / 9));
+    const moto = S.tipo === "moto";
+    const maxDir = S.direcaoMax * (1 + urbano * (moto ? 0.29 : 0.34)) / (1 + Math.pow(av / 14, 2) * 0.9);
+    const taxa = MOTOR.volanteVel * (1 + 1.4 * urbano) / (1 + av / 12);
+    if (moto) {
+      // L puxa a frente, soltar deixa a gravidade baixar. O freio interrompe a manobra.
+      const pode = c.motorLigado && !c.caido && !c.freioMao && c.v > 1.5 &&
+        c.marcha !== "R" && freioPedal < 0.05;
+      if (!ent.grau) c.bloqueioGrau = false;
+      if (!pode || c.bloqueioGrau) {
+        c.grau = c.caido ? 0 : Math.max(0,c.grau - 2.4 * dt);
+        c.velGrau = 0;
+      } else {
+        const alvo = ent.grau ? 0.88 + acelPedal * 0.22 : -1.12;
+        c.velGrau = alvo + ((c.velGrau || 0) - alvo) * Math.exp(-7 * dt);
+        c.grau = Math.max(0, c.grau + c.velGrau * dt);
+        if (!c.grau) c.velGrau = 0;
+        if (c.grau > 1.12) {
+          c.bloqueioGrau = true;
+          c.perdeuGrau = true;
+          c.velGrau = 0;
+          c.v *= 0.65;
+        }
+      }
+    }
     if (typeof ent.volante === "number" && ent.analogico) {
       const alvo = Math.max(-1, Math.min(1, ent.volante)) * maxDir;
       const d = alvo - c.direcao, passo = taxa * 2.5 * dt;
       c.direcao += Math.abs(d) < passo ? d : Math.sign(d) * passo;
     } else {
       const comando = (ent.direita ? 1 : 0) - (ent.esquerda ? 1 : 0);
-      if (comando !== 0) c.direcao += comando * taxa * dt;
+      if (comando !== 0) c.direcao += comando * taxa * dt * (comando*c.direcao < 0 ? 1 + urbano : 1);
       else {
-        const r = (MOTOR.volanteRetorno + av * MOTOR.volanteRetornoPorVel) * dt;
+        const r = (MOTOR.volanteRetorno + av * MOTOR.volanteRetornoPorVel) * (1 + 1.6 * urbano) * dt;
         c.direcao = Math.abs(c.direcao) <= r ? 0 : c.direcao - Math.sign(c.direcao) * r;
       }
     }
@@ -673,6 +697,12 @@
     let desacel = MOTOR.rolamento + MOTOR.arrasto * (S.arrasto || 1) * c.v * c.v + freioMotor + (amb.terra ? (MOTOR.terra + av * 0.03) * terra : 0);
     desacel += Math.min(ader, MOTOR.freio * (S.freio || 1) * freioPedal);
     if (c.freioMao) desacel += Math.min(ader * 0.6, MOTOR.freioMao);
+    // Em curva fechada, alivie a velocidade progressivamente para não abrir a trajetória.
+    const batente = Math.abs(c.direcao) / maxDir;
+    if (!amb.terra && !c.grau && av>7) {
+      const assistencia = Math.max(0,(batente-0.55)/0.45) * urbano;
+      desacel += assistencia * Math.min(4.8,(av-7)*1.3);
+    }
     const q = desacel * dt;
     c.v = Math.abs(c.v) <= q ? 0 : c.v - Math.sign(c.v) * q;
 
@@ -691,9 +721,12 @@
 
     // --- movimento (modelo de bicicleta) com limite de aderência ---
     let giro = (c.v / S.entreEixos) * Math.tan(c.direcao);
+    // Limite lateral independente da força de aceleração e frenagem.
+    const limiteCurva = ader * (1 + (amb.terra ? 0 : urbano * (moto ? 0.96 : 0.81))) * (1 - 0.55 * c.grau);
+    giro *= 1 - 0.65 * c.grau;
     const lateral = Math.abs(c.v * giro);
-    c.derrapando = lateral > ader;
-    if (c.derrapando) giro *= ader / lateral;           // sai de frente: o carro não vira tudo
+    c.derrapando = lateral > limiteCurva;
+    if (c.derrapando) giro *= limiteCurva / lateral;           // sai de frente: o carro não vira tudo
     const meio = S.entreEixos / 2;
     let fx = Math.cos(c.ang), fz = Math.sin(c.ang);
     const rx = c.x - fx * meio + fx * c.v * dt, rz = c.z - fz * meio + fz * c.v * dt;

@@ -1,0 +1,21 @@
+BRASIL ROAD SIMULATOR | Interior paulista
+
+No Windows, clique com o botão direito no ZIP e escolha Extrair tudo.
+Abra index.html no Chrome ou Edge com aceleração gráfica ativada.
+Para jogar sozinho, mantenha as pastas js e libs junto do index.html.
+O modo online exige servidor separado.
+
+Durante a partida, aperte Y para abrir o celular. Esc fecha.
+• Convites trazem missões com prazo. Aceite, siga o GPS e pare perto do destino.
+• Compre veículos nos Classificados ou na Loja 0 km. Em Meus veículos,
+  escolha o que dirigir. Para vender, primeiro troque de veículo.
+• A Garagem 3D continua permitindo testes grátis, sem revenda.
+• Use a oficina móvel com o veículo parado.
+• Casas e terrenos rendem aluguel ao terminar trabalhos ou eventos.
+  São investimentos, sem interiores visitáveis.
+• A reputação de cada cidade melhora os pagamentos locais.
+• Deposite dinheiro no Banco antes de fazer um Pix fictício para personagens.
+  Todas as operações usam apenas dinheiro do jogo.
+
+O progresso fica salvo no navegador. O ZIP não inclui partidas pessoais.
+Use o mesmo navegador e mantenha a pasta no mesmo lugar para continuar.

@@ -388,6 +388,23 @@
     del_rey_1989: { L: 4.50, W: 1.67, eixo: 2.44, r: 0.31, B: 0.27, lr: 0.20, nariz: 0.68, capo: 0.88, xPB: 0.76, xTF: 0.14, xTT: -0.96, xVT: -1.52, yVT: 0.95, mala: 0.93, teto: 1.39,
                     cromadoParachoque: true, farolAux: true, escap: 1 },
   };
+  // Formato das lanternas, frisos da grade e acabamento lateral de cada carro.
+  const ACABAMENTOS = {
+    hatch:["barra",2,"preto"], cupe:["dupla",3,"saia"], muscle:["tripla",5,"cromo"],
+    super:["fenda",1,"saia"], besouro:["gota",1,"cromo"], quadrado:["vertical",2,"preto"],
+    classico:["dupla",5,"cromo"], kombi:["vertical",3,"rack"], sedan:["fenda",4,"cromo"],
+    turbojp:["dupla",1,"saia"], hothatch:["barra",3,"saia"], picape:["vertical",5,"estribo"],
+    mini:["gota",3,"cromo"], fusca_1975:["gota",0,"rack"], gol_gti_1993:["barra",2,"saia"],
+    parati_gls_1994:["vertical",2,"rack"], saveiro_summer_1997:["vertical",3,"preto"],
+    santana_gls_1991:["barra",5,"cromo"], brasilia_1978:["tripla",0,"cromo"],
+    kombi_1975:["gota",2,"rack"], passat_gts_1988:["tripla",3,"saia"],
+    opala_diplomata_1992:["barra",6,"cromo"], chevette_sl_1988:["dupla",4,"cromo"],
+    monza_classic_1990:["fenda",5,"cromo"], kadett_gsi_1993:["fenda",2,"saia"],
+    caravan_comodoro_1988:["dupla",5,"rack"], uno_turbo_1994:["vertical",1,"saia"],
+    tempra_turbo_1995:["barra",4,"preto"], fiat_147_1980:["gota",2,"preto"],
+    marea_turbo_1999:["fenda",3,"preto"], escort_xr3_1993:["tripla",2,"saia"],
+    maverick_gt_1974:["tripla",4,"preto"], del_rey_1989:["barra",4,"cromo"]
+  };
   const GEO_CARRO = {};
 
   function geometriasCarro(modelo) {
@@ -493,6 +510,24 @@
       const zs = n === 1 ? [-0.42] : n === 4 ? [-0.62, -0.5, 0.5, 0.62] : [-0.45, 0.45];
       for (const z of zs) listaCromo.push(cano.clone().translate(-L / 2 - 0.02, B + 0.08, z));
     }
+    const [formato, frisos, estilo] = ACABAMENTOS[modelo] || ["barra",2,"preto"];
+    if (frisos) {
+      listaEscuro.push(caixaGeo(0.05,0.19,W*0.43,L/2,p.nariz-0.064,0));
+      for (let i=0;i<frisos;i++) listaCromo.push(caixaGeo(0.02,0.012,W*0.41,L/2+0.03,p.nariz-0.15+(i+1)*0.17/(frisos+1),0));
+    }
+    for (const lado of [-1,1]) {
+      const z = lado*(W/2+0.006);
+      if (estilo==="rack") {
+        listaCromo.push(caixaGeo(p.xTF-p.xTT,0.065,0.05,(p.xTF+p.xTT)/2,p.teto+0.06,lado*W*0.32));
+        listaEscuro.push(caixaGeo(0.065,0.04,W*0.73,(p.xTF+p.xTT)/2+lado*(p.xTF-p.xTT)*0.32,p.teto+0.11,0));
+      } else if (estilo==="saia" || estilo==="estribo") {
+        listaEscuro.push(caixaGeo(p.eixo-2*ra,0.12,estilo==="saia"?0.1:0.26,0,B+0.02,z));
+        listaPintura.push(caixaGeo(p.eixo-2*ra,0.035,0.12,0,B+0.075,z));
+      } else {
+        const cromado = estilo==="cromo";
+        (cromado?listaCromo:listaEscuro).push(caixaGeo(L-0.36,cromado?0.035:0.075,0.028,0,Math.max(rc+ra+0.04,p.nariz),z));
+      }
+    }
     const escuro = fundir(listaEscuro);
     const faroisLista = [];
     if (p.farolRedondo) {
@@ -512,10 +547,20 @@
       );
     }
     const farol = fundir(faroisLista);
-    const lanterna = fundir([
-      caixaGeo(0.06, 0.13, 0.33, -L / 2 + 0.02, p.mala - 0.15, W / 2 - 0.25),
-      caixaGeo(0.06, 0.13, 0.33, -L / 2 + 0.02, p.mala - 0.15, -W / 2 + 0.25),
-    ]);
+    const luzes = [];
+    for (const lado of [-1,1]) {
+      const x=-L/2, y=p.mala-0.15, z=lado*(W/2-0.22);
+      if (formato==="dupla" || formato==="gota") {
+        for (let i=0;i<(formato==="dupla"?2:1);i++)
+          luzes.push(new T.CylinderGeometry(0.083,0.083,0.065,16).rotateZ(PI/2)
+            .scale(1,formato==="gota"?1.5:1,1).translate(x,y,z-lado*i*0.19));
+      } else if (formato==="tripla") {
+        for (let i=0;i<3;i++) luzes.push(caixaGeo(0.065,0.17,0.067,x,y,z-lado*0.1*i));
+      } else if (formato==="vertical") luzes.push(caixaGeo(0.065,0.31,0.12,x,y,z));
+      else luzes.push(caixaGeo(0.065,0.08,0.46,x,y,z-lado*0.09));
+    }
+    if (formato==="barra") luzes.push(caixaGeo(0.055,0.045,W-0.6,-L/2,p.mala-0.14,0));
+    const lanterna = fundir(luzes);
     const re = fundir([
       caixaGeo(0.06, 0.08, 0.12, -L / 2 + 0.01, p.mala - 0.15, W / 2 - 0.5),
       caixaGeo(0.06, 0.08, 0.12, -L / 2 + 0.01, p.mala - 0.15, -W / 2 + 0.5),
@@ -827,6 +872,23 @@
     for (const z of [zb - 0.06, -zb + 0.06]) F.escuro.push(fx(barra3([xb, yb, z], [xb - 0.06, yb + 0.22, z * 1.15], 0.015)), fx(caixaGeo(0.02, 0.07, 0.11, xb - 0.06, yb + 0.25, z * 1.18)));
     C.lanterna.push(caixaGeo(0.04, 0.05, 0.13, p.xLant, p.yLant, 0));
 
+    for (const lado of [-1,1]) {
+      if (e==="trail") {
+        // Alforjes rígidos, refletores e protetores de mão.
+        C.escuro.push(caixaGeo(0.38,0.32,0.18,-0.76,0.79,lado*0.285));
+        C.metal.push(caixaGeo(0.39,0.045,0.19,-0.76,0.95,lado*0.285));
+        C.lanterna.push(caixaGeo(0.02,0.05,0.13,-0.96,0.86,lado*0.285));
+        F.pintura.push(fx(caixaGeo(0.09,0.095,0.2,xb+0.12,yb,lado*0.35)));
+      } else if (e==="esportiva") {
+        C.escuro.push(caixaGeo(0.26,0.035,0.16,0.61,0.72,lado*0.26,0.12));
+        C.lanterna.push(barra3([-0.99,0.98,0],[-0.96,1.03,lado*0.115],0.028));
+        for (let i=0;i<3;i++) C.metal.push(caixaGeo(0.14,0.025,0.018,0.36-i*0.045,0.73-i*0.07,lado*0.205,0.25));
+      } else {
+        C.cromado.push(barra3([-0.46,0.84,lado*0.15],[-0.78,0.91,lado*0.15],0.028));
+        C.pintura.push(barra3([0.28,0.72,lado*0.13],[-0.15,0.44,lado*0.16],0.046));
+        C.pintura.push(barra3([-0.15,0.44,lado*0.16],[-0.26,0.73,lado*0.135],0.046));
+      }
+    }
     const juntar = (lista, m, pai, sombra) => {
       if (!lista.length) return null;
       const me = new T.Mesh(fundir(lista), m); me.castShadow = sombra !== false; pai.add(me); return me;

@@ -131,6 +131,7 @@
       const passo = traco + (vazio || 0);
       for (let s = 2; s < e.L - 2; s += vazio ? passo : 6) {
         const s1 = Math.min(e.L - 1, s + (vazio ? traco : 6.05));
+        if (e.cortes?.some(k => s1 > k.s-k.hw && s < k.s+k.hw)) continue;
         const a = M.pontoEm(e, s), b = M.pontoEm(e, s1);
         const ax = a.x + a.nx * off, az = a.z + a.nz * off, bx = b.x + b.nx * off, bz = b.z + b.nz * off;
         const comp = Math.hypot(bx - ax, bz - az);
@@ -199,17 +200,29 @@
     malha(calcadas, mCalcada);
 
     // ---------- ruas das cidades ----------
-    const CAL = Mapa.CALCADA, asfRua = [], calRua = [], amarRua = [];
+    const CAL = Mapa.CALCADA, asfRua = [], calRua = [], amarRua = [], brancasRua = [];
     for (const r of M.ruas) {
       asfRua.push(fita(r, -r.hw, r.hw, 0.019, 8));
-      for (const ld of [-1, 1]) calRua.push(fita(r, ld > 0 ? r.hw : -r.hw - CAL, ld > 0 ? r.hw + CAL : -r.hw, 0.032, 4));
-      linha(r, 0, 0.12, 3, 4, amarRua);
-      // balão de retorno no fim da rua
-      const d = new T.CircleGeometry(r.balao.r, 28); d.rotateX(-PI / 2); d.translate(r.balao.x, 0.019, r.balao.z); asfRua.push(d);
-      const an = new T.RingGeometry(r.balao.r, r.balao.r + CAL, 28, 1); an.rotateX(-PI / 2); an.translate(r.balao.x, 0.031, r.balao.z); calRua.push(an);
+      const livre = s => !r.cortes.some(k => Math.abs(k.s-s) < k.hw+0.5) && (!r.acessoRodovia || s > 4);
+      for (const ld of [-1, 1]) {
+        calRua.push(...fitaTrechos(r, ld > 0 ? r.hw : -r.hw-CAL, ld > 0 ? r.hw+CAL : -r.hw, 0.032, 4, livre));
+        for (let faixa=1; faixa<r.faixas; faixa++) linha(r, ld*faixa*M.LW, 0.12, 3, 5, brancasRua);
+      }
+      linha(r, 0, 0.12, 6, 0, amarRua);
+    }
+    // Cantos arredondados nas extremidades e faixa de retenção no lado de quem chega.
+    for (const r of M.ruas) {
+      for (const p of [r.pts[0],r.pts.at(-1)]) {
+        asfRua.push(new T.CircleGeometry(r.hw,24).rotateX(-PI/2).translate(p.x,0.018,p.z));
+      }
+    }
+    for (const placa of M.pares) {
+      const p = M.pontoEm(placa.rua,placa.s), off = placa.rua.hw*placa.sentido/2;
+      brancasRua.push(plano(0.38,placa.rua.hw-0.15,p.x+p.nx*off,0.032,p.z+p.nz*off,placa.ang));
     }
     malha(asfRua, mAsfalto);
     malha(calRua, mCalcada);
+    malha(brancasRua, mLinha);
     malha(amarRua, mAmarela);
     // placas com o nome da rua (verde, como as de verdade)
     for (const pl of M.plaquinhas) {
@@ -265,6 +278,28 @@
       }
     }
 
+    // Praças de bairro com caminhos cruzados, bancos e chafariz central.
+    const caminhos = [], bancos = [], agua = [], meioFio = [];
+    for (const pr of M.pracas) {
+      const local = geo => geo.rotateY(-pr.ang).translate(pr.x,0,pr.z);
+      caminhos.push(local(new T.CircleGeometry(7,32).rotateX(-PI/2).translate(0,0.04,0)));
+      for (let i=0;i<4;i++) {
+        const giro = i*PI/2;
+        const peca = g => local(g.rotateY(giro));
+        caminhos.push(peca(caixaGeo(16,0.04,3,14,0.01,0)));
+        bancos.push(peca(caixaGeo(0.62,0.17,3,6.7,0.5,3.2)),peca(caixaGeo(0.12,0.65,3,7,0.82,3.2)));
+        for (const z of [2.2,4.2]) meioFio.push(peca(caixaGeo(0.5,0.45,0.2,6.7,0.22,z)));
+      }
+      meioFio.push(local(new T.CylinderGeometry(3.4,3.6,0.58,32).translate(0,0.29,0)));
+      agua.push(local(new T.CylinderGeometry(3.12,3.12,0.04,32).translate(0,0.6,0)));
+      meioFio.push(local(new T.CylinderGeometry(0.32,0.65,1.4,12).translate(0,1,0)),
+        local(new T.CylinderGeometry(1.35,0.35,0.44,24).translate(0,1.78,0)));
+      agua.push(local(new T.CylinderGeometry(1.2,1.2,0.04,24).translate(0,2.01,0)));
+    }
+    malha(caminhos,new T.MeshStandardMaterial({color:0xe2c796}));
+    malha(meioFio,new T.MeshStandardMaterial({color:0xe7e3d5}),true);
+    malha(agua,new T.MeshStandardMaterial({color:0x32bbd0,roughness:0.15}));
+    malha(bancos,mat("tronco"),true);
     // ---------- rotatórias ----------
     const discos = [], ilhas = [], guias = [];
     for (const c of M.cidades) {
@@ -391,6 +426,41 @@
       malha(porVar[v], m, true);
     }
 
+    // Uma geometria por componente, instanciada por cidade para descartar bairros distantes.
+    {
+      const paredes = [caixaGeo(10,3.3,9,0,1.65,0)], telhas = [], portas = [], janelas = [], molduras = [];
+      for (const lado of [-1,1]) {
+        telhas.push(caixaGeo(5.65,0.22,10,lado*2.65,3.83,0,-lado*0.25));
+        molduras.push(caixaGeo(2.42,1.58,0.16,lado*3,1.8,4.52));
+        janelas.push(caixaGeo(2.16,1.32,0.1,lado*3,1.8,4.61));
+        molduras.push(caixaGeo(0.08,1.35,0.08,lado*3,1.8,4.68));
+      }
+      portas.push(caixaGeo(1.38,2.55,0.18,0,1.27,4.51));
+      telhas.push(caixaGeo(2.6,0.13,1.6,0,2.77,5.1));
+      const topo = new T.Shape();
+      topo.moveTo(-5,3.3); topo.lineTo(0,4.55); topo.lineTo(5,3.3);
+      paredes.push(new T.ExtrudeGeometry(topo,{depth:9,bevelEnabled:false}).translate(0,0,-4.5));
+      const tinta = color => new T.MeshStandardMaterial({color,roughness:0.88});
+      const paleta = [0xffe5ab,0x90c6bc,0xf1b397,0xe9e6db].map(cor=>new T.Color(cor));
+      const componentes = [[paredes,tinta(0xffffff)],[telhas,tinta(0xae492d)],
+        [portas,tinta(0x653820)],[janelas,mat("vidro")],[molduras,mat("branco")]];
+      for (const [partes,material] of componentes) {
+        const geometria = fundir(partes);
+        for (const cidade of M.cidades) {
+          const lotes = M.casas.filter(b=>b.cidade===cidade.id);
+          if (!lotes.length) continue;
+          const bloco = new T.InstancedMesh(geometria,material,lotes.length);
+          lotes.forEach((b,i)=>{
+            bloco.setMatrixAt(i,new T.Matrix4().makeRotationY(-b.ang).setPosition(b.x,0,b.z));
+            if (partes===paredes) bloco.setColorAt(i,paleta[b.cor]);
+          });
+          bloco.castShadow = alta && (partes===paredes || partes===telhas);
+          bloco.receiveShadow = true;
+          mundo.add(bloco);
+        }
+      }
+    }
+
     // ---------- hotéis: prédio, letreiro, marquise e placas pintadas no chão ----------
     const matHotel = new T.MeshStandardMaterial({ map: texFachada(4, false).map, emissiveMap: texFachada(4, true).emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.6, color: 0xf3e6cf });
     matsPredio.push(matHotel);
@@ -466,6 +536,26 @@
 
     // ---------- placas ----------
     const hastes = [];
+    const pareTex = texPlaca(256,256,(g,w,h)=>{
+      g.fillStyle="#bc121c"; g.fillRect(0,0,w,h);
+      g.strokeStyle="white"; g.lineWidth=7; g.beginPath();
+      for (let i=0;i<8;i++) {
+        const a=PI/8+i*PI/4;
+        g.lineTo(128+117*Math.cos(a),128+117*Math.sin(a));
+      }
+      g.closePath(); g.stroke();
+      g.font="bold 68px Arial"; g.textAlign="center"; g.fillStyle="white";
+      g.fillText("PARE",128,132);
+    });
+    const facesPare=[], costasPare=[];
+    for (const p of M.pares) {
+      const frente = new T.CircleGeometry(0.63,8,PI/8);
+      facesPare.push(frente.rotateY(-PI/2-p.ang).translate(p.x,2.18,p.z));
+      costasPare.push(new T.CircleGeometry(0.63,8,PI/8).rotateY(PI/2-p.ang).translate(p.x+0.025*Math.cos(p.ang),2.18,p.z+0.025*Math.sin(p.ang)));
+      hastes.push(new T.CylinderGeometry(0.045,0.045,1.7,6).translate(p.x,0.85,p.z));
+    }
+    malha(facesPare,new T.MeshStandardMaterial({map:pareTex,emissiveMap:pareTex,emissive:0xffffff,emissiveIntensity:0.22}));
+    malha(costasPare,mat("metal"));
     for (const p of M.placas) {
       const phi = -p.ang + PI / 2;      // frente da placa virada para quem chega
       let tx, w, h, y;
@@ -783,7 +873,16 @@
         let alvoInc = Math.max(-0.85, Math.min(0.85, Math.atan(lat / 9.8)));
         if (c.caido) alvoInc = inclinacao >= 0 ? 1.38 : -1.38;          // caiu: moto deitada no chão
         inclinacao += (alvoInc - inclinacao) * Math.min(1, dt * 6);
-        jogador.grupo.rotation.x = inclinacao;
+        jogador.grupo.rotation.x = inclinacao * (1 - 0.7 * c.grau);
+        // Gire moto e piloto em torno do eixo da roda traseira, mantendo o pneu no chão.
+        const eixo = jogador.rodas[1].position;
+        jogador.grupo.rotation.z = c.grau;
+        if (c.grau) {
+          const deslocamento = eixo.clone().applyQuaternion(jogador.grupo.quaternion);
+          jogador.grupo.position.x += eixo.x * Math.cos(c.ang) - deslocamento.x;
+          jogador.grupo.position.z += eixo.x * Math.sin(c.ang) - deslocamento.z;
+          jogador.grupo.position.y = eixo.y - deslocamento.y;
+        }
       }
       jogador.pivos.forEach((pv) => (pv.rotation.y = -c.direcao));
       jogador.rodas.forEach((r) => (r.rotation.z = -c.giroRodas));
@@ -837,7 +936,7 @@
       const vib = c.motorLigado ? 0.0012 + (c.rpm / 6000) * 0.0015 : 0;
       const fx = Math.cos(c.ang), fz = Math.sin(c.ang);
       camInterna.rotation.y = -PI / 2 - olhar.yaw - (estado.olharTras ? PI : 0);
-      camInterna.rotation.x = (cockpit.inclinacaoOlhar || -0.1) + olhar.pitch;
+      camInterna.rotation.x = (cockpit.inclinacaoOlhar || -0.1) + olhar.pitch - (jogador.moto ? c.grau * 0.72 : 0);
       camInterna.rotation.z = jogador.moto ? inclinacao * 0.45 : 0;   // o piloto segura um pouco a cabeça na curva
       const inclina = Math.max(-1, Math.min(1, olhar.yaw / 1.5));
       // olhando para trás o motorista gira o tronco e põe a cabeça para o meio do carro
