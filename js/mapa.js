@@ -261,7 +261,11 @@
         const vaga = { cidade: c, lote, x: vx, z: vz, ang: angVaga, comp: 5.4, larg: 2.9, n: k + 1 };
         if (k === 1 || k === 3) {
           M.estacionados.push({ x: vx, z: vz, ang: angVaga + (rand() < 0.5 ? 0 : PI), modelo: rand() < 0.5 ? "sedan" : "hatch", cor: ["#c0392b", "#7f8c8d", "#ecf0f1", "#2c3e50"][k % 4] });
-          caixa({ tipo: "carro", x: vx, z: vz, ang: angVaga, comp: 4.3, larg: 1.8, alt: 1.4, invisivel: true });
+          // Mantém a sequência aleatória do mapa e as vagas de entrega livres.
+          const raro={an:["maverick_gt_1974","#ff762d",4.55,1.79],pa:["opala_diplomata_1992","#59243d",4.78,1.76],ja:["escort_xr3_1993","#18b9ac",4.04,1.69]}[c.id];
+          const especial=raro && k===3;
+          if(especial)Object.assign(M.estacionados.at(-1),{modelo:raro[0],cor:raro[1],raro:true});
+          caixa({ tipo: "carro", x: vx, z: vz, ang: angVaga, comp: especial?raro[2]:4.3, larg: especial?raro[3]:1.8, alt: 1.4, invisivel: true });
         } else M.vagas.push(vaga);
       }
       const gx = cx + rx * 12.5, gz = cz + rz * 12.5;

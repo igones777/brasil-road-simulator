@@ -869,7 +869,10 @@
   function parados(h) {
     if (!patioHotel.has(h)) {
       const l = [];
-      h.vagas.forEach((v) => { if (Math.random() < 0.45) l.push(clienteParado(v, sortearModelo(), sortear(CORES), v.x, v.z, v.ang + (Math.random() < 0.5 ? 0 : PI), Math.random() * 3)); });
+      const raro={ca:["super","#f9c51a"],co:["gol_gti_1993","#2450cf"],ho:["muscle","#aa212a"]}[h.cidade.id];
+      h.vagas.forEach((v,i) => {
+        if(raro && i===2)l.push(clienteParado(v,raro[0],raro[1],v.x,v.z,v.ang,0));
+        else if (Math.random() < 0.45) l.push(clienteParado(v, sortear(CLIENTES.slice(0,-2))[0], sortear(CORES), v.x, v.z, v.ang + (Math.random() < 0.5 ? 0 : PI), Math.random() * 3)); });
       patioHotel.set(h, l);
     }
     return patioHotel.get(h);
