@@ -86,6 +86,19 @@
           for(const u of [1.25,3.45,5.49])p(inox,k*u,1.86,4.55,.075,3.65,.09);
           p(inox,k*.13,1.5,4.56,.055,.72,.06);
           for(const u of [2.42,4.38]){
+            if(l.cat==="mercado"){
+              for(let i=0;i<4;i++){
+                p(inox,k*u,.4+i*.54,3.6,1.91,.07,.6);
+                for(let j=0;j<6;j++)p([0xfbde58,0xd94129,0x41a861,0xfff8de][(i+j)%4],k*u-.75+j*.3,.65+i*.54,3.7,.26,.4,.26);
+              }
+              continue;
+            }
+            if(l.marca==="construtor"){
+              p(0x17396a,k*u,.28,3.65,1.68,.5,.8);
+              p(0xffca22,k*u,1.13,3.63,1.05,.83,.78,k*.32);
+              p(0x262833,k*u,.66,3.6,.18,.56,.18);
+              continue;
+            }
             const banco=itau||nu;
             p(banco?inox:0xe5dfcf,k*u,banco?1.1:.45,3.36,1.45,banco?2.2:.8,.85);
             p(banco?cor:0x161823,k*u,1.57,3.84,1.32,1.14,.16);
@@ -96,12 +109,34 @@
         const v=new T.Mesh(new T.PlaneGeometry(11,3.5),new T.MeshBasicMaterial({color:0xa0d3fa,transparent:true,opacity:.19,depthWrite:false}));
         v.position.set(0,1.87,4.51);g.add(v);
       }
+      if(l.cat==="mercado"){
+        p(l.marca==="buena"?0x493c36:inox,0,3.69,5.31,12.3,.26,1.8);
+        for(const k of [-1,1])p(inox,k*5.76,1.84,5.89,.13,3.65,.13);
+      }
       painel(0,ws?5.16:(h+3.76)/2,ws?4.56:5.07,12,ws?1.45:h-3.76,(c,W,H)=>{
         c.fillStyle=l.fundo;c.fillRect(0,0,W,H);
         function txt(t,x,y,s){c.font="italic 900 "+s+"px Arial";c.textAlign="center";c.fillStyle="white";c.fillText(t,x,y);}
         if(ws){
           txt("WS",242,152,180);txt("Troca de Óleo",777,81,72);txt("e Lubrificantes",777,151,65);
           txt("Nacionais e",1310,81,43);txt("Importados",1310,137,43);
+        }else if(l.marca==="construtor"){
+          c.fillStyle="#082e62";c.fillRect(0,55,W,H-110);
+          txt("ALUGUEL DE EQUIPAMENTOS",403,220,45);
+          txt("Casa do",1120,184,112);txt("Construtor",1120,279,96);
+          c.strokeStyle="#ffcd31";c.lineWidth=19;c.strokeRect(747,124,113,113);
+        }else if(l.marca==="paguemenos"){
+          c.fillStyle="#262932";c.fillRect(0,40,W,H-40);
+          c.fillStyle="#bbbbbc";c.fillRect(332,40,872,H-40);
+          c.fillStyle="#f06518";c.beginPath();c.arc(497,215,128,0,Math.PI*2);c.fill();
+          txt("Pm",497,253,102);
+          c.textAlign="center";c.fillStyle="#20212d";c.font="bold 48px Arial";c.fillText("SUPERMERCADOS",907,148);
+          c.font="900 84px Arial";c.fillText("paguemenos",907,235);
+          c.fillStyle="#de5207";c.font="bold 62px Arial";c.fillText("leve mais",907,306);
+        }else if(l.marca==="buena"){
+          c.fillStyle="#34433b";c.fillRect(0,85,854,178);
+          c.fillStyle="#ffe9ac";for(let i=0;i<9;i++)c.fillRect(i*94,273,85,90);
+          c.fillStyle="#203222";c.font="italic bold 116px Georgia";c.fillText("Buena",974,145);c.fillText("Gente",1092,245);
+          c.font="bold 54px Arial";c.fillText("SUPERMERCADO",933,332);
         }else if(itau){
           c.fillStyle="#a33e0b";for(let x=0;x<W;x+=13)for(let y=0;y<H;y+=13)c.fillRect(x,y,4,4);
           c.fillStyle="#bababa";c.beginPath();c.moveTo(0,0);c.lineTo(401,0);c.quadraticCurveTo(832,361,478,H);c.lineTo(0,H);c.fill();
@@ -533,7 +568,7 @@
     const moinhos = [];
     const agencias=new Map();
     for (const em of M.empresas) {
-      if(em.vitrine && em.cat==="banco"){
+      if(em.vitrine && (em.cat==="banco" || ["paguemenos","construtor"].includes(em.marca))){
         if(!agencias.has(em.marca))agencias.set(em.marca,criarVitrine(em));
         const g=agencias.get(em.marca).clone();g.position.set(em.x,0,em.z);g.rotation.y=-em.ang;mundo.add(g);continue;
       }

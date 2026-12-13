@@ -119,7 +119,16 @@
           }
           continue;
         }
-        if(a.loja==="farmalar"){
+        if(a.loja==="construtor"){
+          movel(k*3.7,.16,0,1.6,.32,5,0x123878);
+          for(const z of [-1.65,0,1.65]){
+            caixa(sala,k*3.7,.79,z,.16,1,.18,0x34343a);
+            const tambor=new T.Mesh(new T.CylinderGeometry(.49,.36,.8,12),new T.MeshLambertMaterial({color:0xf9bd14}));
+            tambor.position.set(k*3.7,1.43,z);tambor.rotation.z=-k*1.05;sala.add(tambor);
+          }
+          continue;
+        }
+        if(["farmalar","buena","paguemenos"].includes(a.loja)){
           movel(k*4,1.18,0,1,2.36,5,0xf4eddc);
           for(let i=0;i<5;i++){
             caixa(sala,k*3.46,.19+i*.44,0,.52,.05,5,0x294982);

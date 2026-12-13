@@ -48,7 +48,7 @@
       sairInterior();abrirCelular();celular.abrir(a.app);return;
     }
     if(e.code==="Enter" && !a.casa && !a.empresa){
-      const fala={montreal:"Quer conhecer os móveis e eletros da Montreal?",magalu:"Posso te mostrar os eletrônicos da Magazine Luiza.",bras:"Pode olhar as araras dos dois lados!",farmalar:"Olá! Como posso ajudar na Farmalar?"};
+      const fala={construtor:"Qual equipamento você procura para a obra?",paguemenos:"Boas compras! Os produtos ficam nas prateleiras laterais.",buena:"Bem-vindo ao Buena Gente de Artur Nogueira!",montreal:"Quer conhecer os móveis e eletros da Montreal?",magalu:"Posso te mostrar os eletrônicos da Magazine Luiza.",bras:"Pode olhar as araras dos dois lados!",farmalar:"Olá! Como posso ajudar na Farmalar?"};
       $("visita").textContent=a.nome+" · "+(fala[a.loja]||"Olá! Fique à vontade para conhecer a loja.")+" · Esc sair";
       return;
     }
@@ -609,7 +609,9 @@
     abrirPainel("GPS — escolher destino", (destino ? '<div class="item"><div class="txt">Destino atual: <b>' + destino.nome + '</b></div><button class="botao sec" data-acao="limparGps">Cancelar rota</button></div>' : "") +
       '<div class="item"><div class="txt"><b>🛢️ Dismarlub · Troca de óleo</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irOleo">Ir</button></div>'+
       [M.comercios.farmalar,M.comercios.bras].map(l=>'<div class="item"><div class="txt"><b>'+(l.id==="bras"?"👕 ":"💊 ")+l.nome+'</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irLoja" data-x="'+l.id+'">Ir</button></div>').join("")+
-      locais.filter(l=>l.cat!=="banco").map(itemLocal).join("")+
+      locais.filter(l=>["montreal","magalu","ws"].includes(l.marca)).map(itemLocal).join("")+
+      '<details><summary class="botao sec">Supermercados</summary>'+locais.filter(l=>l.cat==="mercado").map(itemLocal).join("")+'</details>'+
+      '<details><summary class="botao sec">Casa do Construtor</summary>'+locais.filter(l=>l.marca==="construtor").sort((a,b)=>Number(b.cidade.id==="co")-Number(a.cidade.id==="co")).map(itemLocal).join("")+'</details>'+
       '<details><summary class="botao sec">Bancos · Itaú e Nubank</summary>'+locais.filter(l=>l.cat==="banco").map(itemLocal).join("")+'</details>'+
       "<h2>Cidades</h2><div class=\"lista\">" + cid + "</div><h2>Postos</h2><div class=\"lista\">" + postos + "</div><h2>Hotéis</h2><div class=\"lista\">" + hoteis + "</div>");
   }

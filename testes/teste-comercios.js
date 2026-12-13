@@ -40,3 +40,7 @@ for(const e of m.empresas.filter(e=>e.marca)){
 for(const [a,b] of [["dismarlub","ws"],["montreal","magalu"],...m.cidades.map(c=>["itau_"+c.id,"nubank_"+c.id])]){
   assert(Math.abs(m.comercios[a].s-m.comercios[b].s)>150);
 }
+for(const c of m.cidades)for(const marca of ["construtor","paguemenos"])assert.equal(m.comercios[marca+"_"+c.id].cidade,c);
+assert.equal(m.empresas.filter(e=>e.marca==="buena").length,1);
+assert.equal(m.comercios.buena.cidade.id,"an");
+assert(m.comercios.paguemenos_an.s-m.comercios.buena.s>350);
