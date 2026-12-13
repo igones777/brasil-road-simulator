@@ -2,7 +2,7 @@
   "use strict";
   function criar(api) {
     const $=id=>document.getElementById(id), tela=$("apps"), grana=Economia.reais;
-    const apps={banco:["💳","Banco"],pix:["◆","Pix"],usados:["🚙","Classificados"],novos:["🔑","Loja 0 km"],frota:["🅿️","Meus veículos"],oficina:["🔧","Oficina"],imoveis:["🏠","Imóveis"],eventos:["📣","Convites"],perfil:["★","Reputação"],gps:["📍","GPS"],trabalho:["💼","Trabalhos"],garagem:["🏁","Garagem 3D"]};
+    const apps={banco:["💳","Banco"],pix:["◆","Pix"],usados:["🚙","Classificados"],novos:["🔑","Loja 0 km"],frota:["🅿️","Meus veículos"],oficina:["🔧","Oficina"],tuning:["🏎️","Preparação"],empresa:["🏪","Empresas"],imoveis:["🏠","Imóveis"],eventos:["📣","Convites"],perfil:["★","Reputação"],gps:["📍","GPS"],trabalho:["💼","Trabalhos"],garagem:["🏁","Garagem 3D"]};
     let pagina="inicio", pendente=null;
     const botao=(acao,txt,id="")=>'<button data-op="'+acao+'" data-id="'+id+'">'+txt+'</button>';
     const bloco=(titulo,legenda,controles="")=>'<article><strong>'+titulo+'</strong><p>'+legenda+'</p>'+controles+'</article>';
@@ -44,7 +44,23 @@
         h=saldo+"<p>Receba aluguel a cada entrega, corrida ou evento concluído. Revenda por 90% do preço.</p>";
         for(const a of m.cidades) for(const tipo of ["Casa","Terreno"]) {
           const o=Vida.imovel(j,a,tipo);
-          h+=bloco(tipo+" · "+a.nome,(o.dono?"Seu imóvel · ":"")+"Renda de "+grana(o.renda),botao(o.dono?"revender":"adquirir",(o.dono?"Vender · ":"Comprar · ")+grana(o.dono?Math.round(o.custo*0.9):o.custo),o.chave));
+          h+=bloco(tipo+" · "+a.nome,(o.dono?"Seu imóvel · ":"")+"Renda de "+grana(o.renda),botao(o.dono?"revender":"adquirir",(o.dono?"Vender · ":"Comprar · ")+grana(o.dono?Math.round(o.custo*0.9):o.custo),o.chave)+(o.dono?botao("localizar","Localizar",o.chave):""));
+        }
+      } else if(pagina==="tuning") {
+        h=saldo+bloco(nome(c.modeloId),"Instalação no veículo parado. Para mudar a cor, entre na Garagem 3D.",botao("abrir","Pintura","garagem"));
+        for(const [k,[titulo,custo,efeito]] of Object.entries(Vida.catalogo))
+          h+=bloco(titulo,efeito,v.pecas[c.modeloId]?.[k]?"Instalado":botao("equipar","Instalar · "+grana(custo),k));
+      } else if(pagina==="empresa") {
+        h=saldo+"<p>Construa no terreno da cidade atual. Cada trabalho ou evento concluído gera receita, com 50% extra na cidade da entrega. Retire o saldo pelo celular.</p>";
+        for(const a of m.cidades) {
+          const b=v.empresas[a.id];
+          if(b) h+=bloco(Vida.negocios[b.tipo][0]+" · "+a.nome,"Caixa "+grana(b.caixa)+" · "+grana(Vida.negocios[b.tipo][2])+" por serviço",
+            botao("localizar","Localizar",a.id+"-Terreno")+botao("retirar","Retirar",a.id)+botao("encerrar","Encerrar",a.id));
+        }
+        if(!v.empresas[cidade.id]) {
+          if(!Vida.imovel(j,cidade,"Terreno").dono) h+=botao("abrir","Comprar terreno em "+cidade.nome,"imoveis");
+          else for(const [k,[titulo,custo,renda]] of Object.entries(Vida.negocios))
+            h+=bloco(titulo+" · "+cidade.nome,grana(renda)+" por serviço",botao("construir","Construir · "+grana(custo),k));
         }
       } else if(pagina==="oficina") {
         const reparo=orcamento(c);
@@ -93,6 +109,16 @@
         const alvo=op==="pix"?$("destPix").value:op;
         const nomeOp=op==="deposito"?"Depositar":op==="saque"?"Sacar":"Pix para "+alvo;
         return confirmar(nomeOp+" · "+grana(n),()=>Vida.pix(j,cidade,alvo,n));
+      }
+      if(op==="localizar")return api.localizar(id);
+      if(op==="equipar") {
+        Vida.exigir(Math.abs(c.v)<0.5,"Pare o veículo antes de instalar.");
+        return confirmar(Vida.catalogo[id][0]+" · "+grana(Vida.catalogo[id][1]),()=>Vida.equipar(j,c.modeloId,id));
+      }
+      if(op==="construir") return confirmar(Vida.negocios[id][0]+" · "+grana(Vida.negocios[id][1]),()=>Vida.construir(j,cidade,id));
+      if(op==="retirar"||op==="encerrar") {
+        const b=v.empresas[id], fechar=op==="encerrar";
+        return confirmar((fechar?"Encerrar e receber metade do investimento mais o caixa":"Retirar "+grana(b.caixa))+" · "+m.porId[id].nome,()=>Vida.gerir(j,m.porId[id],fechar));
       }
       if(op==="comprar") {
         const usado=pagina==="usados";

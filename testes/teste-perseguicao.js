@@ -30,3 +30,22 @@ for (const v of [0,50]) {
   assert.equal(busca.viaturas.length,3);
   assert.equal(busca.fuga,0);
 }
+// Um retorno fechado só admite interceptação se a ligação estiver livre.
+for(const livre of [false,true]){
+  const busca=Perseguicao.criar(()=>livre),alvo={x:0,z:0,ang:0,v:22};
+  busca.alertar();
+  assert.equal(busca.atualizar(.05,alvo,0),"inicio");
+  assert.equal(busca.motivo,"Excesso de velocidade");
+  let interceptou=false;
+  for(let i=0;i<160;i++){
+    const antes=busca.viaturas.map(v=>[v.x,v.z]);
+    const a=i*.10;
+    alvo.x=11*Math.sin(a);alvo.z=11*(1-Math.cos(a));alvo.ang=a;
+    busca.atualizar(.05,alvo,0);
+    busca.viaturas.forEach((v,k)=>{
+      if(v.corte)interceptou=true;
+      assert(Math.hypot(v.x-antes[k][0],v.z-antes[k][1])<2.1,"viatura se deslocou em salto");
+    });
+  }
+  assert.equal(interceptou,livre);
+}

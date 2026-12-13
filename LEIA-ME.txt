@@ -14,10 +14,24 @@ Durante a partida, aperte Tab para abrir o celular. Esc fecha.
 • A Garagem 3D continua permitindo testes grátis, sem revenda.
 • Use a oficina móvel com o veículo parado.
 • Casas e terrenos rendem aluguel ao terminar trabalhos ou eventos.
-  São investimentos, sem interiores visitáveis.
+  Use Localizar para encontrar o imóvel.
 • A reputação de cada cidade melhora os pagamentos locais.
 • Deposite dinheiro no Banco antes de fazer um Pix fictício para personagens.
   Todas as operações usam apenas dinheiro do jogo.
 
 O progresso fica salvo no navegador. O ZIP não inclui partidas pessoais.
 Use o mesmo navegador e mantenha a pasta no mesmo lugar para continuar.
+
+NOVIDADES NOS BAIRROS
+• Tab → Preparação. Instale motor, pneus ou freios com o veículo parado.
+• Em Imóveis compre um terreno. Na cidade do terreno, abra Empresas
+  para construir um café, oficina ou mercado. Retire receitas no caixa
+  ou no celular. Encerrar devolve metade do investimento mais o saldo.
+• Toque em Localizar no anúncio do seu imóvel ou empresa e siga a seta
+  de direção em linha reta. E sai do veículo, Enter na fachada entra.
+• Caminhe com WASD, gire com as setas esquerda/direita e saia com Esc.
+  Na sua casa, Enter dorme seis horas. Na empresa, retira o caixa.
+  No banco e na autopeças, Enter abre o atendimento. Outras lojas são
+  para visita. Os interiores usam dois modelos e pausam a simulação local.
+• A patrulha também pode iniciar perseguição ao presenciar excesso de
+  mais de 40 km/h acima do limite. As viaturas podem cortar caminho.

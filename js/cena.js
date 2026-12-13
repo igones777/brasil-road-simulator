@@ -470,7 +470,7 @@
       for (const [partes,material] of componentes) {
         const geometria = fundir(partes);
         for (const cidade of M.cidades) {
-          const lotes = M.casas.filter(b=>b.cidade===cidade.id);
+          const lotes = M.casas.filter(b=>!b.terreno && b.cidade===cidade.id);
           if (!lotes.length) continue;
           const bloco = new T.InstancedMesh(geometria,material,lotes.length);
           lotes.forEach((b,i)=>{

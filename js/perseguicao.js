@@ -2,7 +2,8 @@
 (function (global) {
   const ABERTURA = 220, DISTANCIA_FUGA = 350;
   const distancia = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
-  function criar() {
+  function criar(viaLivre=()=>false) {
+    let intensidade=0, motivo="", excesso=false;
     const trilha = [], viaturas = [];
     let longe = 0, perto = 0, espera = 0, percurso = 0, anterior = null;
     function encerrar(resultado) {
@@ -51,21 +52,45 @@
       const corte=Math.min(percurso-90,viaturas.at(-1)?.s ?? Infinity);
       while (trilha.length>2 && trilha[1].s<corte) trilha.shift();
       if (!viaturas.length) {
-        if (!(grau>=0.48) || espera) return;
+        if (!(grau>=0.48 || excesso) || espera) return;
+        motivo=excesso?"Excesso de velocidade":"Grau em via pública";
+        excesso=false;
         formar(alvo);
         return "inicio";
       }
+      // Aumenta a pressão quando o jogador abre distância ou repete a manobra.
+      intensidade=Math.min(1,intensidade+dt*(grau>=0.48 ? .13 : .025));
       let frente=percurso;
       for (const [i,v] of viaturas.entries()) {
         const margem=i?10:4.6, livre=Math.max(0,frente-v.s-margem);
-        const curva=posicao(Math.min(v.s+14,trilha.at(-1).s)).ang-v.ang;
-        const limite=(28+i*0.5)/(1+1.45*(1-Math.cos(curva)));
-        const alvoV=Math.min(limite,livre*1.4);
+        // Procura uma conexão curta em retornos e cruzamentos. O carro
+        // percorre a ligação em velocidade normal, sem saltar entre pontos.
+        v.rever=(v.rever||0)-dt;
+        if(!v.corte && v.rever<=0 && livre>22){
+          v.rever=.55+i*.08;
+          for(let salto=Math.min(livre,110);salto>=22;salto-=9){
+            const fim=v.s+salto,p=posicao(fim),d=distancia(v,p);
+            if(d<5 || d>38 || d>salto*.8 || !viaLivre(v,p))continue;
+            v.corte={fim,p};break;
+          }
+        }
+        const olhar=Math.min(trilha.at(-1).s,v.s+Math.max(10,v.v*1.05));
+        const curva=v.corte?0:posicao(olhar).ang-v.ang;
+        const limite=(28+i*0.5+intensidade*5+Math.min(3,livre/60))/(1+1.45*(1-Math.cos(curva)));
+        const alvoV=Math.min(limite,livre*1.4,Math.sqrt(22*livre)+1);
         v.freando=v.v>alvoV;
         v.v+=Math.max(-11*dt,Math.min(5*dt,alvoV-v.v));
         const avanco=Math.min(livre,v.v*dt);
-        v.s+=avanco; v.andou+=avanco;
-        Object.assign(v,posicao(v.s));
+        if(v.corte){
+          const {p,fim}=v.corte,d=distancia(v,p),f=Math.min(1,avanco/Math.max(.001,d));
+          v.ang=Math.atan2(p.z-v.z,p.x-v.x);
+          v.x+=(p.x-v.x)*f;v.z+=(p.z-v.z)*f;
+          v.s+=(fim-v.s)*f;v.andou+=d*f;
+          if(f===1)v.corte=null;
+        }else{
+          v.s+=avanco; v.andou+=avanco;
+          Object.assign(v,posicao(v.s));
+        }
         frente=v.s;
       }
       const d=maisProxima(alvo);
@@ -78,7 +103,10 @@
         viaturas.length=0; formar(alvo); longe=0;
       }
     }
-    return {atualizar,viaturas,maisProxima,get viatura(){return viaturas[0]||null;},
+    return {atualizar,alertar(){if(!espera && !viaturas.length)excesso=true;},
+      get motivo(){return motivo;},
+      get estrategia(){return viaturas.some(v=>v.corte)?"Interceptação":intensidade>.65?"Pressão máxima":"Acompanhamento";},
+      viaturas,maisProxima,get viatura(){return viaturas[0]||null;},
       get fuga(){return longe;},abertura:ABERTURA,distanciaFuga:DISTANCIA_FUGA};
   }
   global.Perseguicao={criar};

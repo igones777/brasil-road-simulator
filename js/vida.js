@@ -11,6 +11,8 @@
   const moeda = n=>Math.round(n*100)/100;
   function iniciar(j) {
     if (!j.vida) j.vida={banco:0,extrato:[],pontos:{},frota:{},imoveis:{},pix:{},evento:null,proximo:j.stats.tempo,sequencia:0};
+    j.vida.empresas ??= {};
+    j.vida.pecas ??= {};
     return j.vida;
   }
   function registrar(j,texto,valor) {
@@ -73,6 +75,7 @@
   function vender(j,id,ativo) {
     exigir(j.vida.frota[id] && id!==ativo,"Estacione o veículo na garagem e selecione outro para vender.");
     creditar(j,avaliacao(j,id),"Venda · "+Fisica.CARROS[id].nome);
+    delete j.vida.pecas[id];
     delete j.vida.frota[id]; delete j.garagem[id];
   }
   function imovel(j,c,tipo) {
@@ -82,12 +85,48 @@
   }
   function negociar(j,c,tipo,venda) {
     const a=imovel(j,c,tipo), nome=tipo+" · "+c.nome;
+    exigir(!(venda && tipo==="Terreno" && j.vida.empresas[c.id]),"Encerre a empresa antes de vender o terreno.");
     exigir(a.dono===venda,"Anúncio indisponível.");
     if (venda) { creditar(j,Math.round(a.custo*0.9),"Venda · "+nome); delete j.vida.imoveis[a.chave]; }
     else { pagar(j,a.custo,"Compra · "+nome); j.vida.imoveis[a.chave]=a.renda; }
   }
+  const catalogo={
+    motor:["Motor preparado",950,"+12% de força nas acelerações"],
+    pneus:["Pneus esportivos",600,"+10% de aderência no asfalto"],
+    freios:["Kit de freios",480,"+15% de frenagem, limitada pela aderência"]
+  };
+  const negocios={
+    cafe:["Café da Serra",1200,115,"#953b23"],
+    oficina:["Oficina Paulista",2100,210,"#115178"],
+    mercado:["Mercadinho",2800,295,"#16714c"]
+  };
+  function equipar(j,id,k) {
+    const v=iniciar(j), [nome,custo]=catalogo[k];
+    exigir(!v.pecas[id]?.[k],"Peça já instalada.");
+    pagar(j,custo,nome);
+    (v.pecas[id] ??= {})[k]=true;
+  }
+  function construir(j,c,k) {
+    const v=iniciar(j), [nome,custo]=negocios[k];
+    exigir(imovel(j,c,"Terreno").dono && !v.empresas[c.id],"É preciso um terreno livre.");
+    pagar(j,custo,nome+" · "+c.nome);
+    v.empresas[c.id]={tipo:k,caixa:0};
+  }
+  function gerir(j,c,fechar) {
+    const v=iniciar(j), b=v.empresas[c.id];
+    exigir(b,"Empresa inexistente.");
+    const total=b.caixa+(fechar?negocios[b.tipo][1]/2:0);
+    exigir(total>0,"Caixa vazio.");
+    creditar(j,total,(fechar?"Encerramento":"Retirada")+" · "+c.nome);
+    j.stats.ganhos+=b.caixa;
+    b.caixa=0;
+    if(fechar) delete v.empresas[c.id];
+  }
   function concluir(j,c,valor) {
     const v=iniciar(j);
+    for (const [id,b] of Object.entries(v.empresas)) {
+      b.caixa+=Math.round(negocios[b.tipo][2]*(id===c.id?1.5:1));
+    }
     const extra=Math.round(valor*Math.max(0,v.pontos[c.id]||0)/500)+Object.values(v.imoveis).reduce((a,b)=>a+b,0);
     reputacao(j,c,5);
     if (extra) { creditar(j,extra,"Aluguéis e bônus local"); j.stats.ganhos+=extra; }
@@ -118,5 +157,5 @@
       return "Evento concluído · +"+Economia.reais(n+extra)+" · +5 de reputação";
     }
   }
-  global.Vida={iniciar,registrar,exigir,pagar,reputacao,pix,contatos,oferta,comprar,avaliacao,vender,imovel,negociar,concluir,eventos,local,atualizar};
+  global.Vida={catalogo,negocios,equipar,construir,gerir,iniciar,registrar,exigir,pagar,reputacao,pix,contatos,oferta,comprar,avaliacao,vender,imovel,negociar,concluir,eventos,local,atualizar};
 })(globalThis);

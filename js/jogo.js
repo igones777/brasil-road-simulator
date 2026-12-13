@@ -17,6 +17,49 @@
 
   // ---------- estado ----------
   const M = Mapa.criar();
+  const portas=Interiores.enderecos(M);
+  let interior=null, guia=null;
+  function visitar(){
+    const a=Interiores.perto(portas,ape);
+    if(!a || ape.caido || manobra || abastecendo)return;
+    if(busca.viatura)return avisar("Despiste as viaturas antes de entrar.","erro");
+    if(a.b?.terreno && !a.empresa) { abrirCelular(); celular.abrir("empresa"); return; }
+    if(document.pointerLockElement)document.exitPointerLock();
+    interior=Interiores.entrar(a,cena.renderer);
+    if(guia===a)guia=null;
+    $("hud").classList.add("escondida");
+    $("visita").hidden=false;
+    $("visita").textContent=a.nome+"  ·  "+T("{peFrente} {peEsq} {peTras} {peDir} andar")+"  ·  ← → girar  ·  Esc sair"+
+      (a.app?"  ·  Enter atendimento":a.empresa?"  ·  Enter retirar caixa":a.casa && a.tipo==="proprio"?"  ·  Enter dormir 6 h":"");
+    for(const k in teclas) teclas[k]=false;
+    Som.atualizar(carro,{ape:true,pausado:true});
+  }
+  function sairInterior(){
+    interior.sair();interior=null;
+    $("visita").hidden=true;
+    $("hud").classList.remove("escondida");
+    for(const k in teclas) teclas[k]=false;
+  }
+  function teclaInterior(e){
+    if(e.repeat)return;
+    if(e.code==="Escape")return sairInterior();
+    const a=interior.a;
+    if(e.code==="Enter" && a.app){
+      sairInterior();abrirCelular();celular.abrir(a.app);return;
+    }
+    if(e.code==="Enter" && (a.empresa || (a.casa && a.tipo==="proprio"))){
+      try {
+        if(a.empresa) Vida.gerir(J,a.cidade,false);
+        else {
+          Vida.exigir(!J.trabalho && !J.vida.evento?.aceito,"Conclua o serviço antes de dormir.");
+          J.minutos+=360;
+        }
+        sairInterior();salvarJogo(true);avisar(a.empresa?"Caixa retirado":"Você dormiu seis horas.","ok");
+      }catch(err){$("visita").textContent=err.message+" · Esc sair";}
+      return;
+    }
+    teclas[e.code]=true;
+  }
   const colisor = Fisica.criarColisor(M.caixas, M.circulos);
   let cena = null, trafego = null, rede = null, gente = null;
   let J = null;              // partida atual (o que é salvo)
@@ -109,7 +152,17 @@
     if (!cena) {
       cena = Cena.criar($("palco"), M, { graficos: cfg.op.graficos, cor: corDoVeiculo(carro.modeloId), capturavel: modoTeste, modelo: carro.modeloId });
     } else cena.trocarVeiculo(carro.modeloId, corDoVeiculo(carro.modeloId));
-    busca = Perseguicao.criar();
+    guia=null;
+    Interiores.atualizar(portas,J,cena.scene);
+    busca = Perseguicao.criar((a,b)=>{
+      const n=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/1.5);
+      for(let i=0;i<=n;i++){
+        const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;
+        if(!M.ondeEsta(x,z).asfalto || colisor.vizinhos(x,z).some(o=>o.circulo ?
+          Math.hypot(x-o.x,z-o.z)<o.r+1.2 : Fisica.pontoNaCaixa(x,z,o,1.2)))return false;
+      }
+      return true;
+    });
     trafego = Trafego.criar(M);
     gente = Pedestres.criar(M, { densidade: modoTeste && params.has("semTrafego") ? 0 : 1 });
     destino = null; rota = null; manobra = null; ape = null;
@@ -208,7 +261,8 @@
   const celular=Celular.criar({
     estado:()=>({j:J,c:carro,m:M,cidade:cidadeAtual()}),
     fechar:fecharCelular,limparEvento,
-    salvar:async()=>{ if (!await salvarJogo(true) && !modoTeste) $("celAviso").textContent="Falha ao salvar. Tente salvar pelo menu."; },
+    localizar:chave=>{guia=portas.find(a=>a.chave===chave);fecharCelular();},
+    salvar:async()=>{ Interiores.atualizar(portas,J,cena.scene); if (!await salvarJogo(true) && !modoTeste) $("celAviso").textContent="Falha ao salvar. Tente salvar pelo menu."; },
     rota:d=>{ Vida.exigir(!J.trabalho,"Termine o trabalho atual primeiro."); fecharCelular(); definirDestino(d); },
     dirigir:id=>{
       Vida.exigir(!ape && !J.trabalho && Math.abs(carro.v)<0.5,"Pare ao volante e termine o trabalho antes de trocar.");
@@ -855,7 +909,7 @@
   function perseguir(dt,c) {
     const evento = busca.atualizar(dt,ape || c,ape ? 0 : c.grau);
     if (evento === "inicio") avisar("Três viaturas na cola! Abra 220 m e mantenha a distância por mais 350 m.", "erro");
-    if (evento === "multa") multar({valor:Economia.MULTA.gravissima,texto:"Grau em via pública"},"abordagem");
+    if (evento === "multa") multar({valor:Economia.MULTA.gravissima,texto:busca.motivo},"abordagem");
     if (evento === "fuga") avisar("Você despistou a viatura", "ok");
     if (c.perdeuGrau) {
       c.perdeuGrau = false;
@@ -873,6 +927,12 @@
     avisar("📸 MULTA: " + m.texto + " — " + reais(m.valor), "multa");
   }
   function regras(loc, kmh, limite) {
+    // polícia vê excesso de velocidade
+    if (!ape && !busca.viatura && kmh > limite + 20 && relogio - ultimaPolicia > 60) {
+      const pol = trafego.carros.find((t) => t.tipo === "policia" && Math.hypot(t.x - carro.x, t.z - carro.z) < 60);
+      if (pol && kmh>limite+40) { ultimaPolicia=relogio; busca.alertar(); }
+      else if (pol) { ultimaPolicia = relogio; const m = Economia.multaVelocidade(kmh, limite) || { valor: Economia.MULTA.media, texto: "Excesso de velocidade" }; multar(Object.assign({}, m, { texto: "Polícia Rodoviária: " + m.texto }), "abordagem (" + Math.round(kmh) + " km/h)"); }
+    }
     if (!loc || loc.dist > loc.e.hw + 1) { antes = null; return; }
     const dirCarro = Math.cos(carro.ang) * loc.p.tx + Math.sin(carro.ang) * loc.p.tz >= 0 ? 1 : -1;
     if (antes && antes.e === loc.e && Math.abs(loc.s - antes.s) < 60) {   // pulo grande = guincho: não conta
@@ -889,11 +949,7 @@
       }
     }
     antes = { e: loc.e, s: loc.s };
-    // polícia vê excesso de velocidade
-    if (kmh > limite + 20 && relogio - ultimaPolicia > 60) {
-      const pol = trafego.carros.find((t) => t.tipo === "policia" && Math.hypot(t.x - carro.x, t.z - carro.z) < 60);
-      if (pol) { ultimaPolicia = relogio; const m = Economia.multaVelocidade(kmh, limite) || { valor: Economia.MULTA.media, texto: "Excesso de velocidade" }; multar(Object.assign({}, m, { texto: "Polícia Rodoviária: " + m.texto }), "abordagem (" + Math.round(kmh) + " km/h)"); }
-    }
+
   }
 
   // ---------- teclado ----------
@@ -937,6 +993,7 @@
   function trocarCamera(i) { modoCam = i; olhar.yaw = olhar.pitch = 0; avisar("🎥 " + cena.CAMERAS[i].nome, "", "cam", 100); }
   document.addEventListener("keydown", (e) => {
     if (ConfigUI.aberta()) return;
+    if(interior){if(!e.ctrlKey && !e.metaKey && !e.altKey){e.preventDefault();teclaInterior(e);}return;}
     if (telaAberta()==="telaCelular") {
       if (e.code==="Escape" || e.code==="Tab") { e.preventDefault(); if(!e.repeat) fecharCelular(); }
       return;
@@ -974,6 +1031,9 @@
         return;
       }
       return;
+    }
+    if(rodando && ape && !telaAberta() && (e.code==="Enter" || e.code===cfg.teclas.interagir)){
+      e.preventDefault();if(!e.repeat)visitar();return;
     }
     const a = Config.acaoDaTecla(cfg, e.code, ape ? "pe" : "carro");
     if (BLOQUEAR.includes(e.code) || (a && rodando)) e.preventDefault();
@@ -1213,7 +1273,7 @@
     $("procurado").hidden = !patrulha;
     if (patrulha) {
       const d = Math.round(busca.maisProxima(alvo));
-      $("procurado").textContent = "★★★ POLÍCIA · " + d + " m · " +
+      $("procurado").textContent = "★★★ POLÍCIA · "+busca.estrategia+" · " + d + " m · " +
         (busca.fuga ? "Faltam " + Math.ceil(busca.distanciaFuga-busca.fuga) + " m" : "Abra " + busca.abertura + " m");
     }
     $("equilibrio").hidden = ape || c.grau < 0.02;
@@ -1236,6 +1296,15 @@
       const resta = t.prazo - t.tempo;
       $("hTrabalho").innerHTML = t.icone + " <b>" + t.nome + "</b> · " + reais(t.pagamento) + (t.app && t.av && t.etapa === "entregar" ? ' · <span style="color:#ffd200">★ ' + t.av.nota.toFixed(1).replace(".", ",") + "</span>" : "") + "<br>" + (t.etapa === "coletar" ? "Buscar " + t.item + " em <b>" + t.origemNome + "</b>" : "Entregar em <b>" + t.destinoNome + "</b> · " + (resta >= 0 ? "prazo " + Math.floor(resta / 60) + ":" + String(Math.floor(resta % 60)).padStart(2, "0") : '<span style="color:#ff6b6b">atrasado ' + Math.ceil(-resta / 60) + " min</span>"));
     }
+    if(guia){
+      const p=ape||c,dx=guia.x-p.x,dz=guia.z-p.z,d=Math.hypot(dx,dz);
+      const ang=Math.atan2(dz,dx)-(ape?.camAng??p.ang);
+      const seta="↑↗→↘↓↙←↖"[(Math.round(ang*4/PI)+8)%8];
+      if(!interacaoTxt)interacaoTxt=seta+" "+guia.nome+" · "+Math.round(d)+" m"+(d<18&&!ape?" · Desça do veículo":"");
+      if(d<3 && ape)guia=null;
+    }
+    const porta=ape && Interiores.perto(portas,ape);
+    if(porta)interacaoTxt="Enter · "+porta.nome+(porta.casa && !porta.b.terreno && porta.tipo!=="proprio"?" (visita)":"");
     $("hInteracao").classList.toggle("escondida", !interacaoTxt);
     $("hInteracao").textContent = interacaoTxt;
   }
@@ -1259,6 +1328,7 @@
     const dt = Math.min(0.05, Math.max(0, (agora - ultimo) / 1000));
     ultimo = agora;
     if (rodando && cena) {
+      if(interior){interior.quadro(dt,seg,teclas);agendar(quadro);return;}
       if (emGaragem && garagem3d) {
         Som.atualizar(carro, { ape: true, pausado: true });
         const digitando = document.activeElement === $("gBusca");
@@ -1303,7 +1373,7 @@
         c.caido = c.caidoAte > relogio;            // moto no chão: só levanta depois de uns segundos
         if (c.caido) { c.v = 0; c.motorLigado = false; }
         const onde0 = M.ondeEsta(c.x, c.z);
-        const amb = { aderencia: onde0.asfalto ? 8.5 : 5.5, terra: !onde0.asfalto };
+        const amb = { pecas: manobra ? null : J.vida.pecas[c.modeloId], aderencia: onde0.asfalto ? 8.5 : 5.5, terra: !onde0.asfalto };
         const odo0 = c.odometro;
         for (let k = 0; k < 2; k++) Fisica.atualizarCarro(c, ent, dt / 2, amb);
         J.stats.km += (c.odometro - odo0) / 1000;
@@ -1425,7 +1495,7 @@
   // ---------- ganchos para os testes automáticos ----------
   if (modoTeste) {
     window.__jogo = {
-      M, get busca() { return busca; }, get carro() { return carro; }, get J() { return J; }, get cena() { return cena; }, get trafego() { return trafego; }, get gente() { return gente; }, get rota() { return rota; }, get progresso() { return progresso; }, get destino() { return destino; },
+      M,portas,get interior(){return interior;}, get busca() { return busca; }, get carro() { return carro; }, get J() { return J; }, get cena() { return cena; }, get trafego() { return trafego; }, get gente() { return gente; }, get rota() { return rota; }, get progresso() { return progresso; }, get destino() { return destino; },
       get rede() { return rede; }, get relogio() { return relogio; }, teclas, trocarVeiculo, abrirGaragem, olhar, diag, acao, iniciarJogo, novaPartida, definirDestino, salvarJogo, chamarGuincho, abrirPosto, abrirTrabalhos, abrirMapa, abrirGps, trocarCamera, ACOES_PAINEL,
       get manobra() { return manobra; }, get ape() { return ape; }, alternarApe, fotografar, abrirHotel, iniciarTurno, encerrarTurno, parados, interagir,
       get modoCam() { return cena.CAMERAS[modoCam].id; }, mostrar, abrirMenu,

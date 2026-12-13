@@ -1,4 +1,5 @@
 # 🚗 Brazil Road Simulator — Interior Paulista
+Confira os controles e as novidades em [LEIA-ME.txt](LEIA-ME.txt).
 
 Simulador de direção 3D no navegador pelas estradas do interior de São Paulo, com carro de passeio, câmbio manual e cockpit por dentro.
 **Etapa 1 jogável**: tudo o que está listado em "O que funciona" foi testado no Chrome.
@@ -173,9 +174,8 @@ Mouse: olhar em volta (clique para travar; duplo clique centraliza). De dentro d
 Fica para depois, sem botão decorativo no jogo:
 - Mais cidades: Americana, Limeira, Piracicaba, Mogi Mirim/Guaçu, Araras, Rio Claro, São Carlos, Araraquara, Sumaré, Hortolândia, Indaiatuba, Jundiaí, São Paulo. Também a Anhanguera, a Bandeirantes e a Dom Pedro I.
 - Cruzamentos entre as ruas da cidade e GPS por dentro delas, pedágios, viadutos e relevo (o mapa é plano).
-- Concessionária (comprar os veículos com dinheiro do jogo; hoje a garagem é livre), garagem 3D com personalização e placa Mercosul.
 - Chuva, neblina e pista molhada. O limpador já funciona, mas ainda não há chuva.
-- Polícia que persegue, ambulância que pede passagem, oficinas e lojas de peças separadas.
+- Ambulância que pede passagem, oficinas e lojas de peças separadas.
 
 ## Estrutura
 

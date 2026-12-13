@@ -682,20 +682,20 @@
       let fator = torque(patina ? c.rpm / S.rpmMax : Math.max(r, c.rpm / S.rpmMax));
       if (rpmRodas > S.corte) fator = 0;                                    // no corte não há força
       if (!marchaDeSaida && rpmRodas < 1300 && !c.automatico) fator *= c.assistencia ? 0.6 : 0.4;  // marcha alta devagar: carro "afoga"
-      if (acelPedal > 0) a = sentido * rel.forca * fator * acelPedal * c.acoplamento * (1 - c.danoMotor / 250);
+      if (acelPedal > 0) a = sentido * rel.forca * (amb.pecas?.motor ? 1.12 : 1) * fator * acelPedal * c.acoplamento * (1 - c.danoMotor / 250);
       else if (marchaDeSaida && freioPedal < 0.05 && c.v * sentido < MOTOR.creepVel) a = sentido * MOTOR.creepAcel * c.acoplamento;
       else freioMotor = (0.12 + Math.min(rpmRodas, S.corte + 2500) / S.rpmMax * 0.55) * c.acoplamento;
     }
     c.acelerando = acelPedal > 0.05;
     c.freando = freioPedal > 0.05;
 
-    const ader = (amb.aderencia || 8.5) * (S.grip || 1);
+    const ader = (amb.aderencia || 8.5) * (S.grip || 1) * (amb.pecas?.pneus && !amb.terra ? 1.1 : 1);
     const limTracao = ader * (FATOR_TRACAO[S.tracao] || 0.9);       // na arrancada, quem limita é a tração
     c.patinando = a > limTracao * 1.02 && av < 25;
     c.v += Math.max(-ader, Math.min(limTracao, a)) * dt;
     const terra = S.terra === undefined ? 1 : S.terra;
     let desacel = MOTOR.rolamento + MOTOR.arrasto * (S.arrasto || 1) * c.v * c.v + freioMotor + (amb.terra ? (MOTOR.terra + av * 0.03) * terra : 0);
-    desacel += Math.min(ader, MOTOR.freio * (S.freio || 1) * freioPedal);
+    desacel += Math.min(ader, MOTOR.freio * (S.freio || 1) * (amb.pecas?.freios ? 1.15 : 1) * freioPedal);
     if (c.freioMao) desacel += Math.min(ader * 0.6, MOTOR.freioMao);
     // Em curva fechada, alivie a velocidade progressivamente para não abrir a trajetória.
     const batente = Math.abs(c.direcao) / maxDir;
