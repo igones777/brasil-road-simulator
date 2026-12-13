@@ -48,7 +48,7 @@
       sairInterior();abrirCelular();celular.abrir(a.app);return;
     }
     if(e.code==="Enter" && !a.casa && !a.empresa){
-      const fala={cinemania:"Bem-vindo à bilheteria do Cine Mania!",veiling:"Qual flor você procura hoje?",crocase:"Para qual modelo de celular você quer uma capinha?",variedade:"Pode conferir as novidades nas prateleiras!",marson_co:"Posso ajudar com a sua obra?",marson_an:"Que material você procura hoje?",construtor:"Qual equipamento você procura para a obra?",paguemenos:"Boas compras! Os produtos ficam nas prateleiras laterais.",buena:"Bem-vindo ao Buena Gente de Artur Nogueira!",montreal:"Quer conhecer os móveis e eletros da Montreal?",magalu:"Posso te mostrar os eletrônicos da Magazine Luiza.",bras:"Pode olhar as araras dos dois lados!",farmalar:"Olá! Como posso ajudar na Farmalar?"};
+      const fala={prefeitura:"Bem-vindo ao atendimento municipal!",cinemania:"Bem-vindo à bilheteria do Cine Mania!",veiling:"Qual flor você procura hoje?",crocase:"Para qual modelo de celular você quer uma capinha?",variedade:"Pode conferir as novidades nas prateleiras!",marson_co:"Posso ajudar com a sua obra?",marson_an:"Que material você procura hoje?",construtor:"Qual equipamento você procura para a obra?",paguemenos:"Boas compras! Os produtos ficam nas prateleiras laterais.",buena:"Bem-vindo ao Buena Gente de Artur Nogueira!",montreal:"Quer conhecer os móveis e eletros da Montreal?",magalu:"Posso te mostrar os eletrônicos da Magazine Luiza.",bras:"Pode olhar as araras dos dois lados!",farmalar:"Olá! Como posso ajudar na Farmalar?"};
       $("visita").textContent=a.nome+" · "+(fala[a.loja]||"Olá! Fique à vontade para conhecer a loja.")+" · Esc sair";
       return;
     }
@@ -609,6 +609,7 @@
     abrirPainel("GPS — escolher destino", (destino ? '<div class="item"><div class="txt">Destino atual: <b>' + destino.nome + '</b></div><button class="botao sec" data-acao="limparGps">Cancelar rota</button></div>' : "") +
       '<div class="item"><div class="txt"><b>🛢️ Dismarlub · Troca de óleo</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irOleo">Ir</button></div>'+
       [M.comercios.farmalar,M.comercios.bras].map(l=>'<div class="item"><div class="txt"><b>'+(l.id==="bras"?"👕 ":"💊 ")+l.nome+'</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irLoja" data-x="'+l.id+'">Ir</button></div>').join("")+
+      '<details><summary class="botao sec">Prefeituras</summary>'+locais.filter(l=>l.cat==="prefeitura").map(itemLocal).join("")+'</details>'+
       '<details><summary class="botao sec">Marson, Cine Mania e Veiling Holambra</summary>'+locais.filter(l=>["marson_co","marson_an","cinemania","veiling"].includes(l.marca)).map(itemLocal).join("")+'</details>'+
       '<details><summary class="botao sec">Shopping da Variedade e Crocase</summary>'+locais.filter(l=>["variedade","crocase"].includes(l.marca)).map(itemLocal).join("")+'</details>'+
       locais.filter(l=>["montreal","magalu","ws"].includes(l.marca)).map(itemLocal).join("")+
@@ -1248,7 +1249,7 @@
     desenharMapa();
   }
   function escalaMapa(cv) { return Math.min(cv.width / (M.limites.x1 - M.limites.x0), cv.height / (M.limites.z1 - M.limites.z0)) * zoomMapa; }
-  const ICONE_EMP = { oleo:"🛢️", delegacia: "🚓", mercado: "🛒", lanche: "🍔", banco: "🏦", farmacia: "💊", loja: "🛍️", padaria: "🥖", pecas: "🔧", academia: "🏋️", ceramica: "🏭", usina: "🏭", refinaria: "🏭", shopping: "🏬", flores: "🌷", fabrica: "🏭" };
+  const ICONE_EMP = { prefeitura:"🏛️", oleo:"🛢️", delegacia: "🚓", mercado: "🛒", lanche: "🍔", banco: "🏦", farmacia: "💊", loja: "🛍️", padaria: "🥖", pecas: "🔧", academia: "🏋️", ceramica: "🏭", usina: "🏭", refinaria: "🏭", shopping: "🏬", flores: "🌷", fabrica: "🏭" };
   function desenharMapa() {
     const cv = $("mapaGrande"), g = cv.getContext("2d"), W = cv.width, H = cv.height, e = escalaMapa(cv);
     const tr = (x, z) => [W / 2 + (x - centroMapa.x) * e, H / 2 + (z - centroMapa.z) * e];

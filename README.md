@@ -8,6 +8,8 @@ Simulador de direção 3D no navegador pelas estradas do interior de São Paulo,
 
 **Jeito mais fácil:** abra o `index.html` no Chrome ou Edge (dois cliques). Não precisa instalar nada.
 
+No Windows, extraia o ZIP, instale o Node.js LTS e abra **JOGAR-ONLINE.bat**. Mantenha a janela aberta durante a partida. Para iniciar manualmente, siga os passos abaixo.
+
 **Para jogar online com os amigos** (precisa do [Node.js](https://nodejs.org) 18 ou mais novo):
 
 ```bash

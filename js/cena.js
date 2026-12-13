@@ -86,6 +86,11 @@
           for(const u of [1.25,3.45,5.49])p(inox,k*u,1.86,4.55,.075,3.65,.09);
           p(inox,k*.13,1.5,4.56,.055,.72,.06);
           for(const u of [2.42,4.38]){
+            if(l.marca==="prefeitura"){
+              p(0xf7efd9,k*u,1.87,4.92,.44,3.74,.48);
+              p(0xbca985,k*u,.22,4.92,.66,.44,.66);
+              continue;
+            }
             if(l.marca==="veiling"){
               p(0x88502e,k*u,.42,3.69,1.8,.58,.82);
               for(let i=0;i<9;i++){
@@ -130,6 +135,13 @@
         p(l.marca==="buena"?0x493c36:inox,0,3.69,5.31,12.3,.26,1.8);
         for(const k of [-1,1])p(inox,k*5.76,1.84,5.89,.13,3.65,.13);
       }
+      if(l.marca==="prefeitura"){
+        for(const y of [3.74,h])p(0xf7efd9,0,y,4.78,12.3,.18,1.35);
+        p(inox,0,h+1.25,4,.065,2.5,.065);
+        p(0x19804d,.85,h+1.9,4,1.7,1,.04);
+        p(0xffcf19,.85,h+1.9,4.03,.64,.64,.04,PI/4);
+        p(0x163b85,.85,h+1.9,4.06,.36,.36,.04);
+      }
       if(l.marca==="marson_an")for(let j=-5;j<=5;j++){
         p(inox,j,h+.42,4.41,.04,.86,.04);
         p(j%2?0xffcf19:0xc92427,j+.24,h+.61,4.41,.48,.42,.038,.09);
@@ -146,6 +158,9 @@
         if(ws){
           txt("WS",242,152,180);txt("Troca de Óleo",777,81,72);txt("e Lubrificantes",777,151,65);
           txt("Nacionais e",1310,81,43);txt("Importados",1310,137,43);
+        }else if(l.marca==="prefeitura"){
+          txt("PREFEITURA MUNICIPAL",768,155,92);
+          txt(l.cidade.nome.toUpperCase(),768,297,113);
         }else if(l.marca.startsWith("marson")){
           const clara=l.marca==="marson_co";
           c.fillStyle=clara?"#c32026":"#542435";c.fillRect(0,35,W,H-70);
@@ -583,10 +598,15 @@
         asfRua.push(new T.CircleGeometry(r.hw,24).rotateX(-PI/2).translate(p.x,0.018,p.z));
       }
     }
+    const marcasPare=[], tintaPare=texturaCanvas(512,256,g=>{
+      g.fillStyle="#fff";g.font="900 166px Arial";g.textAlign="center";g.fillText("PARE",256,186);
+    });
     for (const placa of M.pares) {
       const p = M.pontoEm(placa.rua,placa.s), off = placa.rua.hw*placa.sentido/2;
+      marcasPare.push(plano(placa.rua.hw-.35,1.8,p.x+p.nx*off-2*Math.cos(placa.ang),.041,p.z+p.nz*off-2*Math.sin(placa.ang),placa.ang+PI/2));
       brancasRua.push(plano(0.38,placa.rua.hw-0.15,p.x+p.nx*off,0.032,p.z+p.nz*off,placa.ang));
     }
+    malha(marcasPare,new T.MeshBasicMaterial({map:tintaPare,transparent:true,depthWrite:false}),false,false);
     malha(asfRua, mAsfalto);
     malha(calRua, mCalcada);
     malha(brancasRua, mLinha);

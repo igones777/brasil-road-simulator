@@ -266,14 +266,20 @@
           }
         } else if (car.fase === "rua") {
           vAlvo = (car.e.vel / 3.6) * car.fator;
-          const pare = car.e.paradas?.[car.dir];
-          if (pare !== undefined && car.pareCumprido !== car.dir) {
+          let pare;
+          for(const s of car.e.paradas?.[car.dir] || []){
+            if((s-car.s)*car.dir-car.comp/2 >= -1 && (pare===undefined || (s-pare)*car.dir<0)) pare=s;
+          }
+          if(car.ultimoPare!==pare || car.sentidoPare!==car.dir){
+            car.ultimoPare=pare; car.sentidoPare=car.dir; car.tempoPare=0; car.pareCumprido=false;
+          }
+          if (pare !== undefined && !car.pareCumprido) {
             const falta = (pare-car.s)*car.dir - car.comp/2;
             if (falta >= -1 && falta < 30) {
               vAlvo = Math.min(vAlvo,Math.sqrt(7*Math.max(0,falta-0.35)));
               if (car.v < 0.1 && falta < 1) {
                 car.tempoPare = (car.tempoPare || 0) + dt;
-                if (car.tempoPare >= 1) { car.pareCumprido = car.dir; car.tempoPare = 0; }
+                if (car.tempoPare >= 1) { car.pareCumprido = true; car.tempoPare = 0; }
               }
             }
           }

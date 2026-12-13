@@ -44,4 +44,9 @@ const total = id => m.ruas.filter(r=>r.cidade.id===id).length;
 assert.equal(total("ca"),3*total("an"));
 for(const c of m.cidades) assert.ok(m.pracas.some(p=>p.cidade===c));
 for(const p of m.pracas) assert.ok(m.folgaEstrada(p.x,p.z)>20);
-for(const p of m.pares) assert.equal(p.rua.paradas[p.sentido],p.s);
+for(const p of m.pares) assert.ok(p.rua.paradas[p.sentido].includes(p.s));
+for(const cidade of m.cidades){
+  assert.ok(m.ruas.some(r=>r.cidade===cidade && r.paradas?.[1].length>1));
+  assert.equal(m.empresas.filter(e=>e.cidade===cidade && e.cat==="prefeitura").length,1);
+}
+console.log(m.pares.length,"placas de PARE");

@@ -2,7 +2,7 @@
 (function(global){
   const T=Modelos.T;
   function enderecos(m){
-    const portas=m.empresas.filter(e=>["mercado","loja","banco","lanche","farmacia","padaria","pecas","academia"].includes(e.cat))
+    const portas=m.empresas.filter(e=>["prefeitura","mercado","loja","banco","lanche","farmacia","padaria","pecas","academia"].includes(e.cat))
       .map(e=>({loja:e.marca || (e.vitrine?e.id:null),nome:e.nome,app:({banco:"banco",pecas:"tuning"})[e.cat],cidade:e.cidade,x:e.x-e.rx*(e.larg/2+1),z:e.z-e.rz*(e.larg/2+1),cor:e.fundo}));
     for(const cidade of m.cidades){
       const lotes=m.casas.filter(b=>b.cidade===cidade.id).sort((a,b)=>Math.hypot(a.x-cidade.x,a.z-cidade.z)-Math.hypot(b.x-cidade.x,b.z-cidade.z));
@@ -116,6 +116,13 @@
             caixa(sala,k*3.6,1.92,z,.03,.15,.03,0x343434);
             caixa(sala,k*3.6,1.31,z,.64,1.05,.15,tecido);
             caixa(sala,k*3.6,1.65,z,1,.38,.15,tecido);
+          }
+          continue;
+        }
+        if(a.loja==="prefeitura"){
+          for(const z of [0,2]){
+            caixa(sala,k*3.6,.32,z,2,.49,.65,0x185d51);
+            caixa(sala,k*3.6,.78,z+.28,2,.62,.12,0x185d51);
           }
           continue;
         }
