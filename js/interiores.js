@@ -3,7 +3,7 @@
   const T=Modelos.T;
   function enderecos(m){
     const portas=m.empresas.filter(e=>["mercado","loja","banco","lanche","farmacia","padaria","pecas","academia"].includes(e.cat))
-      .map(e=>({nome:e.nome,app:({banco:"banco",pecas:"tuning"})[e.cat],cidade:e.cidade,x:e.x-e.rx*(e.larg/2+1),z:e.z-e.rz*(e.larg/2+1),cor:e.fundo}));
+      .map(e=>({loja:e.vitrine?e.id:null,nome:e.nome,app:({banco:"banco",pecas:"tuning"})[e.cat],cidade:e.cidade,x:e.x-e.rx*(e.larg/2+1),z:e.z-e.rz*(e.larg/2+1),cor:e.fundo}));
     for(const cidade of m.cidades){
       const lotes=m.casas.filter(b=>b.cidade===cidade.id).sort((a,b)=>Math.hypot(a.x-cidade.x,a.z-cidade.z)-Math.hypot(b.x-cidade.x,b.z-cidade.z));
       for(const [i,b] of lotes.entries()){
@@ -101,6 +101,27 @@
       caixa(sala,0,1.12,-2.8,5.2,.08,1.1,0xffedcc);
       caixa(sala,1.3,1.43,-2.8,.78,.5,.12,0x203444);
       for(const k of [-1,1]){
+        if(a.loja==="bras"){
+          movel(k*3.6,.1,0,1.1,.2,5,0x454b50);
+          for(const z of [-2.4,2.4])caixa(sala,k*3.6,1,z,.06,2,.06,0xa8b2ba);
+          caixa(sala,k*3.6,2,0,.06,.06,4.9,0xa8b2ba);
+          for(let i=0;i<16;i++){
+            const z=i*.29-2.2,tecido=[0xd23937,0xffe8cf,0x205784,0x329d97,0xf3b62a][i%5];
+            caixa(sala,k*3.6,1.92,z,.03,.15,.03,0x343434);
+            caixa(sala,k*3.6,1.31,z,.64,1.05,.15,tecido);
+            caixa(sala,k*3.6,1.65,z,1,.38,.15,tecido);
+          }
+          continue;
+        }
+        if(a.loja==="farmalar"){
+          movel(k*4,1.18,0,1,2.36,5,0xf4eddc);
+          for(let i=0;i<5;i++){
+            caixa(sala,k*3.46,.19+i*.44,0,.52,.05,5,0x294982);
+            for(let n=0;n<16;n++)caixa(sala,k*3.39,.38+i*.44,n*.301-2.26,.21,.31,.25,
+              [0xf3ba31,0xffffff,0x179997,0xe35759,0x719fd5][(n+i)%5]);
+          }
+          continue;
+        }
         movel(k*4,.95,0,1,1.9,5,0x594534);
         for(let i=0;i<3;i++)for(let n=0;n<9;n++)
           caixa(sala,k*3.42,.4+i*.64,n*.52-2,.25,.42,.38,[0xe78b22,0x259184,0xf7d260,0xbb423d][(i+n)%4]);

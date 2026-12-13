@@ -518,14 +518,15 @@
   }
 
   // ---------- destino / GPS ----------
-  const salvarDestino = (d) => !d ? null : d.dismarlub ? {dismarlub:true} : d.cidade ? { cidade: d.cidade.id } : d.hotel ? { hotel: M.hoteis.indexOf(d.hotel) } : d.posto ? { posto: M.postos.indexOf(d.posto) } : d.vaga ? { vaga: M.vagas.indexOf(d.vaga) } : null;
-  const lerDestino = (s) => !s ? null : s.dismarlub ? {dismarlub:true} : s.cidade ? { cidade: M.porId[s.cidade] } : s.hotel !== undefined ? (M.hoteis[s.hotel] ? { hotel: M.hoteis[s.hotel] } : null) : s.posto !== undefined ? (M.postos[s.posto] ? { posto: M.postos[s.posto] } : null) : M.vagas[s.vaga] ? { vaga: M.vagas[s.vaga] } : null;
+  const salvarDestino = (d) => !d ? null : d.comercio ? {comercio:d.comercio} : d.cidade ? { cidade: d.cidade.id } : d.hotel ? { hotel: M.hoteis.indexOf(d.hotel) } : d.posto ? { posto: M.postos.indexOf(d.posto) } : d.vaga ? { vaga: M.vagas.indexOf(d.vaga) } : null;
+  const lerDestino = (s) => !s ? null : s.dismarlub ? {comercio:"dismarlub"} : s.comercio && M.comercios[s.comercio] ? {comercio:s.comercio} : s.cidade ? { cidade: M.porId[s.cidade] } : s.hotel !== undefined ? (M.hoteis[s.hotel] ? { hotel: M.hoteis[s.hotel] } : null) : s.posto !== undefined ? (M.postos[s.posto] ? { posto: M.postos[s.posto] } : null) : M.vagas[s.vaga] ? { vaga: M.vagas[s.vaga] } : null;
   let destino = null, rota = null, progresso = null, tRota = 0, ultimaFala = "", marcoFala = null, avisoFala = 0;
   function definirDestino(d, silencioso) {
     destino = d;
     if (!d) { rota = null; progresso = null; return; }
-    if(d.dismarlub){
-      const l=M.dismarlub;
+    if(d.dismarlub)d.comercio="dismarlub";
+    if(d.comercio){
+      const l=M.comercios[d.comercio];
       Object.assign(d,{nome:l.nome,x:l.box.x,z:l.box.z,e:l.rua,s:l.s});
       rota=null;
     }
@@ -539,18 +540,18 @@
   function recalcular(forcar) {
     if (!destino || !carro) return;
     const pos = GPS.posicaoNaRede(M, carro.x, carro.z, carro.ang);
-    if(destino.dismarlub){
-      const l=M.dismarlub, r=l.rua;
-      const {lx,lz}=Fisica.paraLocal(carro.x,carro.z,{x:r.x0,z:r.z0,ang:l.ang});
+    if(destino.comercio){
+      const l=M.comercios[destino.comercio], r=l.rua;
+      const {lx,lz}=Fisica.paraLocal(carro.x,carro.z,{x:r.x0,z:r.z0,ang:M.dismarlub.ang});
       if(pos?.cidade===l.cidade || (lx>=-8 && lx<=r.L+15 && Math.abs(lz)<32)){
-        const dist=Math.abs(l.s-lx)+Math.abs(lz+17);
+        const dist=Math.abs(l.s-lx)+Math.abs(lz-(l.vitrine?l.lado*11.6:-17));
         rota={passos:[],pontos:[M.pontoEm(r,Math.max(0,Math.min(lx,r.L))),M.pontoEm(r,l.s),l.box],total:dist,tempo:dist/9};
         progresso={loja:true,falta:dist,ateManobra:dist,chegando:true,idx:0};
         return;
       }
     }
     const nova = GPS.calcular(M, pos, destino.cidade ? { cidade: destino.cidade } : { e: destino.e, s: destino.s });
-    if(nova && destino.dismarlub) nova.pontos.push(M.dismarlub.box);
+    if(nova && destino.comercio) nova.pontos.push(M.comercios[destino.comercio].box);
     if (nova) rota = nova;
     progresso = GPS.progresso(M, rota, pos);
     if (progresso && progresso.foraDaRota && !forcar) {
@@ -559,10 +560,10 @@
   }
   function atualizarGps(dt) {
     if (!destino) { progresso = null; return; }
-    if(destino.dismarlub){
-      const l=M.dismarlub;
+    if(destino.comercio){
+      const l=M.comercios[destino.comercio];
       if(Fisica.pontoNaCaixa(carro.x,carro.z,l.box)){
-        avisar("Você chegou à Dismarlub","ok"); definirDestino(null); return;
+        avisar("Você chegou · "+l.nome,"ok"); definirDestino(null); return;
       }
       if((tRota-=dt)<=0){tRota=.4; recalcular(true);}
       return;
@@ -600,11 +601,13 @@
     const hoteis = M.hoteis.map((h, i) => '<div class="item"><div class="txt"><b>🏨 ' + h.nome + "</b><br><small>" + h.cidade.nome + ' · trampo de manobrista</small></div><button class="botao sec" data-acao="irHotel" data-x="' + i + '">Ir</button></div>').join("");
     abrirPainel("GPS — escolher destino", (destino ? '<div class="item"><div class="txt">Destino atual: <b>' + destino.nome + '</b></div><button class="botao sec" data-acao="limparGps">Cancelar rota</button></div>' : "") +
       '<div class="item"><div class="txt"><b>🛢️ Dismarlub · Troca de óleo</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irOleo">Ir</button></div>'+
+      [M.comercios.farmalar,M.comercios.bras].map(l=>'<div class="item"><div class="txt"><b>'+(l.id==="bras"?"👕 ":"💊 ")+l.nome+'</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irLoja" data-x="'+l.id+'">Ir</button></div>').join("")+
       "<h2>Cidades</h2><div class=\"lista\">" + cid + "</div><h2>Postos</h2><div class=\"lista\">" + postos + "</div><h2>Hotéis</h2><div class=\"lista\">" + hoteis + "</div>");
   }
-  ACOES_PAINEL.irOleo=()=>{
+  ACOES_PAINEL.irOleo=()=>ACOES_PAINEL.irLoja("dismarlub");
+  ACOES_PAINEL.irLoja=id=>{
     if(J.trabalho || manobra)return avisar("Conclua o trabalho antes de mudar a rota.","erro");
-    definirDestino({dismarlub:true}); fecharPainel();
+    definirDestino({comercio:id}); fecharPainel();
   };
   ACOES_PAINEL.irCidade = (id) => { definirDestino({ cidade: M.porId[id] }); fecharPainel(); };
   ACOES_PAINEL.irPosto = (i) => { definirDestino({ posto: M.postos[+i] }); fecharPainel(); };
@@ -1318,7 +1321,7 @@
     $("hDinheiro").textContent = reais(J.dinheiro);
     $("hDinheiro").classList.toggle("negativo", J.dinheiro < 0);
     $("hHora").textContent = hora();
-    $("hLocal").textContent = onde.tipo === "estrada" ? (onde.e.sigla ? onde.e.sigla + " · " : "") + onde.e.nome + (onde.cidade ? " · " + onde.cidade.nome : "") : onde.tipo === "rotatoria" ? "Rotatória de " + onde.cidade.nome : onde.tipo === "posto" ? onde.posto.nome : onde.tipo === "lote" ? onde.lote.nome : onde.tipo === "hotel" ? "🏨 " + onde.hotel.nome : onde.tipo === "rua" || onde.tipo === "calcada" ? onde.rua.nome + " · " + onde.rua.cidade.nome : "Fora da estrada" + (onde.cidade ? " · " + onde.cidade.nome : "");
+    $("hLocal").textContent = onde.tipo==="loja" ? onde.nome : onde.tipo === "estrada" ? (onde.e.sigla ? onde.e.sigla + " · " : "") + onde.e.nome + (onde.cidade ? " · " + onde.cidade.nome : "") : onde.tipo === "rotatoria" ? "Rotatória de " + onde.cidade.nome : onde.tipo === "posto" ? onde.posto.nome : onde.tipo === "lote" ? onde.lote.nome : onde.tipo === "hotel" ? "🏨 " + onde.hotel.nome : onde.tipo === "rua" || onde.tipo === "calcada" ? onde.rua.nome + " · " + onde.rua.cidade.nome : "Fora da estrada" + (onde.cidade ? " · " + onde.cidade.nome : "");
     $("hVel").textContent = Math.round(kmh);
     $("hMarcha").textContent = c.automatico && c.marcha !== "N" && c.marcha !== "R" ? "D" + c.marcha : c.marcha;
     $("hMarcha").style.color = c.marcha === "R" ? "#ff5a5a" : c.marcha === "N" ? "#29d3ff" : "#7dff9a";
@@ -1354,8 +1357,8 @@
     }
     if (!ape && Fisica.ehMoto(c.modeloId)) $("hCam").textContent += c.grau > 0.05 ? " · GRAU" : " · Dose L em movimento para dar grau · Shift+L farol";
     // GPS
-    if(destino?.dismarlub && progresso?.loja){
-      $("hInstrucao").textContent="Av. de Acesso · Entre no box da Dismarlub";
+    if(destino?.comercio && progresso?.loja){
+      $("hInstrucao").textContent="Av. de Acesso · "+(destino.comercio==="dismarlub"?"Entre no box da Dismarlub":destino.nome);
       $("hRotaInfo").textContent=GPS.fmtDist(progresso.falta)+" · Artur Nogueira";
     } else if (destino && progresso) {
       const ins = GPS.instrucao(progresso, destino.nome);

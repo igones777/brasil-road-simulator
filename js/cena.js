@@ -40,6 +40,114 @@
     return texVelocidade[v];
   }
 
+  // Fachadas da Avenida de Acesso. O eixo +Z local aponta para a calçada.
+  function criarVitrine(l){
+    const farmacia=l.id==="farmalar", w=l.comp,h=l.alt;
+    const g=new T.Group(), partes=new Map();
+    g.name=l.nome; g.position.set(l.x,0,l.z);g.rotation.y=-l.ang;
+    const tinta=farmacia?0xe6dbc8:0xb52825, inox=0xc6ced3, luz=0xfff7d9;
+    function p(c,x,y,z,a,b,d,r=0){
+      if(!partes.has(c))partes.set(c,[]);
+      partes.get(c).push(caixaGeo(a,b,d,x,y,z,r));
+    }
+    function painel(x,y,z,a,b,desenhar){
+      const map=texturaCanvas(1536,Math.round(1536*b/a),desenhar);
+      const o=new T.Mesh(new T.PlaneGeometry(a,b),new T.MeshBasicMaterial({map,toneMapped:false}));
+      o.position.set(x,y,z);g.add(o);
+    }
+    p(tinta,0,h/2,-1,w,h,7);
+    p(0xb7aea2,0,.032,8.9,w,.054,8.8);
+    p(0xe5dfca,0,.085,3.52,w,.12,2.2);
+    p(farmacia?0xffefbb:0x222a39,0,2,2.54,w-.2,4,.06);
+    const n=farmacia?4:5;
+    for(let i=0;i<=n;i++)p(0xffca20,(i-n/2)*(w-.5)/n,.065,8,.076,.01,6);
+    for(const k of [-1,1]){
+      p(tinta,k*(w/2-.19),h/2,3.55,.38,h,2.25);
+      p(inox,k*(w/2-1.9),1.96,4.5,.055,3.8,.09);
+      p(inox,k*1.28,1.96,4.5,.08,3.8,.12);
+      p(0xeeeeee,k*.15,1.42,4.58,.04,.63,.045);
+    }
+    p(inox,0,.17,4.5,w,.11,.12);
+    p(inox,0,3.76,4.5,w,.12,.12);
+    p(tinta,0,(h+3.8)/2,3.7,w,h-3.8,2.7);
+    for(const x of [-4,0,4])p(luz,x,3.72,3.8,1.3,.055,.5);
+    if(farmacia){
+      p(tinta,0,6.79,.5,9.6,1,7.8);
+      p(0xfff8e9,0,6.7,4.42,7.9,.63,.07);
+      p(tinta,0,3.97,4.7,w,.33,2.5);
+      p(tinta,-6.28,2.02,5.1,.4,4,1.7);
+      for(const k of [-1,1]){
+        for(let i=0;i<6;i++){
+          p(0xf9f1d3,k*3.72,.42+i*.47,3.15,4.12,.085,.75);
+          for(let j=0;j<15;j++)p([0x30929e,0xfdce38,0xd74e43,0xf7f5ee,0x86b578][(j*3+i)%5],
+            k*3.72-1.85+j*.26,.66+i*.47,3.24,.21,.32,.28);
+        }
+      }
+      p(0xffffff,0,.69,3.25,2.62,1.04,.73);
+      p(0x2a5688,0,.8,3.63,2.62,.18,.04);
+      p(0x2c3543,.57,1.48,3.12,.68,.46,.1);
+      p(0xffffff,-2.26,1.51,4.55,7.9,.14,.02);
+      painel(0,5.18,5.97,w,2.22,(c,W,H)=>{
+        c.fillStyle="#e6dbcd";c.fillRect(0,0,W,H);
+        c.strokeStyle="#d8cbb9";c.lineWidth=2;
+        for(let y=0;y<H;y+=18)for(let x=-(y%36?35:0);x<W;x+=70)c.strokeRect(x,y,70,18);
+        c.fillStyle="#253c80";c.beginPath();c.roundRect(191,30,163,158,19);c.fill();
+        c.fillStyle="white";c.beginPath();c.moveTo(193,92);c.lineTo(272,47);c.lineTo(352,92);c.lineTo(352,177);c.lineTo(193,177);c.fill();
+        c.fillStyle="#ec4a55";c.beginPath();c.moveTo(193,106);c.lineTo(272,61);c.lineTo(352,106);c.lineTo(352,181);c.lineTo(193,181);c.fill();
+        c.fillStyle="white";c.fillRect(259,96,28,68);c.fillRect(239,116,68,28);
+        c.shadowColor="#82776d";c.shadowBlur=6;c.shadowOffsetY=5;
+        c.fillStyle="#223b87";c.font="bold 202px Arial";c.fillText("Farmalar",374,182);
+        c.shadowBlur=c.shadowOffsetY=0;c.fillStyle="#fffdf4";c.fillRect(0,H-55,W,55);
+        c.fillStyle="#30343f";c.font="bold 36px Arial";c.fillText("FARMÁCIA   •   ARTUR NOGUEIRA",192,H-14);c.fillText("UNIDADE  2",1280,H-14);
+      });
+    }else{
+      p(0x821d21,0,h+.08,0,w+.24,.19,9.6);
+      p(tinta,0,h+.33,0,5.2,.4,9);
+      for(const k of [-1,1])p(tinta,k*2.57,2.7,4.57,.55,5.4,.51);
+      const roupas=[0xefeee6,0xc31c2f,0x3abdb1,0x314270,0xf3a958];
+      for(let i=0;i<7;i++){
+        const x=(i-3)*2.1;
+        if(!x)continue;
+        p(inox,x,2.54,3.08,1.8,.05,.12);
+        for(let j=0;j<8;j++)p(roupas[(i+j)%5],x-.78+j*.22,1.74,3.08,.17,1.49,.43);
+      }
+      for(const [x,cor] of [[-6.3,0xfff2d7],[-4.6,0xb41120],[-1.8,0xfefefe],[1.8,0x19a898],[5,0x304d8b]]){
+        const cab=new T.Mesh(new T.SphereGeometry(.205,12,8),new T.MeshStandardMaterial({color:0xfff9f0}));
+        cab.scale.y=1.32;cab.position.set(x,2.23,4);g.add(cab);
+        p(cor,x,1.55,4,.66,.93,.38);p(inox,x,.2,4,.87,.1,.67);
+        for(const k of [-1,1]){
+          p(0x253146,x+k*.17,.69,4,.27,.98,.35);
+          p(cor,x+k*.42,1.78,4,.23,.44,.31,k*.29);
+          p(0xfff6ea,x+k*.47,1.38,4,.145,.59,.19,k*.06);
+        }
+      }
+      painel(0,6.44,5.08,w-.4,2.08,(c,W,H)=>{
+        c.fillStyle="#861925";c.fillRect(0,0,W,H);c.fillStyle="#c13530";c.fillRect(5,6,W-10,H-12);
+        c.textAlign="center";c.fillStyle="#fff2cc";c.beginPath();c.arc(128,102,85,0,Math.PI*2);c.fill();
+        c.fillStyle="#a31925";c.font="italic 900 83px Arial";c.fillText("AB",128,130);
+        c.shadowColor="#531522";c.shadowOffsetY=5;c.fillStyle="#ffdf36";c.font="italic 900 88px Arial";c.fillText("ATACADÃO DO BRÁS",835,86);
+        c.font="italic 900 56px Arial";c.fillText("DIRETO DO BRÁS - SP",835,148);
+        c.shadowOffsetY=0;c.fillStyle="white";c.font="31px Arial";c.fillText("Atacado e Varejo  •  Loja da Fábrica",835,188);
+      });
+      painel(0,4.52,5.08,w-.6,1.32,(c,W,H)=>{
+        for(let i=0;i<12;i++){
+          c.fillStyle="#ece4d8";c.fillRect(128*i+2,0,124,H);
+          c.fillStyle=["#a12735","#253b59","#138991","#edab35"][i%4];
+          c.save();c.translate(128*i+64,9);c.beginPath();
+          for(const [x,y] of [[-17,4],[-49,21],[-34,48],[-24,40],[-24,101],[24,101],[24,40],[34,48],[49,21],[17,4],[0,20]])c.lineTo(x,y);
+          c.fill();c.restore();
+        }
+      });
+    }
+    const vidro=new T.Mesh(new T.PlaneGeometry(w-.65,3.5),new T.MeshBasicMaterial({color:0xa4d5f4,transparent:true,opacity:.15,depthWrite:false}));
+    vidro.position.set(0,1.96,4.53);g.add(vidro);
+    for(const [color,geos] of partes){
+      const m=new T.Mesh(fundir(geos),new T.MeshStandardMaterial({color}));
+      m.castShadow=m.receiveShadow=true;g.add(m);
+    }
+    return g;
+  }
+
   function criarDismarlub(l){
     const grupo=new T.Group(), lotes=new Map();
     grupo.name="Dismarlub";
@@ -352,6 +460,7 @@
     mundo.add(criarDismarlub(M.dismarlub));
     const moinhos = [];
     for (const em of M.empresas) {
+      if(em.vitrine){mundo.add(criarVitrine(em));continue;}
       const b = em.predio;
       const corpo = new T.Mesh(new T.BoxGeometry(b.comp, b.alt, b.larg), new T.MeshStandardMaterial({ color: em.cor, roughness: 0.75 }));
       corpo.position.set(b.x, b.alt / 2, b.z); corpo.rotation.y = -b.ang; corpo.castShadow = true; corpo.receiveShadow = true; mundo.add(corpo);
@@ -1142,5 +1251,5 @@
     };
   }
 
-  global.Cena = { criar, criarDismarlub };
+  global.Cena = { criar, criarVitrine, criarDismarlub };
 })(window);

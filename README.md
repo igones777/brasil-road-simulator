@@ -242,3 +242,11 @@ A receita entra no caixa por trabalho ou evento concluído. Dispense o motorista
 No GPS, escolha **Dismarlub · Troca de óleo**. A loja fica a cerca de 200 metros da rotatória na Avenida de Acesso. Entre no box à direita das vitrines, pare, desligue o motor e use o comando de interação indicado na tela.
 
 No jogo, a troca de óleo e filtro custa R$ 55 para motos, R$ 159 para carros ou R$ 390 para caminhões. A economia de combustível de 5% dura 5.000 km e fica registrada por veículo.
+
+## Farmalar e Atacadão do Brás
+
+Na Avenida de Acesso de Artur Nogueira, siga da rotatória em direção ao bairro. Depois da Dismarlub, a Farmalar Unidade 2 fica à esquerda e o Atacadão do Brás à direita, mais adiante. Selecione a loja pelo GPS, estacione e aperte Enter a pé junto à porta para visitar o interior. Esc sai da loja.
+
+| Farmalar · Unidade 2 | Atacadão do Brás |
+| --- | --- |
+| ![Fachada da Farmalar](docs/farmalar.png) | ![Fachada do Atacadão](docs/bras.png) |

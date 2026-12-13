@@ -681,8 +681,27 @@
       caixa({...local(u,v),comp,larg,tipo:"empresa",invisivel:true});
     }
 
+    // Vitrines e estacionamentos nos lotes livres da avenida, sem mudar a semente.
+    M.comercios={dismarlub:loja};
+    for(const [id,nome,cat,s,lado,comp,alt,fundo] of [
+      ["farmalar","Farmalar · Unidade 2","farmacia",387,-1,13,6.4,"#243977"],
+      ["bras","Atacadão do Brás","loja",516,1,16,7.6,"#b12526"]
+    ]){
+      const ang=loja.ang+(lado>0?Math.PI:0);
+      const rx=avenida.nx*lado,rz=avenida.nz*lado;
+      const ponto=d=>({x:avenida.x0+avenida.tx*s+rx*d,z:avenida.z0+avenida.tz*s+rz*d,ang});
+      const predio=caixa({...ponto(20.5),tipo:"empresa",comp,larg:9,alt});
+      const em={...predio,id,nome,cat,rua:avenida,cidade:avenida.cidade,s,lado,rx,rz,fundo,predio,
+        vitrine:true,box:{...ponto(11.6),comp,larg:8.8}};
+      M.empresas.push(em);
+      M.comercios[id]=em;
+    }
+
     // ---------- pontos para saber onde o carro está ----------
     M.ondeEsta = function (x, z) {
+      for(const em of [M.comercios.farmalar,M.comercios.bras]){
+        if(Fisica.pontoNaCaixa(x,z,em.box))return {tipo:"loja",nome:em.nome,cidade:em.cidade,asfalto:true};
+      }
       if(Fisica.pontoNaCaixa(x,z,loja.patio))return {tipo:"dismarlub",cidade:loja.cidade,asfalto:true};
       const c = M.cidadeEm(x, z, R_ROT + 2);
       if (c) return { tipo: "rotatoria", cidade: c, asfalto: true };

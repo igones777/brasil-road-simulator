@@ -52,6 +52,8 @@
       if (dist[destino.cidade.id] !== undefined) melhor = { custo: dist[destino.cidade.id], no: destino.cidade.id, ultimo: null };
     } else {
       for (const [no, sFinal, dir] of [[destino.e.A.id, destino.s, 1], [destino.e.B.id, destino.e.L - destino.s, -1]]) {
+        // A avenida começa na rotatória e acaba no bairro. Só a ponta A é acesso.
+        if (destino.e.acessoRodovia && dir===-1) continue;
         if (dist[no] === undefined) continue;
         const custo = dist[no] + sFinal + R / 2;
         if (!melhor || custo < melhor.custo) melhor = { custo, no, ultimo: { e: destino.e, dir } };
