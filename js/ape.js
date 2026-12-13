@@ -21,6 +21,7 @@
   // perto o bastante para entrar? (até ~2,8 m da lataria)
   function pertoDoVeiculo(pe, c) {
     const S = Fisica.ficha(c);
+    if(S.articulacao)return Fisica.corpos(c).some(b=>Fisica.pontoNaCaixa(pe.x,pe.z,b,2.2));
     const dx = pe.x - c.x, dz = pe.z - c.z;
     const lx = dx * Math.cos(c.ang) + dz * Math.sin(c.ang), lz = -dx * Math.sin(c.ang) + dz * Math.cos(c.ang);
     return Math.abs(lx) < S.comp / 2 + 2.2 && Math.abs(lz) < S.larg / 2 + 2.2;

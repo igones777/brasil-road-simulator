@@ -22,7 +22,18 @@ with sync_playwright() as p:
             painel.definirMotorista(embarcado,interna);
             if(motorista.visible!==esperado)throw Error(id+" motorista na câmera errada");
           }
-          if(id==="gigante" && v.rodas.length!==12)throw Error("Eixos incompletos");
+          if(id==="gigante"){
+            if(v.rodas.length!==12 || painel.camRe.parent!==v.carreta)throw Error("Carreta incompleta");
+            c.x=c.z=c.ang=0;
+            c.dobra=.92;
+            v.engate.rotation.y=-c.dobra;
+            const pos=i=>v.rodas[i].getWorldPosition(new THREE.Vector3());
+            const centro=pos(8).lerp(pos(9),.5);
+            const b=Fisica.corpos(c)[1];
+            const local=Fisica.paraLocal(centro.x,centro.z,b);
+            if(Math.abs(local.lz)>1e-6 || Math.abs(local.lx+4.11)>1e-6)throw Error("Eixo fora do baú");
+            if(Math.abs(pos(0).x-7.1)>1e-6)throw Error("Cavalo girou com a carreta");
+          }
         }
         for(const marcha of ["1","R","N"]){
           c.marcha=marcha;

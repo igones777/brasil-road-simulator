@@ -44,7 +44,7 @@ O minimapa continua disponível em todos os carros.
 Caminhões e fretes
 ------------------
 Escolha um 3/4 (3 t), Toco (7 t), Truck (13 t) ou Gigante 540 Baú (30 t) na Garagem 3D. Abasteça com diesel S10.
-O Gigante tem seis eixos e 16,8 m de comprimento. O baú é fixo. Use as câmeras 4 e 5 para manobrar.
+O Gigante tem seis eixos e 16,8 m de comprimento. A carreta articula até 75°. Na ré, manobre devagar e avance para alinhar se fechar demais. Use as câmeras 4 e 5 para manobrar.
 Abra Trabalhos pelo celular (Tab) ou use U no perfil WASD. Em Artur Nogueira, a primeira oferta leva cana a Cosmópolis.
 Siga o GPS, alinhe o caminhão inteiro na doca amarela e puxe o freio de mão. Aguarde a confirmação e repita na entrega.
 Com carga, comece a frear mais cedo. Use 1 para dirigir da cabine.

@@ -666,6 +666,7 @@
         }
         o.grupo.position.set(m.x, 0, m.z);
         o.grupo.rotation.y = -m.ang;
+        if(o.engate)o.engate.rotation.y=-(m.dobra||0);
         o.rodas.forEach((r) => (r.rotation.z = -(m.andou || 0) / 0.33));
         if (o.pivos) o.pivos.forEach((pv) => (pv.rotation.y = -(m.direcao || 0)));
         if (o.moto) {
@@ -825,6 +826,7 @@
       farol.target.position.set(25, -1.2, 0);
       luzRe.position.set(-p.L / 2 - 0.4, 0.8, 0);
       jogador.grupo.add(farol, farol.target, luzRe, camInterna, camCapo, camPara);
+      if(jogador.engate)jogador.carreta.add(luzRe);
       camInterna.position.copy(cockpit.olho);
       if (jogador.moto) camCapo.position.set(p.gb[0] + 0.1, p.gb[1] + 0.12, 0);
       else camCapo.position.set(p.carga?p.L/2+.1:Math.min(0.4, p.xPB - 0.1), p.capo + 0.35, 0);
@@ -895,7 +897,8 @@
       jogador.grupo.position.set(c.x, 0, c.z);
       jogador.grupo.rotation.order = "YZX";          // vira (y), depois arfagem (z) e rolagem (x) no próprio eixo do carro
       jogador.grupo.rotation.y = -c.ang;
-      if (!jogador.moto) { jogador.grupo.rotation.z = c.arfagem || 0; jogador.grupo.rotation.x = c.rolagem || 0; }
+      if(jogador.engate) jogador.engate.rotation.y=-c.dobra;
+      else if (!jogador.moto) { jogador.grupo.rotation.z = c.arfagem || 0; jogador.grupo.rotation.x = c.rolagem || 0; }
       // moto deita na curva: tan(inclinação) = aceleração lateral / g
       if (jogador.moto) {
         const lat = (c.v * c.v / S.entreEixos) * Math.tan(c.direcao) * (c.derrapando ? 0.7 : 1);
@@ -914,7 +917,7 @@
         }
       }
       jogador.pivos.forEach((pv) => (pv.rotation.y = -c.direcao));
-      jogador.rodas.forEach((r) => (r.rotation.z = -c.giroRodas));
+      jogador.rodas.forEach((r,i) => (r.rotation.z = jogador.engate && i>=6 ? -c.giroBau : -c.giroRodas));
       const lz = c.luzes, aceso = lz.farol > 0;
       jogador.mats.lanterna.emissiveIntensity = c.freando ? 3.2 : aceso ? 1.1 : 0.15;
       jogador.mats.re.emissiveIntensity = c.marcha === "R" ? 2.5 : 0;
@@ -982,11 +985,14 @@
         const dist = pesado ? Math.max(12,jogador.perfil.L+2)*(modo==="perto"?1:1.5) : (modo==="perto"?6.5:12);
         const base = pesado ? .41 : modo === "perto" ? 0.3 : 0.38;
         const elev = Math.max(0.03, Math.min(1.3, base - olhar.pitch));
-        const a = c.ang + olhar.yaw + (estado.olharTras ? PI : 0);
-        tmpV.set(c.x - Math.cos(a) * dist * Math.cos(elev), 1.0 + Math.sin(elev) * dist, c.z - Math.sin(a) * dist * Math.cos(elev));
+        // Enquadra o meio do conjunto mesmo quando o baú fecha a curva.
+        const d=jogador.engate?c.dobra:0;
+        const x=c.x+6*(fx-Math.cos(c.ang+d)), z=c.z+6*(fz-Math.sin(c.ang+d));
+        const a = c.ang + d*.5 + olhar.yaw + (estado.olharTras ? PI : 0);
+        tmpV.set(x - Math.cos(a) * dist * Math.cos(elev), 1.0 + Math.sin(elev) * dist, z - Math.sin(a) * dist * Math.cos(elev));
         if (!iniciouFora) { cam.position.copy(tmpV); iniciouFora = true; }
         cam.position.lerp(tmpV, 1 - Math.exp(-dt * 7));
-        alvo.set(c.x + fx * 2, 1.0, c.z + fz * 2);
+        alvo.set(x + fx * 2, 1.0, z + fz * 2);
         cam.lookAt(alvo);
       } else iniciouFora = false;
       if (modo === "aerea") {

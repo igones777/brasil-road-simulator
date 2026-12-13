@@ -366,7 +366,7 @@
   for(const [id,nome,comp,larg,entreEixos,peso,capacidade,corPadrao,potencia] of [
     ["carga34","Paulista 3/4",6.1,2.15,3.4,3200,3,"#237b9e","160 cv"],
     ["toco","Estradeiro Toco",7.65,2.36,4.6,5200,7,"#ce422b","240 cv"],
-    ["gigante","Gigante 540 Baú",16.8,2.58,6.35,14700,30,"#ffcf18","540 cv"],
+    ["gigante","Gigante 540 Baú",16.8,2.58,3.46,14700,30,"#ffcf18","540 cv"],
     ["truck","Canavieiro Truck",9,2.45,5.45,7600,13,"#e8af24","330 cv"]
   ]){
     const relacoes={R:{vmax:16/3.6,forca:2.4}};
@@ -468,7 +468,7 @@
   function criarCarro(ini) {
     const id = CARROS[ini.modelo] ? ini.modelo : "hatch", S = CARROS[id];
     return {
-      modeloId: id,
+      modeloId: id, dobra:S.articulacao?limitarDobra(ini.dobra):0, giroBau:0,
       x: ini.x, z: ini.z, ang: ini.ang, v: 0, direcao: 0, grau: 0,
       marcha: ini.marcha || "N",
       freioMao: ini.freioMao !== undefined ? ini.freioMao : true,
@@ -487,6 +487,24 @@
     };
   }
 
+  // Origem do modelo preservada para as partidas antigas. A quinta roda
+  // fica no centro do tandem do cavalo. Distâncias em metros.
+  const articulacao = CARROS.gigante.articulacao = {
+    pino: 3.64, eixo: 9.44, frenteBau: 5.02, limite: 75 * PI / 180
+  };
+  function limitarDobra(a) {
+    return Math.max(-articulacao.limite, Math.min(articulacao.limite, Number.isFinite(a) ? a : 0));
+  }
+  function corpos(c) {
+    const S=CARROS[c.modeloId || c.modelo];
+    const caixa=(x,z,ang,comp)=>({x,z,ang,comp,larg:S.larg,v:c.v});
+    if(!S.articulacao) return [caixa(c.x,c.z,c.ang,S.comp)];
+    const {pino,frenteBau}=S.articulacao, fr=S.comp/2;
+    const a=c.ang+limitarDobra(c.dobra), fx=Math.cos(c.ang), fz=Math.sin(c.ang);
+    const centro=fr-3.1, recuo=pino+(fr-frenteBau)/2;
+    return [caixa(c.x+centro*fx,c.z+centro*fz,c.ang,6.2),
+      caixa(c.x+pino*fx-recuo*Math.cos(a),c.z+pino*fz-recuo*Math.sin(a),a,fr+frenteBau)];
+  }
   const ficha = (c) => CARROS[c.modeloId];
 
   // ---------- câmbio (tecla de subir / reduzir / ré) ----------
@@ -742,7 +760,19 @@
     const lateral = Math.abs(c.v * giro);
     c.derrapando = lateral > limiteCurva;
     if (c.derrapando) giro *= limiteCurva / lateral;           // sai de frente: o carro não vira tudo
-    const meio = S.entreEixos / 2;
+    if(S.articulacao && dt>0){
+      // No batente, impeça a cabine de atravessar o baú. Na ré, freie
+      // somente se a manobra fechar ainda mais o ângulo.
+      const {limite,eixo}=S.articulacao;
+      const livre=c.dobra-c.v*dt*Math.sin(c.dobra)/eixo;
+      if(Math.abs(livre-giro*dt)>limite){
+        if(c.v<0){ c.v=0; giro=0; }
+        else giro=(livre-limitarDobra(livre-giro*dt))/dt;
+      }
+    }
+    // O eixo traseiro guia o cavalo. O centro original fica atrás do engate.
+    const meio = S.articulacao ? -S.articulacao.pino : S.entreEixos / 2;
+    const anterior=c.ang;
     let fx = Math.cos(c.ang), fz = Math.sin(c.ang);
     const rx = c.x - fx * meio + fx * c.v * dt, rz = c.z - fz * meio + fz * c.v * dt;
     c.ang = normalizarAng(c.ang + giro * dt);
@@ -761,6 +791,15 @@
       const atrito = Math.exp(-4.5 * dt);
       c.empX *= atrito; c.empZ *= atrito;
       if (Math.hypot(c.empX, c.empZ) < 0.05) c.empX = c.empZ = 0;
+    }
+
+    if(S.articulacao){
+      // Projeta o eixo da carreta na direção do novo engate. Deslocamento
+      // assinado: em ré a diferença cresce até o batente da quinta roda.
+      const ds=c.v*dt, d=c.dobra, eixo=S.articulacao.eixo;
+      const delta=Math.atan2(-ds*Math.sin(d),eixo+ds*Math.cos(d));
+      c.dobra=limitarDobra(normalizarAng(anterior-c.ang+d+delta));
+      c.giroBau+=ds*Math.cos(d+delta/2)/S.raioRoda;
     }
 
     // --- suspensão: mergulha na freada, agacha na arrancada, inclina para fora na curva ---
@@ -810,7 +849,20 @@
 
   // Resolve as colisões do carro do jogador. moveis = carros do trânsito/online {x,z,ang,comp,larg}
   function colisoes(c, colisor, moveis, relogio, ultimaBatida) {
-    const S = ficha(c), ev = [];
+    if(!ficha(c).articulacao) return colidirCorpo(c,ficha(c),colisor,moveis,relogio,ultimaBatida);
+    const eventos=[];
+    for(let i=0;i<2;i++){
+      const parte=corpos(c)[i], x=parte.x, z=parte.z;
+      const local={...c,...parte};
+      eventos.push(...colidirCorpo(local,parte,colisor,moveis,relogio,ultimaBatida));
+      // Uma correção de penetração desloca o conjunto sem soltar o pino.
+      c.x+=local.x-x; c.z+=local.z-z;
+      for(const k of ["v","dano","batidas","giroImpacto","empX","empZ"]) c[k]=local[k];
+    }
+    return eventos;
+  }
+  function colidirCorpo(c,S,colisor,moveis,relogio,ultimaBatida){
+    const ev = [];
     let A = cantos(c.x, c.z, c.ang, S.comp, S.larg);
     // px/pz: centro do que bateu (para saber de que lado veio o golpe e girar o carro)
     const resolver = (m, chave, tipo, px, pz, outro) => {
@@ -850,11 +902,13 @@
     };
     for (const o of colisor.vizinhos(c.x, c.z)) {
       if (o.circulo) {
-        const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), lim = o.r + S.larg / 2;
+        const eixo=Math.max(0,(S.comp-S.larg)/2);
+        const t=c.modeloId==="gigante"?Math.max(-eixo,Math.min(eixo,paraLocal(o.x,o.z,c).lx)):0;
+        const dx = c.x+t*Math.cos(c.ang)-o.x, dz = c.z+t*Math.sin(c.ang)-o.z, d = Math.hypot(dx, dz), lim = o.r + S.larg / 2;
         if (d >= lim || d === 0) continue;
         resolver({ nx: dx / d, nz: dz / d, prof: lim - d }, o.id, o.tipo || "obstaculo", o.x, o.z);
       } else {
-        const dx = o.x - c.x, dz = o.z - c.z, r = Math.hypot(o.comp, o.larg) / 2 + 3;
+        const dx = o.x - c.x, dz = o.z - c.z, r = Math.hypot(o.comp, o.larg) / 2 + Math.hypot(S.comp,S.larg)/2;
         if (dx * dx + dz * dz > r * r) continue;
         const m = sat(A, o.cantos);
         if (m) resolver(m, o.id, o.tipo || "obstaculo", c.x - m.nx * S.comp * 0.4, c.z - m.nz * S.comp * 0.4);
@@ -862,7 +916,7 @@
     }
     for (const mv of moveis) {
       const dx = mv.x - c.x, dz = mv.z - c.z;
-      if (dx * dx + dz * dz > 100) continue;
+      if (dx * dx + dz * dz > ((Math.hypot(S.comp,S.larg)+Math.hypot(mv.comp,mv.larg))/2)**2) continue;
       const m = sat(A, cantos(mv.x, mv.z, mv.ang, mv.comp, mv.larg));
       if (!m) continue;
       if (mv.tipo === "pedestre" || mv.tipo === "bike") {
@@ -889,17 +943,15 @@
 
   // O carro está dentro de uma vaga {x,z,ang,comp,larg}, alinhado (qualquer sentido)?
   function naVaga(c, vaga) {
-    const S = ficha(c);
-    const A = cantos(c.x, c.z, c.ang, S.comp, S.larg);
-    const dentro = A.every((p) => pontoNaCaixa(p.x, p.z, vaga, 0.05));
-    const dif = Math.abs(normalizarAng(c.ang - vaga.ang));
-    const erro = Math.min(dif, PI - dif);
+    const partes=corpos(c);
+    const dentro=partes.every(b=>cantos(b.x,b.z,b.ang,b.comp,b.larg).every(p=>pontoNaCaixa(p.x,p.z,vaga,.05)));
+    const erro=Math.max(...partes.map(b=>Math.abs(normalizarAng(2*(b.ang-vaga.ang)))/2));
     return { dentro, alinhado: erro < 0.2, dist: Math.hypot(c.x - vaga.x, c.z - vaga.z), ok: dentro && erro < 0.2 };
   }
 
   global.Fisica = {
     CARROS, MOTOR, TRACAO, FATOR_TRACAO, ehMoto, normalizarAng, cantos, sat, paraLocal, pontoNaCaixa, torque, nomeMarcha,
     criarCarro, ficha, atualizarCarro, subirMarcha, reduzirMarcha, engatarRe, alternarFreioMao, ignicao,
-    criarColisor, colisoes, naVaga,
+    criarColisor, colisoes, naVaga, corpos,
   };
 })(typeof window !== "undefined" ? window : globalThis);

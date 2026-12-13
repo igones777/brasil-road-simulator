@@ -628,18 +628,26 @@
     const chassi=[caixaGeo(L-.18,.34,W-.55,0,.73,0),caixaGeo(.14,.32,W,fr,.66,0),
       caixaGeo(.06,.59,W*.56,fr+.015,1.31,0),caixaGeo(len,.16,W,-1.19,1.08,0)];
     const vidro=[caixaGeo(.035,1.05,W-.15,fr-.16,2.35,0,.13)], metal=[],luzes=[],tras=[],re=[],cana=[],caixas=[];
-    const bau=id==="gigante";
+    const bau=id==="gigante", estrutura=[],frisos=[],paredes=[];
     if(bau){
+      // Chassi do cavalo termina atrás do tandem. O assoalho gira com o baú.
+      chassi[0]=caixaGeo(6.1,.34,W-.55,fr-3.1,.73,0);
+      chassi.pop();
+      chassi.push(caixaGeo(.95,.14,.9,Fisica.CARROS[id].articulacao.pino,.94,0));
+      estrutura.push(caixaGeo(L-3.38,.16,W,tr+(L-3.38)/2,1.08,0),
+        caixaGeo(10.45,.34,W-.6,tr+5.25,.73,0));
       // Faixas da grade, defletor e para-choque.
       cabine.push(caixaGeo(.18,.27,W+.02,fr+.045,.58,0));
       chassi.push(caixaGeo(.06,.27,1.65,fr+.04,1.59,0),caixaGeo(.05,.13,1.42,fr+.15,.57,0));
       metal.push(caixaGeo(.07,.115,1.55,fr+.09,1.58,0),caixaGeo(.04,.20,.17,fr+.15,1.58,0));
       const comprimento=L-3.38, centroBau=tr+comprimento/2;
-      cabine.push(caixaGeo(comprimento,2.94,W-.06,centroBau,2.64,0),
+      paredes.push(caixaGeo(comprimento,2.94,W-.06,centroBau,2.64,0));
+      cabine.push(
         caixaGeo(2.27,.59,W,centro-.08,3.33,0),caixaGeo(2.04,.32,W-.16,centro-.2,3.75,0),
         caixaGeo(1.7,.14,W-.25,centro-.35,3.96,0),caixaGeo(.55,2.79,W-.04,fr-2.49,2.18,0),
         caixaGeo(.29,.22,W,fr-.08,.49,0));
-      chassi.push(caixaGeo(.42,.1,W+.06,fr-.09,2.92,0),caixaGeo(.065,2.83,.035,tr,2.64,0));
+      chassi.push(caixaGeo(.42,.1,W+.06,fr-.09,2.92,0));
+      estrutura.push(caixaGeo(.065,2.83,.035,tr,2.64,0));
       for(const lado of [-1,1]){
         const z=lado*W/2;
         chassi.push(caixaGeo(.29,.08,.05,fr-1.67,1.6,z),
@@ -651,13 +659,13 @@
           const a=i*Math.PI/8;
           chassi.push(caixaGeo(.243,.115,.115,fr-1.3+.59*Math.cos(a),.46+.59*Math.sin(a),z,a-Math.PI/2));
         }
-        for(const y of [1.21,4.07])metal.push(caixaGeo(comprimento,.078,.055,centroBau,y,z));
-        for(const x of [tr+.04,fr-3.42])metal.push(caixaGeo(.085,2.94,.052,x,2.64,z));
-        for(let i=0;i<24;i++)metal.push(caixaGeo(.026,2.8,.019,tr+.35+i*.55,2.64,z-lado*.025));
-        for(const y of [.47,.83])metal.push(caixaGeo(4.85,.095,.11,-.57,y,z-lado*.12));
-        for(const h of [1.35,3.9])metal.push(caixaGeo(.08,.06,W/2-.12,tr-.04,h,z*.5));
-        for(const k of [.25,.78])metal.push(caixaGeo(.08,2.76,.068,tr-.055,2.64,z*k));
-        chassi.push(caixaGeo(7.9,.53,.046,centroBau-.2,2.72,z),
+        for(const y of [1.21,4.07])frisos.push(caixaGeo(comprimento,.078,.055,centroBau,y,z));
+        for(const x of [tr+.04,fr-3.42])frisos.push(caixaGeo(.085,2.94,.052,x,2.64,z));
+        for(let i=0;i<24;i++)frisos.push(caixaGeo(.026,2.8,.019,tr+.35+i*.55,2.64,z-lado*.025));
+        for(const y of [.47,.83])frisos.push(caixaGeo(4.2,.095,.11,-1.1,y,z-lado*.12));
+        for(const h of [1.35,3.9])frisos.push(caixaGeo(.08,.06,W/2-.12,tr-.04,h,z*.5));
+        for(const k of [.25,.78])frisos.push(caixaGeo(.08,2.76,.068,tr-.055,2.64,z*k));
+        estrutura.push(caixaGeo(7.9,.53,.046,centroBau-.2,2.72,z),
           caixaGeo(2.43,.14,.055,centroBau+4.82,2.22,z,-.44),
           caixaGeo(2.43,.14,.055,centroBau-4.82,3.22,z,-.44));
         metal.push(caixaGeo(.17,.065,.49,fr+.021,.82,lado*.96));
@@ -669,9 +677,11 @@
       const z=l*(W/2-.04);
       cabine.push(caixaGeo(2.25,.65,.085,centro,1.51,z),caixaGeo(.13,1.18,.085,fr-.16,2.34,z,.13),caixaGeo(.48,1.17,.085,fr-2,2.36,z));
       vidro.push(caixaGeo(1.61,1.12,.025,fr-.98,2.36,z));
-      chassi.push(caixaGeo(.14,.38,.19,fr+.12,2.17,l*(W/2+.15)),caixaGeo(.36,.05,.38,fr-.035,2.34,l*W/2),
+      chassi.push(caixaGeo(.14,.38,.19,fr+.12,2.17,l*(W/2+.15)),caixaGeo(.36,.05,.38,fr-.035,2.34,l*W/2));
+      (bau?estrutura:chassi).push(
         caixaGeo(.08,.3,.72,tr+.07,.88,l*.67));
-      metal.push(caixaGeo(1.2,.38,.32,.15,.67,z-l*.19),caixaGeo(.68,.09,.27,fr-.39,.51,z));
+      (bau?frisos:metal).push(caixaGeo(1.2,.38,.32,.15,.67,z-l*.19));
+      metal.push(caixaGeo(.68,.09,.27,fr-.39,.51,z));
       luzes.push(caixaGeo(.08,.21,.38,fr+.03,.97,z-l*.25));
       tras.push(caixaGeo(.085,.17,.36,tr+.015,.9,z-l*.28));
       re.push(caixaGeo(.09,.17,.12,tr+.015,.9,z-l*.53));
@@ -686,6 +696,7 @@
     for(let i=0;i<n;i++)for(let k=0;k<2;k++)caixas.push(caixaGeo((len-.22)/n,.63,W-.22,tr+.15+(i+.5)*len/n,1.49+k*.67,0));
     return {pintura:fundir(cabine),vidro:fundir(vidro),escuro:fundir(chassi),cromo:fundir(metal),
       farol:fundir(luzes),lanterna:fundir(tras),re:fundir(re),cana:fundir(cana),caixas:fundir(caixas),
+      semirreboque:bau?{paredes:fundir(paredes),metal:fundir(frisos),estrutura:fundir(estrutura)}:null,
       rodas:bau?[[fr-1.3],[fr-4.15],[fr-5.36],[tr+3.82],[tr+2.6],[tr+1.38]]:id==="truck"?[[fr-1.2],[-1.62],[-2.84]]:[[fr-1.15],[fr-1.15-p.eixo]]};
   }
   const GEO_EXTRA = {};
@@ -778,7 +789,17 @@
       cargaVisual=(tipo)=>{cana.visible=tipo==="cana";caixas.visible=tipo==="caixas";};
     }
     if (G.carga) add(G.carga, mat("bau"));
-    if(modelo==="gigante"){
+    let engate=null, carreta=grupo;
+    if(G.semirreboque){
+      engate=new T.Group();
+      engate.position.x=Fisica.CARROS[modelo].articulacao.pino;
+      grupo.add(engate);
+      carreta=new T.Group();
+      carreta.position.x=-engate.position.x;
+      engate.add(carreta);
+      const b=G.semirreboque;
+      carreta.add(add(b.paredes,pinturaMat),add(b.estrutura,mat("escuro")),add(b.metal,mat("cromado")));
+
       if(!G.logotipo){
         const cv=document.createElement("canvas");cv.width=1024;cv.height=96;
         const ctx=cv.getContext("2d");
@@ -791,6 +812,7 @@
       }
       for(const l of [-1,1]){
         const faixa=add(G.faixa,G.logotipo,false);
+        carreta.add(faixa);
         faixa.rotation.y=l<0?PI:0;
         faixa.position.set(-1.89,2.72,l*(p.W/2+.026));
       }
@@ -798,8 +820,12 @@
     add(G.vidro, mat("vidro"), false);
     add(G.escuro, mat("escuro"));
     add(G.farol, mats.farol, false);
-    add(G.lanterna, mats.lanterna, false);
-    if (G.re) add(G.re, mats.re, false);
+    const traseira=add(G.lanterna, mats.lanterna, false);
+    if(engate)carreta.add(traseira);
+    if (G.re) {
+      const luz=add(G.re,mats.re,false);
+      if(engate)carreta.add(luz);
+    }
     if (G.extraPintura) add(G.extraPintura, pinturaMat);
     if (G.cromo) add(G.cromo, mat("cromado"), false);
     if (G.faixas) add(G.faixas, mat("branco"), false);
@@ -822,9 +848,11 @@
     for (const [lado, m] of [[-1, mats.setaE], [1, mats.setaD]]) {
       add(fundir([
         caixaGeo(0.05, 0.07, 0.12, hl + 0.005, ys - (G.moto ? 0.0 : 0.0), lado * (hw - 0.1)),
-        caixaGeo(0.05, 0.07, 0.12, -hl - 0.005, yt, lado * (hw - 0.1)),
+
         caixaGeo(0.12, 0.05, 0.03, (p.xPB || 0) - 0.05, (p.capo || 1) + 0.03, lado * (hw + 0.13)),
       ]), m, false);
+      const seta=add(caixaGeo(.05,.07,.12,-hl-.005,yt,lado*(hw-.1)),m,false);
+      if(engate)carreta.add(seta);
     }
     // giroflex
     let giro = null;
@@ -846,11 +874,11 @@
         pivo.position.set(x, p.r, lado * (p.W / 2 - (extra ? 0.25 : (p.lr || 0.22) / 2 + 0.02)));
         const r = new T.Mesh(G.roda, matsRoda);
         r.castShadow = true;
-        pivo.add(r); grupo.add(pivo); rodas.push(r);
+        pivo.add(r); (i>=3?carreta:grupo).add(pivo); rodas.push(r);
         if (i === 0) pivos.push(pivo);
       }
     });
-    return { grupo, rodas, pivos, mats, pinturaMat, giro, cargaVisual, perfil: p, modelo, interior, porta };
+    return { grupo, engate, carreta, rodas, pivos, mats, pinturaMat, giro, cargaVisual, perfil: p, modelo, interior, porta };
   }
 
   // -----------------------------------------------------------------

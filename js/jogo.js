@@ -86,7 +86,7 @@
   }
   function montarCarro() {
     const s = J.carro;
-    carro = Fisica.criarCarro({ modelo: s.modelo || "hatch", x: s.x, z: s.z, ang: s.ang, marcha: s.marcha, combustivel: s.combustivel, odometro: s.odometro, dano: s.dano, danoMotor: s.danoMotor, freioMao: s.freioMao, automatico: cfg.op.automatico, assistencia: cfg.op.assistencia });
+    carro = Fisica.criarCarro({ modelo: s.modelo || "hatch", x: s.x, z: s.z, ang: s.ang, dobra:s.dobra, marcha: s.marcha, combustivel: s.combustivel, odometro: s.odometro, dano: s.dano, danoMotor: s.danoMotor, freioMao: s.freioMao, automatico: cfg.op.automatico, assistencia: cfg.op.assistencia });
     carro.contaminado = !!s.contaminado;
     carro.etanol = s.etanol || 0;
     if (s.motorLigado && !carro.contaminado && carro.combustivel > 0) { carro.motorLigado = true; carro.rpm = 850; }
@@ -99,7 +99,7 @@
       return J;
     }
     const c = carro;
-    J.carro = { modelo: c.modeloId, x: c.x, z: c.z, ang: c.ang, marcha: c.marcha, combustivel: c.combustivel, odometro: c.odometro, dano: c.dano, danoMotor: c.danoMotor, freioMao: c.freioMao, motorLigado: c.motorLigado, etanol: c.etanol || 0, contaminado: c.contaminado, luzes: { farol: c.luzes.farol, alto: c.luzes.alto, limpador: c.luzes.limpador } };
+    J.carro = { modelo: c.modeloId, x: c.x, z: c.z, ang: c.ang, dobra:c.dobra, marcha: c.marcha, combustivel: c.combustivel, odometro: c.odometro, dano: c.dano, danoMotor: c.danoMotor, freioMao: c.freioMao, motorLigado: c.motorLigado, etanol: c.etanol || 0, contaminado: c.contaminado, luzes: { farol: c.luzes.farol, alto: c.luzes.alto, limpador: c.luzes.limpador } };
     J.destinoSalvo = salvarDestino(destino);
     return J;
   }
@@ -485,7 +485,7 @@
     const S = Fisica.CARROS[id], g = J.garagem[id] || { combustivel: S.tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false };
     const cor = corOpcional || g.cor || S.corPadrao || J.perfil.cor;
     J.garagem[id] = Object.assign({}, g, { cor });
-    J.carro = Object.assign({}, atual, g, { modelo: id, marcha: "N", motorLigado: false, freioMao: true });
+    J.carro = Object.assign({}, atual, g, { modelo: id, dobra:0, marcha: "N", motorLigado: false, freioMao: true });
     abastecendo = null;
     montarCarro();
     olhar.yaw = olhar.pitch = 0;
@@ -915,7 +915,7 @@
     if (carro.contaminado) { valor += Economia.SERVICOS.limpezaTanque; carro.contaminado = false; carro.combustivel = 0; extra = " + limpeza do tanque"; }
     if (carro.danoMotor >= 100) carro.danoMotor = 90;
     const pa = melhor.paradas[0];
-    Object.assign(carro, { x: pa.x, z: pa.z, ang: pa.ang, v: 0, motorLigado: false, freioMao: true, marcha: "N", direcao: 0 });
+    Object.assign(carro, { x: pa.x, z: pa.z, ang: pa.ang, dobra:0, v: 0, motorLigado: false, freioMao: true, marcha: "N", direcao: 0 });
     if (carro.combustivel < 3) carro.combustivel = 3;
     J.dinheiro -= valor; J.stats.guinchos++;
     avisar("🚛 Guincho levou você até o " + melhor.nome + ": −" + reais(valor) + extra, "multa");
@@ -1298,6 +1298,10 @@
     }
     $("equilibrio").hidden = ape || c.grau < 0.02;
     $("ponteiro").style.left = Math.min(99,c.grau*89)+"%";
+    if(!ape && Fisica.ficha(c).articulacao){
+      const graus=Math.round(Math.abs(c.dobra)*180/Math.PI);
+      $("hCam").textContent+=" · Carreta "+graus+"°"+(graus>=65?" · Avance para alinhar":"");
+    }
     if (!ape && Fisica.ehMoto(c.modeloId)) $("hCam").textContent += c.grau > 0.05 ? " · GRAU" : " · Dose L em movimento para dar grau · Shift+L farol";
     // GPS
     if (destino && progresso) {
@@ -1408,7 +1412,7 @@
         }
         // trânsito, online e colisões
         const quantos = trafego.carga(Math.floor(J.minutos / 60) % 24);
-        trafego.atualizar(dt, ape ? { x: ape.x, z: ape.z, ang: ape.ang, v: ape.v, comp: 0.7, larg: 0.7 } : { x: c.x, z: c.z, ang: c.ang, v: c.v, comp: Fisica.ficha(c).comp, larg: Fisica.ficha(c).larg }, modoTeste && params.has("semTrafego") ? 0 : quantos);
+        trafego.atualizar(dt, ape ? { x: ape.x, z: ape.z, ang: ape.ang, v: ape.v, comp: 0.7, larg: 0.7 } : { x: c.x, z: c.z, ang: c.ang, v: c.v, comp: Fisica.ficha(c).comp, larg: Fisica.ficha(c).larg, partes:Fisica.ficha(c).articulacao?Fisica.corpos(c):null }, modoTeste && params.has("semTrafego") ? 0 : quantos);
         const remotos = rede ? rede.lista() : [];
         gente.atualizar(dt, ape || c, (J.minutos / 60) % 24, trafego.estado.tempo);
         if (ape) {
@@ -1419,7 +1423,7 @@
             frente: seg("peFrente") || !!teclas.ArrowUp, tras: seg("peTras") || !!teclas.ArrowDown, esquerda: seg("peEsq"), direita: seg("peDir"),
             girar: (teclas.ArrowRight ? 1 : 0) - (teclas.ArrowLeft ? 1 : 0), correr: seg("correr"), pular: seg("pular"),
           }, dt, colisor,
-            [Object.assign({ x: c.x, z: c.z, ang: c.ang, v: c.v }, { comp: Fisica.ficha(c).comp, larg: Fisica.ficha(c).larg })].concat(trafego.carros, estacionadosHotel(), rede ? rede.lista() : []), relogio);
+            Fisica.corpos(c).concat(trafego.carros, estacionadosHotel(), rede ? rede.lista() : []), relogio);
           if (ape.cam === 0 && ape.v < 0.1) ape.ang = ape.camAng;             // em 1ª pessoa o corpo acompanha o olhar
           if (ape.y === 0 && !ape.caido) { const passo = Math.floor(ape.andou / (ape.v > 3 ? 1.25 : 0.75)); if (passo !== ape.ultimoPasso) { if (ape.ultimoPasso !== undefined) Som.passo(ape.v > 3); ape.ultimoPasso = passo; } }
           if (!pisou && ape.y === 0) Som.passo(true);
@@ -1428,7 +1432,7 @@
         }
         perseguir(dt,c);
         const vAntes = Math.abs(c.v);
-        const evs = Fisica.colisoes(c, colisor, trafego.carros.concat(remotos, estacionadosHotel(), gente.lista.filter((p) => !p.caido)), relogio, ultimaBatida);
+        const evs = Fisica.colisoes(c, colisor, trafego.carros.concat(remotos.flatMap(r=>r.modelo==="gigante"?Fisica.corpos(r).map(b=>({...b,id:r.id})):r), estacionadosHotel(), gente.lista.filter((p) => !p.caido)), relogio, ultimaBatida);
         // atropelou alguém?
         for (const p of gente.lista) if (p.batido === relogio && !p.caido && vAntes > 1.2) {
           gente.derrubar(p);

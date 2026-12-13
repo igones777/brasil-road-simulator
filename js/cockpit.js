@@ -102,7 +102,7 @@
       caixaGeo(0.5, 0.26, p.W - 0.16, p.xPB - 0.2, p.capo - 0.06, 0),
       caixaGeo(0.24, 0.09, 0.48, p.xPB - 0.3, p.capo + 0.11, -0.37),              // capa do quadro
       caixaGeo(0.4, 0.34, 0.26, p.xPB - 0.5, p.capo - 0.32, 0),                   // console central
-      caixaGeo(0.9, 0.18, 0.22, -0.2, p.capo - 0.35, 0),                         // túnel entre os bancos
+      caixaGeo(0.9, 0.18, 0.22, (p.carga?dx:0)-0.2, p.capo - 0.35, 0),                         // túnel entre os bancos
       caixaGeo(0.06, 0.05, 0.2, p.xPB - 0.33, p.capo + 0.05, 0.42),               // saídas de ar
       caixaGeo(0.06, 0.05, 0.2, p.xPB - 0.33, p.capo + 0.05, -0.75),
     ]), matPainel));
@@ -153,7 +153,7 @@
     const mTapete = new T.MeshStandardMaterial({ color: EST.antigo ? new T.Color(EST.forro).multiplyScalar(0.45) : 0x1c1d20, roughness: 1 });
     materiais.push(mTapete);
     const tapetes = [];
-    for (const z of [-0.37, 0.37]) tapetes.push(caixaGeo(0.55, 0.012, 0.42, p.xPB - 0.98, 0.345, z));
+    for (const z of [-0.37, 0.37]) tapetes.push(caixaGeo(0.55, 0.012, 0.42, p.xPB - 0.98, p.carga?1.225:0.345, z));
     if (!doisLugares) for (const z of [-0.37, 0.37]) tapetes.push(caixaGeo(0.4, 0.012, 0.4, Math.max(p.xTT + 0.15, -1.3) + 0.42, 0.345, z));
     g.add(new T.Mesh(fundir(tapetes), mTapete));
     // portas por dentro: maçaneta cromada, alto-falante e manivela (antigos) ou botões do vidro elétrico
@@ -182,7 +182,7 @@
     g.add(new T.Mesh(fundir(cintos), mat("borracha")));
     const assentos = bancos.concat(encostos, cabecas); assentos.forEach((q) => q.translate(dx, p.carga?-.28:0, 0));
     g.add(new T.Mesh(fundir(assentos), matBanco));
-    g.add(new T.Mesh(caixaGeo(1.6, 0.02, p.W - 0.3, -0.3, 0.33, 0), mat("borracha")));   // carpete
+    g.add(new T.Mesh(caixaGeo(1.6, 0.02, p.W - 0.3, (p.carga?dx:0)-0.3, p.carga?1.21:0.33, 0), mat("borracha")));   // carpete
     // colunas do para-brisa por dentro (plástico), mais finas que a lataria vista de fora
     const zc = (p.W - 0.2) / 2 - 0.04;
     g.add(new T.Mesh(fundir([M.barraGeo(p.xPB - 0.03, p.capo + 0.02, p.xTF - 0.02, p.teto - 0.03, zc, 0.06), M.barraGeo(p.xPB - 0.03, p.capo + 0.02, p.xTF - 0.02, p.teto - 0.03, -zc, 0.06)]), mat("painelInterno")));
@@ -328,7 +328,7 @@
     const camRe=multimidia ? new T.PerspectiveCamera(75,1.6,.1,80) : null;
     if(camRe){
       camRe.rotation.order="YXZ";camRe.position.set(-p.L/2-.05,p.mala-.1,0);
-      camRe.rotation.y=PI/2;camRe.rotation.x=-.45;veiculo.grupo.add(camRe);
+      camRe.rotation.y=PI/2;camRe.rotation.x=-.45;(veiculo.carreta || veiculo.grupo).add(camRe);
     }
     const consoleCentral=new T.Group();
     consoleCentral.position.set(p.xPB-.55,p.capo-.018,.047);

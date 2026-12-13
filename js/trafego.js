@@ -191,8 +191,8 @@
           if (d > 0 && d < 130) por(o, d - (o.comp + car.comp) / 2, o.v);
         } else geometrico(o, o.x, o.z, o.v * Math.cos(o.ang - car.ang), o.comp, o.larg);
       }
-      if (jogador) {
-        const J = jogador, l = J.loc;
+      if (jogador) for(const J of jogador.partes || [jogador]) {
+        const l = J.loc;
         if (car.fase === "via" && l && l.e === car.e && l.dist < l.e.hw + 1) {
           if (Math.abs(l.lat * car.dir - car.off) < (J.larg + car.larg) / 2 + 0.3) {
             const d = (l.s - car.s) * car.dir;
