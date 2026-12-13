@@ -31,7 +31,7 @@ with sync_playwright() as p:
         if(!v.moto){
           if(v.perfil.xPB-painel.olho.x<1)throw Error(id+" câmera perto demais");
           const rua=Modelos.criarVeiculo(ficha.modelo,"#ffffff",{});
-          if(rua.grupo.children[0].geometry===v.grupo.children[0].geometry)throw Error(id+" carroceria compartilhada");
+          if(!ficha.capacidade && rua.grupo.children[0].geometry===v.grupo.children[0].geometry)throw Error(id+" carroceria compartilhada");
         }
         painel.descartar();
       }

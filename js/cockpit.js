@@ -75,7 +75,7 @@
     return t;
   }
 
-  const temMultimidia = modelo => ["hatch","sedan","cupe","super","turbojp","hothatch","picape",
+  const temMultimidia = modelo => ["carga34","toco","truck","hatch","sedan","cupe","super","turbojp","hothatch","picape",
       "marea_turbo_1999","tempra_turbo_1995","kadett_gsi_1993","gol_gti_1993"].includes(modelo);
   function criar(veiculo, qualidade) {
     const p = veiculo.perfil, g = new T.Group();
@@ -83,7 +83,7 @@
     // cabine avançada (perua): motorista sentado lá na frente, em cima da roda
     const dx = p.xPB - 0.86;
     const olho = new T.Vector3(-0.40 + dx, Math.min(p.teto - 0.155, p.capo + 0.335), -0.37);
-    const EST = ESTILOS[veiculo.modelo] || ESTILOS.hatch;
+    const EST = p.carga ? {...ESTILOS.sedan,volante:"onibus",painel:0x27333c,friso:0xb8bcc2} : ESTILOS[veiculo.modelo] || ESTILOS.hatch;
     const pintura = veiculo.grupo.children[0].material;
     const corDe = (c) => (c === "pintura" ? pintura.color.getHex() : c);
     const matPainel = new T.MeshStandardMaterial({ color: corDe(EST.painel), roughness: EST.painel === "pintura" ? 0.35 : 0.75, metalness: EST.painel === "pintura" ? 0.3 : 0 });
@@ -311,9 +311,9 @@
       veiculo.grupo.add(cam);
       espelhos.push({ rt, malha, cam });
     }
-    espelho(0.28, 0.08, new T.Vector3(Math.max(olho.x+.52,p.xTF - 0.08), Math.min(p.teto - 0.085,olho.y+.15), 0), new T.Vector3(-0.8, p.teto - 0.18, 0), PI / 2, 28, 512, 146);
-    espelho(0.2, 0.13, new T.Vector3(p.xPB - 0.12, p.capo + 0.09, -p.W / 2 - 0.08), new T.Vector3(p.xPB - 0.2, p.capo + 0.09, -p.W / 2 - 0.12), PI / 2 - 0.16, 36, 256, 166);
-    espelho(0.2, 0.13, new T.Vector3(p.xPB - 0.12, p.capo + 0.09, p.W / 2 + 0.08), new T.Vector3(p.xPB - 0.2, p.capo + 0.09, p.W / 2 + 0.12), PI / 2 + 0.16, 36, 256, 166);
+    if(!p.carga) espelho(0.28, 0.08, new T.Vector3(Math.max(olho.x+.52,p.xTF - 0.08), Math.min(p.teto - 0.085,olho.y+.15), 0), new T.Vector3(-0.8, p.teto - 0.18, 0), PI / 2, 28, 512, 146);
+    espelho(0.2, p.carga ? .33:.13, new T.Vector3(p.xPB - 0.12, p.capo + 0.09, -p.W / 2 - 0.08), new T.Vector3(p.xPB - 0.2, p.capo + 0.09, -p.W / 2 - 0.12), PI / 2 - 0.16, 36, 256, 166);
+    espelho(0.2, p.carga ? .33:.13, new T.Vector3(p.xPB - 0.12, p.capo + 0.09, p.W / 2 + 0.08), new T.Vector3(p.xPB - 0.2, p.capo + 0.09, p.W / 2 + 0.12), PI / 2 + 0.16, 36, 256, 166);
 
     // Console DIN ou central de navegação, voltados para o motorista.
     const multimidia = temMultimidia(veiculo.modelo);

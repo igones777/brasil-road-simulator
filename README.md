@@ -223,3 +223,13 @@ e rodovias têm duas por sentido. Os círculos verdes no mapa marcam as praças.
 As transversais têm placas de PARE e linhas de retenção antes da avenida.
 Em curvas fechadas na cidade, o jogo reduz a velocidade progressivamente
 quando o volante se aproxima do batente.
+
+Caminhões e fretes
+------------------
+Escolha um 3/4 (3 t), Toco (7 t) ou Truck (13 t) na Garagem 3D. Abasteça com diesel S10.
+Abra Trabalhos pelo celular (Tab) ou use U no perfil WASD. Em Artur Nogueira, a primeira oferta leva cana a Cosmópolis.
+Siga o GPS, alinhe o caminhão inteiro na doca amarela e puxe o freio de mão. Aguarde a confirmação e repita na entrega.
+Com carga, comece a frear mais cedo. Use 1 para dirigir da cabine.
+O caminhão próprio rende 45% a mais no frete. Para comprá-lo, selecione outro veículo e abra Classificados ou Loja 0 km.
+Com terreno livre, abra Empresas e construa a Transportadora. Você pode contratar um motorista por R$ 500 para um caminhão próprio disponível.
+A receita entra no caixa por trabalho ou evento concluído. Dispense o motorista antes de usar ou vender o caminhão.

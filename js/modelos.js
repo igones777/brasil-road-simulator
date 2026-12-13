@@ -614,12 +614,50 @@
     caminhao: { L: 9.5, W: 2.45, eixo: 5.6, r: 0.5, capo: 1.4, teto: 3.4, mala: 1.2, nariz: 1.2, xPB: 3.6 },
     onibus:   { L: 12,  W: 2.5,  eixo: 6.2, r: 0.5, capo: 1.2, teto: 3.2, mala: 1.2, nariz: 1.2, xPB: 5.8 },
   };
+  // Cabine avançada com espaço livre atrás do para-brisa.
+  for(const [id,S] of Object.entries(Fisica.CARROS)){
+    if(!S.capacidade)continue;
+    const x=S.comp/2;
+    PERFIS_EXTRA[id]={L:S.comp,W:S.larg,eixo:S.entreEixos,r:S.raioRoda,capo:1.86,teto:2.96,
+      mala:1.12,nariz:1.35,xPB:x-.13,xTF:x-.29,xTT:x-2.23,xVT:x-2.23,yVT:1.86,doisLugares:true,carga:true};
+  }
+  function carroceriaCarga(id,p){
+    const {L,W}=p,fr=L/2,tr=-fr,centro=fr-1.12,len=L-2.55;
+    const cabine=[caixaGeo(2.25,.45,W,centro,.975,0),caixaGeo(.25,.65,W,fr-.12,1.51,0),caixaGeo(.1,.65,W,fr-2.18,1.51,0),caixaGeo(2.26,.17,W+.035,centro,2.98,0),
+      caixaGeo(.1,1.2,W,fr-2.18,2.36,0),caixaGeo(.24,.11,W,fr-.07,2.89,0)];
+    const chassi=[caixaGeo(L-.18,.34,W-.55,0,.73,0),caixaGeo(.14,.32,W,fr,.66,0),
+      caixaGeo(.06,.59,W*.56,fr+.015,1.31,0),caixaGeo(len,.16,W,-1.19,1.08,0)];
+    const vidro=[caixaGeo(.035,1.05,W-.15,fr-.16,2.35,0,.13)], metal=[],luzes=[],tras=[],re=[],cana=[],caixas=[];
+    for(let i=0;i<5;i++)metal.push(caixaGeo(.04,.024,W*.54,fr+.052,1.08+i*.11,0));
+    for(const l of [-1,1]){
+      const z=l*(W/2-.04);
+      cabine.push(caixaGeo(2.25,.65,.085,centro,1.51,z),caixaGeo(.13,1.18,.085,fr-.16,2.34,z,.13),caixaGeo(.48,1.17,.085,fr-2,2.36,z));
+      vidro.push(caixaGeo(1.61,1.12,.025,fr-.98,2.36,z));
+      chassi.push(caixaGeo(.14,.38,.19,fr-.33,2.05,l*(W/2+.15)),caixaGeo(.075,.05,.38,fr-.26,2.21,l*W/2),
+        caixaGeo(.08,.3,.72,tr+.07,.88,l*.67));
+      metal.push(caixaGeo(1.2,.38,.32,.15,.67,z-l*.19),caixaGeo(1.05,.09,.27,centro,.51,z));
+      luzes.push(caixaGeo(.08,.21,.38,fr+.03,.97,z-l*.25));
+      tras.push(caixaGeo(.085,.17,.36,tr+.015,.9,z-l*.28));
+      re.push(caixaGeo(.09,.17,.12,tr+.015,.9,z-l*.53));
+      for(let i=0;i<5;i++)cabine.push(caixaGeo(.065,1.4,.07,tr+.17+i*(len-.05)/4,1.8,z));
+      for(let i=0;i<3;i++)metal.push(caixaGeo(len,.1,.045,-1.19,1.28+i*.36,z));
+      for(let i=0;i<8;i++)tras.push(caixaGeo(.19,.045,.04,tr+.32+i*(len-.4)/7,1.07,l*(W/2+.01)));
+    }
+    for(let i=0;i<12;i++)for(let k=0;k<7;k++)
+      cana.push(caixaGeo(len-.2-(i%3)*.08,.16,.145,-1.19,1.25+k*.166+.04*(i%3),(i-5.5)*(W-.3)/12,.018*Math.sin(i+k)));
+    const n=Math.floor(len/.87);
+    for(let i=0;i<n;i++)for(let k=0;k<2;k++)caixas.push(caixaGeo((len-.22)/n,.63,W-.22,tr+.15+(i+.5)*len/n,1.49+k*.67,0));
+    return {pintura:fundir(cabine),vidro:fundir(vidro),escuro:fundir(chassi),cromo:fundir(metal),
+      farol:fundir(luzes),lanterna:fundir(tras),re:fundir(re),cana:fundir(cana),caixas:fundir(caixas),
+      rodas:id==="truck"?[[fr-1.2],[-1.62],[-2.84]]:[[fr-1.15],[fr-1.15-p.eixo]]};
+  }
   const GEO_EXTRA = {};
   function geometriasExtra(modelo) {
     if (GEO_EXTRA[modelo]) return GEO_EXTRA[modelo];
     const p = PERFIS_EXTRA[modelo], L = p.L, W = p.W;
     let G;
-    if (modelo === "caminhao") {
+    if (p.carga) G=carroceriaCarga(modelo,p);
+    else if (modelo === "caminhao") {
       const xc = L / 2 - 1.1;               // centro da cabine
       G = {
         pintura: fundir([caixaGeo(2.2, 1.9, W, xc, 1.85, 0), caixaGeo(0.5, 0.6, W, L / 2 - 0.25, 1.1, 0)]),
@@ -696,6 +734,12 @@
       G.aberta=G.pintura.clone(); G.aberta.setIndex(indices);
     }
     add(op.jogador && G.aberta || G.pintura, pinturaMat);
+    let cargaVisual=null;
+    if(p.carga){
+      const cana=add(G.cana,matPintura("#97863a")),caixas=add(G.caixas,matPintura("#bc7139"));
+      cana.visible=caixas.visible=false;
+      cargaVisual=(tipo)=>{cana.visible=tipo==="cana";caixas.visible=tipo==="caixas";};
+    }
     if (G.carga) add(G.carga, mat("bau"));
     add(G.vidro, mat("vidro"), false);
     add(G.escuro, mat("escuro"));
@@ -752,7 +796,7 @@
         if (i === 0) pivos.push(pivo);
       }
     });
-    return { grupo, rodas, pivos, mats, pinturaMat, giro, perfil: p, modelo, interior, porta };
+    return { grupo, rodas, pivos, mats, pinturaMat, giro, cargaVisual, perfil: p, modelo, interior, porta };
   }
 
   // -----------------------------------------------------------------

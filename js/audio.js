@@ -58,10 +58,11 @@
     arr.connect(fArr); fArr.connect(gArranque); gArranque.connect(geral); arr.start();
     // buzina: duas notas
     gBuzina = ctx.createGain(); gBuzina.gain.value = 0;
-    for (const f of [415, 330]) { const o = ctx.createOscillator(); o.type = "square"; o.frequency.value = f; o.connect(gBuzina); o.start(); }
+    buzinaO=[];
+    for (const f of [415, 330]) { const o = ctx.createOscillator(); o.type = "square"; o.frequency.value = f; o.connect(gBuzina); o.start(); buzinaO.push(o); }
     const fBz = ctx.createBiquadFilter(); fBz.type = "lowpass"; fBz.frequency.value = 2200;
     gBuzina.connect(fBz); fBz.connect(geral);
-    buzinaO = true;
+
     // sirene (viatura por perto)
     gSirene = ctx.createGain(); gSirene.gain.value = 0;
     sirene = ctx.createOscillator(); sirene.type = "triangle"; sirene.frequency.value = 700;
@@ -71,6 +72,9 @@
   // Voz de cada motor: tom (grave/agudo), aspereza (mais "quadrada"), ronco (V8/6 cil. borbulhando),
   // brilho (filtro mais aberto = mais agudo/esportivo), turbo (assobio)
   const VOZES = {
+    carga34:{tom:.84,aspereza:.77,ronco:.45,brilho:.72},
+    toco:{tom:.78,aspereza:.82,ronco:.52,brilho:.68},
+    truck:{tom:.7,aspereza:.88,ronco:.58,brilho:.65},
     hatch:     { tom: 1.0,  aspereza: 0.35, ronco: 0.1,  brilho: 1.0 },
     quadrado:  { tom: 1.08, aspereza: 0.45, ronco: 0.08, brilho: 0.9 },
     besouro:   { tom: 0.82, aspereza: 0.9,  ronco: 0.35, brilho: 0.75, cil: 0.5 },    // boxer a ar: batido e rouco
@@ -147,6 +151,7 @@
     fVento.frequency.setTargetAtTime(300 + kmh * 6, t, 0.2);
     gPneu.gain.setTargetAtTime(!amb.pausado && ((c.derrapando && kmh > 10) || (c.patinando && kmh > 2)) ? (c.patinando ? 0.05 : 0.07) : 0, t, 0.05);
     gArranque.gain.setTargetAtTime(c.partida > 0 && !amb.pausado ? 0.12 : 0, t, 0.03);
+    if(amb.buzina)buzinaO.forEach(o=>o.detune.value=Fisica.CARROS[c.modeloId]?.diesel?-1200:0);
     gBuzina.gain.setTargetAtTime(amb.buzina && !amb.pausado ? 0.09 : 0, t, 0.015);
     const ds = amb.sirene;   // distância da viatura mais próxima com sirene
     if (ds !== undefined && ds < 250 && !amb.pausado) {

@@ -40,3 +40,13 @@ CÂMERA INTERNA
 Aperte 1 para ver a cabine. Na seleção inicial, procure a indicação
 Multimídia (GPS e câmera de ré) ou Rádio (mostrador decorativo e relógio).
 O minimapa continua disponível em todos os carros.
+
+Caminhões e fretes
+------------------
+Escolha um 3/4 (3 t), Toco (7 t) ou Truck (13 t) na Garagem 3D. Abasteça com diesel S10.
+Abra Trabalhos pelo celular (Tab) ou use U no perfil WASD. Em Artur Nogueira, a primeira oferta leva cana a Cosmópolis.
+Siga o GPS, alinhe o caminhão inteiro na doca amarela e puxe o freio de mão. Aguarde a confirmação e repita na entrega.
+Com carga, comece a frear mais cedo. Use 1 para dirigir da cabine.
+O caminhão próprio rende 45% a mais no frete. Para comprá-lo, selecione outro veículo e abra Classificados ou Loja 0 km.
+Com terreno livre, abra Empresas e construa a Transportadora. Você pode contratar um motorista por R$ 500 para um caminhão próprio disponível.
+A receita entra no caixa por trabalho ou evento concluído. Dispense o motorista antes de usar ou vender o caminhão.

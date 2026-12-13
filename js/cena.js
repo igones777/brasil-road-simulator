@@ -361,6 +361,11 @@
     const linhasVaga = [];
     for (const l of M.lotes) {
       const fx = Math.cos(l.ang), fz = Math.sin(l.ang);
+      const d=l.doca;
+      for(const sinal of [-1,1]){
+        linhasVaga.push(plano(d.comp,.14,d.x-fz*sinal*d.larg/2,.036,d.z+fx*sinal*d.larg/2,d.ang));
+        linhasVaga.push(plano(.14,d.larg,d.x+fx*sinal*d.comp/2,.036,d.z+fz*sinal*d.comp/2,d.ang));
+      }
       for (let k = 0; k <= 5; k++) {
         const a = -14 + k * 5.6;
         const rx = -fz * l.lado, rz = fx * l.lado;
@@ -822,7 +827,7 @@
       jogador.grupo.add(farol, farol.target, luzRe, camInterna, camCapo, camPara);
       camInterna.position.copy(cockpit.olho);
       if (jogador.moto) camCapo.position.set(p.gb[0] + 0.1, p.gb[1] + 0.12, 0);
-      else camCapo.position.set(Math.min(0.4, p.xPB - 0.1), p.capo + 0.35, 0);
+      else camCapo.position.set(p.carga?p.L/2+.1:Math.min(0.4, p.xPB - 0.1), p.capo + 0.35, 0);
       camPara.position.set(p.L / 2 + 0.1, jogador.moto ? p.r + 0.15 : 0.45, 0);
       inclinacao = 0;
       return jogador;
@@ -973,7 +978,9 @@
       camPara.rotation.set(-0.02 + olhar.pitch * 0.5, -PI / 2 - olhar.yaw * 0.5, 0);
       if (modo === "perto" || modo === "longe") {
         const cam = modo === "perto" ? camFora : camLonge;
-        const dist = modo === "perto" ? 6.5 : 12, base = modo === "perto" ? 0.3 : 0.38;
+        const pesado=jogador.perfil.carga;
+        const dist = pesado ? (modo==="perto"?12:18) : (modo==="perto"?6.5:12);
+        const base = pesado ? .41 : modo === "perto" ? 0.3 : 0.38;
         const elev = Math.max(0.03, Math.min(1.3, base - olhar.pitch));
         const a = c.ang + olhar.yaw + (estado.olharTras ? PI : 0);
         tmpV.set(c.x - Math.cos(a) * dist * Math.cos(elev), 1.0 + Math.sin(elev) * dist, c.z - Math.sin(a) * dist * Math.cos(elev));

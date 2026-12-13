@@ -150,6 +150,7 @@
       const S = Fisica.CARROS[id];
       if (!S) return false;
       limparVeiculo();
+      orbita.dist=S.capacidade?Math.max(7,S.comp*1.1):5.2;
       modeloAtual = id;
       corAtual = cor || S.corPadrao || "#c0392b";
       veiculo = MD.criarVeiculo(S.modelo || id, corAtual, { jogador: true, proprios: true, pinturaPropria: true });
@@ -222,7 +223,7 @@
     }
 
     function zoom(delta) {
-      if (modo === "fora") orbita.dist = Math.max(2.6, Math.min(8.5, orbita.dist * (delta > 0 ? 1.1 : 0.9)));
+      if (modo === "fora") orbita.dist = Math.max(2.6, Math.min(12, orbita.dist * (delta > 0 ? 1.1 : 0.9)));
     }
 
     let relogioG = 0;

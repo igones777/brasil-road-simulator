@@ -73,6 +73,7 @@
     return Math.round(a.custo*Math.max(0.2,0.83-g.dano*0.003-g.danoMotor*0.003-Math.max(0,g.odometro*6/1000-a.km)/500000));
   }
   function vender(j,id,ativo) {
+    exigir(!emServico(j,id),"Libere o caminhão na transportadora.");
     exigir(j.vida.frota[id] && id!==ativo,"Estacione o veículo na garagem e selecione outro para vender.");
     creditar(j,avaliacao(j,id),"Venda · "+Fisica.CARROS[id].nome);
     delete j.vida.pecas[id];
@@ -96,6 +97,7 @@
     freios:["Kit de freios",480,"+15% de frenagem, limitada pela aderência"]
   };
   const negocios={
+    fretes:["Transportadora",3500,190,"#194975"],
     cafe:["Café da Serra",1200,115,"#953b23"],
     oficina:["Oficina Paulista",2100,210,"#115178"],
     mercado:["Mercadinho",2800,295,"#16714c"]
@@ -122,10 +124,25 @@
     b.caixa=0;
     if(fechar) delete v.empresas[c.id];
   }
+  function emServico(j,id) {
+    return Object.values(j.vida.empresas).some(b=>b.caminhao===id);
+  }
+  function motorista(j,cidade,id,ativo) {
+    const b=j.vida.empresas[cidade];
+    exigir(b?.tipo==="fretes","Transportadora inexistente.");
+    if(!id){ delete b.caminhao; return; }
+    exigir(!b.caminhao && j.vida.frota[id] && Fisica.CARROS[id]?.capacidade &&
+      id!==ativo && !emServico(j,id),"Escolha um caminhão próprio disponível.");
+    pagar(j,500,"Contratação de motorista");
+    b.caminhao=id;
+  }
+  function renda(b) {
+    return negocios[b.tipo][2]+(b.caminhao?30*Fisica.CARROS[b.caminhao].capacidade:0);
+  }
   function concluir(j,c,valor) {
     const v=iniciar(j);
     for (const [id,b] of Object.entries(v.empresas)) {
-      b.caixa+=Math.round(negocios[b.tipo][2]*(id===c.id?1.5:1));
+      b.caixa+=Math.round(renda(b)*(id===c.id?1.5:1));
     }
     const extra=Math.round(valor*Math.max(0,v.pontos[c.id]||0)/500)+Object.values(v.imoveis).reduce((a,b)=>a+b,0);
     reputacao(j,c,5);
@@ -157,5 +174,5 @@
       return "Evento concluído · +"+Economia.reais(n+extra)+" · +5 de reputação";
     }
   }
-  global.Vida={catalogo,negocios,equipar,construir,gerir,iniciar,registrar,exigir,pagar,reputacao,pix,contatos,oferta,comprar,avaliacao,vender,imovel,negociar,concluir,eventos,local,atualizar};
+  global.Vida={emServico,motorista,renda,catalogo,negocios,equipar,construir,gerir,iniciar,registrar,exigir,pagar,reputacao,pix,contatos,oferta,comprar,avaliacao,vender,imovel,negociar,concluir,eventos,local,atualizar};
 })(globalThis);

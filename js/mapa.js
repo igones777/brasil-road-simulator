@@ -249,6 +249,8 @@
       const off = e.hw + 13;
       const cx = p.x + p.nx * off * lado, cz = p.z + p.nz * off * lado;
       const lote = { cidade: c, nome: "Centro de entregas " + c.nome, x: cx, z: cz, ang, comp: 34, larg: 20, e, s, lado };
+      // Doca paralela à rodovia, separada das vagas de passeio.
+      lote.doca={cidade:c,lote,x:cx-p.nx*lado*5,z:cz-p.nz*lado*5,ang,comp:13,larg:5.6,n:"Carga"};
       M.lotes.push(lote);
       reservar(cx, cz, 26);
       const fx = Math.cos(ang), fz = Math.sin(ang), rx = -fz * lado, rz = fx * lado;   // r aponta para longe da estrada

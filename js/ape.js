@@ -11,8 +11,8 @@
 
   // porta do motorista: do lado esquerdo do veículo, um pouco à frente do meio
   function porta(c) {
-    const S = Fisica.ficha(c), d = S.larg / 2 + 0.75;
-    return { x: c.x + Math.sin(c.ang) * d + Math.cos(c.ang) * 0.2, z: c.z - Math.cos(c.ang) * d + Math.sin(c.ang) * 0.2 };
+    const S = Fisica.ficha(c), d = S.larg / 2 + 0.75, frente=S.capacidade?S.comp/2-1.2:.2;
+    return { x: c.x + Math.sin(c.ang) * d + Math.cos(c.ang) * frente, z: c.z - Math.cos(c.ang) * d + Math.sin(c.ang) * frente };
   }
   function sair(c) {
     const p = porta(c);

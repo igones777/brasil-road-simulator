@@ -362,6 +362,19 @@
       relacoes: montarRelacoes(c.vmax, c.forca1, c.marchas, 30),
     }, c);
   }
+  // Caminhões rígidos. Capacidade em toneladas, peso vazio em kg.
+  for(const [id,nome,comp,larg,entreEixos,peso,capacidade,corPadrao,potencia] of [
+    ["carga34","Paulista 3/4",6.1,2.15,3.4,3200,3,"#237b9e","160 cv"],
+    ["toco","Estradeiro Toco",7.65,2.36,4.6,5200,7,"#ce422b","240 cv"],
+    ["truck","Canavieiro Truck",9,2.45,5.45,7600,13,"#e8af24","330 cv"]
+  ]){
+    const relacoes={R:{vmax:16/3.6,forca:2.4}};
+    [19,33,51,72,94,115].forEach((v,i)=>relacoes[i+1]={vmax:v/3.6,forca:[3.6,2.95,2.35,1.95,1.65,1.45][i]*(1-capacidade*.012)});
+    CARROS[id]={nome,modelo:id,modeloNome:nome,marca:"Rodobras",grupo:"carga",naGaragem:true,tipo:"carga",diesel:true,
+      comp,larg,entreEixos,peso,capacidade,corPadrao,potencia,desc:"Diesel · "+capacidade+" t · fretes nos centros de entrega",
+      raioRoda:.46,direcaoMax:.63,marchaLenta:700,rpmMax:3300,corte:3600,grip:.96,arrasto:1.15,terra:.8,
+      relacoes,marchas:6,tanque:100+capacidade*10,somGrave:true,consumo:2.35,freio:.8,suspensao:.8,tracao:"traseira"};
+  }
   // Tração: com tração dianteira o peso vai para trás na arrancada e as rodas da frente patinam
   // antes; a traseira aproveita a transferência de peso; a integral usa as quatro rodas.
   const TRACAO = { besouro: "traseira", classico: "traseira", perua: "traseira", turbojp: "traseira", cupe: "traseira", muscle: "traseira",
@@ -570,6 +583,7 @@
     amb = amb || {};
     const S = ficha(c), R = S.relacoes;
     const acelPedal = c.motorLigado && c.combustivel > 0 ? Math.max(0, Math.min(1, +ent.acelerar || 0)) : 0;
+    const pesoCarga=S.capacidade ? Math.min(1,(amb.toneladas||0)/S.capacidade) : 0;
     const freioPedal = Math.max(0, Math.min(1, +ent.frear || 0));
     c.acelerador = acelPedal;
     c.pedalFreio = freioPedal;
@@ -682,7 +696,7 @@
       let fator = torque(patina ? c.rpm / S.rpmMax : Math.max(r, c.rpm / S.rpmMax));
       if (rpmRodas > S.corte) fator = 0;                                    // no corte não há força
       if (!marchaDeSaida && rpmRodas < 1300 && !c.automatico) fator *= c.assistencia ? 0.6 : 0.4;  // marcha alta devagar: carro "afoga"
-      if (acelPedal > 0) a = sentido * rel.forca * (amb.pecas?.motor ? 1.12 : 1) * fator * acelPedal * c.acoplamento * (1 - c.danoMotor / 250);
+      if (acelPedal > 0) a = sentido * rel.forca * (1-.32*pesoCarga) * (amb.pecas?.motor ? 1.12 : 1) * fator * acelPedal * c.acoplamento * (1 - c.danoMotor / 250);
       else if (marchaDeSaida && freioPedal < 0.05 && c.v * sentido < MOTOR.creepVel) a = sentido * MOTOR.creepAcel * c.acoplamento;
       else freioMotor = (0.12 + Math.min(rpmRodas, S.corte + 2500) / S.rpmMax * 0.55) * c.acoplamento;
     }
@@ -695,7 +709,7 @@
     c.v += Math.max(-ader, Math.min(limTracao, a)) * dt;
     const terra = S.terra === undefined ? 1 : S.terra;
     let desacel = MOTOR.rolamento + MOTOR.arrasto * (S.arrasto || 1) * c.v * c.v + freioMotor + (amb.terra ? (MOTOR.terra + av * 0.03) * terra : 0);
-    desacel += Math.min(ader, MOTOR.freio * (S.freio || 1) * (amb.pecas?.freios ? 1.15 : 1) * freioPedal);
+    desacel += Math.min(ader, MOTOR.freio * (1-.23*pesoCarga) * (S.freio || 1) * (amb.pecas?.freios ? 1.15 : 1) * freioPedal);
     if (c.freioMao) desacel += Math.min(ader * 0.6, MOTOR.freioMao);
     // Em curva fechada, alivie a velocidade progressivamente para não abrir a trajetória.
     const batente = Math.abs(c.direcao) / maxDir;
@@ -708,7 +722,7 @@
 
     // --- combustível (litros), temperatura e hodômetro ---
     if (amb.consumo !== false && c.motorLigado) {
-      c.combustivel -= ((0.25 + (c.rpm / 1000) * (0.15 + 0.85 * acelPedal)) / 3600) * MOTOR.consumoK * (S.consumo || 1) * (S.rpmMax ? 6200 / S.rpmMax : 1) * dt;
+      c.combustivel -= ((0.25 + (c.rpm / 1000) * (0.15 + 0.85 * acelPedal)) / 3600) * MOTOR.consumoK * (1+.25*pesoCarga) * (S.consumo || 1) * (S.rpmMax ? 6200 / S.rpmMax : 1) * dt;
       if (c.combustivel <= 0) {
         c.combustivel = 0; c.motorLigado = false;
         c.eventos.push({ tipo: "semCombustivel", msg: "Acabou o combustível! Chame o guincho ou empurre até o posto" });

@@ -54,8 +54,14 @@
         h=saldo+"<p>Construa no terreno da cidade atual. Cada trabalho ou evento concluído gera receita, com 50% extra na cidade da entrega. Retire o saldo pelo celular.</p>";
         for(const a of m.cidades) {
           const b=v.empresas[a.id];
-          if(b) h+=bloco(Vida.negocios[b.tipo][0]+" · "+a.nome,"Caixa "+grana(b.caixa)+" · "+grana(Vida.negocios[b.tipo][2])+" por serviço",
+          if(b) h+=bloco(Vida.negocios[b.tipo][0]+" · "+a.nome,"Caixa "+grana(b.caixa)+" · "+grana(Vida.renda(b))+" por serviço",
             botao("localizar","Localizar",a.id+"-Terreno")+botao("retirar","Retirar",a.id)+botao("encerrar","Encerrar",a.id));
+          if(b?.tipo==="fretes"){
+            const livres=Object.keys(v.frota).filter(id=>Fisica.CARROS[id]?.capacidade && id!==c.modeloId && !Vida.emServico(j,id));
+            h+=b.caminhao?bloco("Motorista · "+nome(b.caminhao),a.nome,botao("liberar","Dispensar e liberar caminhão",a.id)):
+              bloco("Contratar motorista · "+a.nome,"Estacione um caminhão próprio e selecione outro veículo. Lucro adicional de R$ 30 por tonelada de capacidade por serviço.",
+              livres.map(id=>botao("motorista",nome(id)+" · R$ 500",a.id+"-"+id)).join(""));
+          }
         }
         if(!v.empresas[cidade.id]) {
           if(!Vida.imovel(j,cidade,"Terreno").dono) h+=botao("abrir","Comprar terreno em "+cidade.nome,"imoveis");
@@ -114,6 +120,11 @@
       if(op==="equipar") {
         Vida.exigir(Math.abs(c.v)<0.5,"Pare o veículo antes de instalar.");
         return confirmar(Vida.catalogo[id][0]+" · "+grana(Vida.catalogo[id][1]),()=>Vida.equipar(j,c.modeloId,id));
+      }
+      if(op==="liberar") return confirmar("Dispensar motorista em "+m.porId[id].nome,()=>Vida.motorista(j,id,null,c.modeloId));
+      if(op==="motorista"){
+        const [cidadeId,modelo]=id.split("-");
+        return confirmar("Contratar por R$ 500 · "+nome(modelo),()=>Vida.motorista(j,cidadeId,modelo,c.modeloId));
       }
       if(op==="construir") return confirmar(Vida.negocios[id][0]+" · "+grana(Vida.negocios[id][1]),()=>Vida.construir(j,cidade,id));
       if(op==="retirar"||op==="encerrar") {
