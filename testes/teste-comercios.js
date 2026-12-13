@@ -37,3 +37,6 @@ for(const e of m.empresas.filter(e=>e.marca)){
     assert(Math.hypot(c.x-p.x,c.z-p.z)<.01,e.id);
   }
 }
+for(const [a,b] of [["dismarlub","ws"],["montreal","magalu"],...m.cidades.map(c=>["itau_"+c.id,"nubank_"+c.id])]){
+  assert(Math.abs(m.comercios[a].s-m.comercios[b].s)>150);
+}

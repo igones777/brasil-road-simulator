@@ -30,7 +30,7 @@
     $("hud").classList.add("escondida");
     $("visita").hidden=false;
     $("visita").textContent=a.nome+"  ·  "+T("{peFrente} {peEsq} {peTras} {peDir} andar")+"  ·  ← → girar  ·  Esc sair"+
-      (a.app?"  ·  Enter atendimento":a.empresa?"  ·  Enter retirar caixa":a.casa && a.tipo==="proprio"?"  ·  Enter dormir 6 h":"");
+      (a.app?"  ·  Enter atendimento":a.empresa?"  ·  Enter retirar caixa":a.casa && a.tipo==="proprio"?"  ·  Enter dormir 6 h":!a.casa?"  ·  Enter falar com atendente":"");
     for(const k in teclas) teclas[k]=false;
     Som.atualizar(carro,{ape:true,pausado:true});
   }
@@ -46,6 +46,11 @@
     const a=interior.a;
     if(e.code==="Enter" && a.app){
       sairInterior();abrirCelular();celular.abrir(a.app);return;
+    }
+    if(e.code==="Enter" && !a.casa && !a.empresa){
+      const fala={montreal:"Quer conhecer os móveis e eletros da Montreal?",magalu:"Posso te mostrar os eletrônicos da Magazine Luiza.",bras:"Pode olhar as araras dos dois lados!",farmalar:"Olá! Como posso ajudar na Farmalar?"};
+      $("visita").textContent=a.nome+" · "+(fala[a.loja]||"Olá! Fique à vontade para conhecer a loja.")+" · Esc sair";
+      return;
     }
     if(e.code==="Enter" && (a.empresa || (a.casa && a.tipo==="proprio"))){
       try {

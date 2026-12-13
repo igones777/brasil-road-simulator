@@ -522,7 +522,14 @@
     }
 
     // ---------- delegacias, empresas e marcos das cidades ----------
-    mundo.add(criarDismarlub(M.dismarlub));
+    const dismar=criarDismarlub(M.dismarlub);
+    function mecanico(loja,x,z){
+      const pessoa=MD.criarPessoa("#264f78",{detalhe:true}).grupo;
+      pessoa.position.set(x,.1,z);pessoa.rotation.y=-Math.PI/2;
+      loja.add(pessoa);
+    }
+    mecanico(dismar,2.7,.65);
+    mundo.add(dismar);
     const moinhos = [];
     const agencias=new Map();
     for (const em of M.empresas) {
@@ -530,7 +537,11 @@
         if(!agencias.has(em.marca))agencias.set(em.marca,criarVitrine(em));
         const g=agencias.get(em.marca).clone();g.position.set(em.x,0,em.z);g.rotation.y=-em.ang;mundo.add(g);continue;
       }
-      if(em.vitrine){mundo.add(criarVitrine(em));continue;}
+      if(em.vitrine){
+        const loja=criarVitrine(em);
+        if(em.marca==="ws")mecanico(loja,5.25,3.65);
+        mundo.add(loja);continue;
+      }
       const b = em.predio;
       const corpo = new T.Mesh(new T.BoxGeometry(b.comp, b.alt, b.larg), new T.MeshStandardMaterial({ color: em.cor, roughness: 0.75 }));
       corpo.position.set(b.x, b.alt / 2, b.z); corpo.rotation.y = -b.ang; corpo.castShadow = true; corpo.receiveShadow = true; mundo.add(corpo);

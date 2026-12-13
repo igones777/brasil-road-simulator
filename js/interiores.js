@@ -86,6 +86,7 @@
     }
     placa(sala,a.nome,cor,2.64,-4.86,6,.95);
     caixa(sala,0,1.25,4.85,1.8,2.5,.1,0x533523);
+    let atendente;
     if(a.casa){
       caixa(sala,0,.012,0,4.6,.02,3,0x984933);
       movel(-3,.4,0,1.35,.8,3.3,0x306570);
@@ -97,6 +98,11 @@
       movel(0,.45,-4,5,.9,1,0xf7e6ca);
       for(let i=-2;i<=2;i++)caixa(sala,i,.91,-4,.95,.06,1,0x64472d);
     }else{
+      atendente=Modelos.criarPessoa(cor,{detalhe:true});
+      atendente.grupo.position.set(0,0,-3.66);
+      atendente.grupo.rotation.y=-Math.PI/2;
+      sala.add(atendente.grupo);
+      obst.push({x:0,z:-3.66,w:.56,l:.54});
       movel(0,.55,-2.8,5,1.1,1,cor);
       caixa(sala,0,1.12,-2.8,5.2,.08,1.1,0xffedcc);
       caixa(sala,1.3,1.43,-2.8,.78,.5,.12,0x203444);
@@ -138,6 +144,11 @@
       const x=p.x+passo*(lado*cos-frente*sin),z=p.z-passo*(frente*cos+lado*sin);
       if(livre(x,p.z))p.x=x;
       if(livre(p.x,z))p.z=z;
+      if(atendente){
+        const alvo=Math.atan2(p.x,p.z+3.66);
+        atendente.grupo.rotation.y=-Math.PI/2+Math.max(-1,Math.min(1,alvo));
+        atendente.cabeca.rotation.z=.04*Math.sin(performance.now()*.003);
+      }
       cam.aspect=renderer.domElement.width/renderer.domElement.height;cam.updateProjectionMatrix();
       renderer.render(sala,cam);
     }

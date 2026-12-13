@@ -720,10 +720,10 @@
       M.comercios[id]=em;
     }
     filial(avenida.cidade,"montreal","Montreal","loja",151,-1,"#c41022");
-    filial(avenida.cidade,"magalu","Magazine Luiza","loja",151,1,"#0173d8");
-    filial(avenida.cidade,"ws","WS · Troca de óleo","oleo",208,1,"#b81e32");
+    filial(avenida.cidade,"magalu","Magazine Luiza","loja",308,1,"#0173d8");
+    filial(avenida.cidade,"ws","WS · Troca de óleo","oleo",431,1,"#b81e32");
     for(const cidade of M.cidades){
-      const [i,n]={an:[234,234],co:[194,109],pa:[188,163],ca:[107,108],ho:[151,109],ja:[106,136]}[cidade.id];
+      const [i,n]={an:[234,476],co:[194,431],pa:[188,430],ca:[107,431],ho:[151,431],ja:[106,430]}[cidade.id];
       filial(cidade,"itau","Itaú","banco",i,-1,"#ed6408");
       filial(cidade,"nubank","Nubank","banco",n,1,"#7408b7");
     }
