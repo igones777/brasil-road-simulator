@@ -146,6 +146,7 @@
   async function iniciarJogo(partida, online) {
     mostrar("carregando");
     await new Promise((r) => setTimeout(r, 30));
+    olhar.yaw = olhar.pitch = 0;
     J = partida;
     Vida.iniciar(J);
     montarCarro();
@@ -481,6 +482,7 @@
     J.carro = Object.assign({}, atual, g, { modelo: id, marcha: "N", motorLigado: false, freioMao: true });
     abastecendo = null;
     montarCarro();
+    olhar.yaw = olhar.pitch = 0;
     cena.trocarVeiculo(id, cor);
     avisar((S.tipo === "moto" ? "🏍️ " : S.tipo === "esportivo" ? "🏎️ " : "🚗 ") + S.nome + " pronto! " + T("{ignicao} liga o motor"), "ok");
     Som.clique();

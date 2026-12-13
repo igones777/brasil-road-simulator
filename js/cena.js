@@ -960,7 +960,10 @@
       const vib = c.motorLigado ? 0.0012 + (c.rpm / 6000) * 0.0015 : 0;
       const fx = Math.cos(c.ang), fz = Math.sin(c.ang);
       camInterna.rotation.y = -PI / 2 - olhar.yaw - (estado.olharTras ? PI : 0);
-      camInterna.rotation.x = (cockpit.inclinacaoOlhar || -0.1) + olhar.pitch - (jogador.moto ? c.grau * 0.72 : 0);
+      // Preserve a visão da pista em movimento. Parado, permita examinar todo o console.
+      const pisoOlhar = -.8 + .69 * Math.min(1, Math.abs(c.v) / 5);
+      const vertical = jogador.moto ? olhar.pitch : Math.max(pisoOlhar, olhar.pitch);
+      camInterna.rotation.x = (cockpit.inclinacaoOlhar || -0.1) + vertical - (jogador.moto ? c.grau * 0.72 : 0);
       camInterna.rotation.z = jogador.moto ? inclinacao * 0.45 : 0;   // o piloto segura um pouco a cabeça na curva
       const inclina = Math.max(-1, Math.min(1, olhar.yaw / 1.5));
       // olhando para trás o motorista gira o tronco e põe a cabeça para o meio do carro
