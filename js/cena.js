@@ -979,7 +979,7 @@
       if (modo === "perto" || modo === "longe") {
         const cam = modo === "perto" ? camFora : camLonge;
         const pesado=jogador.perfil.carga;
-        const dist = pesado ? (modo==="perto"?12:18) : (modo==="perto"?6.5:12);
+        const dist = pesado ? Math.max(12,jogador.perfil.L+2)*(modo==="perto"?1:1.5) : (modo==="perto"?6.5:12);
         const base = pesado ? .41 : modo === "perto" ? 0.3 : 0.38;
         const elev = Math.max(0.03, Math.min(1.3, base - olhar.pitch));
         const a = c.ang + olhar.yaw + (estado.olharTras ? PI : 0);
@@ -1015,8 +1015,8 @@
       const interna = modo === "interna";
       const portaAberta = !!(jogador && jogador.porta && jogador.porta.aberta > 0.05);
       // por fora o carro mostra o interior escuro atrás dos vidros (se a porta abre, mostra a cabine detalhada)
-      cockpit.grupo.visible = cockpit.moto || interna || portaAberta || modo === "perto" || /^pe/.test(modo);
-      if (cockpit.definirMotorista) cockpit.definirMotorista(!/^pe[0-2]$/.test(modo));
+      cockpit.grupo.visible = jogador.perfil.carga || cockpit.moto || interna || portaAberta || modo === "perto" || /^pe/.test(modo);
+      if (cockpit.definirMotorista) cockpit.definirMotorista(!/^pe[0-2]$/.test(modo),interna);
       if (jogador && jogador.interior) jogador.interior.visible = !cockpit.grupo.visible;
       if (interna) {
         // um retrovisor por quadro (economiza processamento)

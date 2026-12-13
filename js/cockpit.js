@@ -75,14 +75,14 @@
     return t;
   }
 
-  const temMultimidia = modelo => ["carga34","toco","truck","hatch","sedan","cupe","super","turbojp","hothatch","picape",
+  const temMultimidia = modelo => ["gigante","carga34","toco","truck","hatch","sedan","cupe","super","turbojp","hothatch","picape",
       "marea_turbo_1999","tempra_turbo_1995","kadett_gsi_1993","gol_gti_1993"].includes(modelo);
   function criar(veiculo, qualidade) {
     const p = veiculo.perfil, g = new T.Group();
     veiculo.grupo.add(g);
     // cabine avançada (perua): motorista sentado lá na frente, em cima da roda
     const dx = p.xPB - 0.86;
-    const olho = new T.Vector3(-0.40 + dx, Math.min(p.teto - 0.155, p.capo + 0.335), -0.37);
+    const olho = new T.Vector3(-0.40 + dx, Math.min(p.teto - 0.155, p.capo + (p.carga ? .42 : .335)), -0.37);
     const EST = p.carga ? {...ESTILOS.sedan,volante:"onibus",painel:0x27333c,friso:0xb8bcc2} : ESTILOS[veiculo.modelo] || ESTILOS.hatch;
     const pintura = veiculo.grupo.children[0].material;
     const corDe = (c) => (c === "pintura" ? pintura.color.getHex() : c);
@@ -178,8 +178,9 @@
     materiais.push(luzTeto.material); g.add(luzTeto);
     // cintos de segurança (diagonal do ombro até a fivela)
     const cintos = [-0.37, 0.37].map((z) => M.barraGeo(-0.72 + dx, p.capo + 0.6, -0.42 + dx, p.capo + 0.02, z + (z < 0 ? -0.17 : 0.17) * 0.4, 0.05));
+    if(p.carga)cintos.forEach(q=>q.translate(0,-.28,0));
     g.add(new T.Mesh(fundir(cintos), mat("borracha")));
-    const assentos = bancos.concat(encostos, cabecas); assentos.forEach((q) => q.translate(dx, 0, 0));
+    const assentos = bancos.concat(encostos, cabecas); assentos.forEach((q) => q.translate(dx, p.carga?-.28:0, 0));
     g.add(new T.Mesh(fundir(assentos), matBanco));
     g.add(new T.Mesh(caixaGeo(1.6, 0.02, p.W - 0.3, -0.3, 0.33, 0), mat("borracha")));   // carpete
     // colunas do para-brisa por dentro (plástico), mais finas que a lataria vista de fora
@@ -517,7 +518,28 @@
 
     function descartar() { espelhos.forEach((e) => e.rt.dispose()); rtRe?.dispose(); texQuadro.dispose(); texGps.dispose(); }
 
-    function definirMotorista(vis) { bracos.forEach((b) => { b.mao.visible = b.ante.visible = b.braco.visible = !!vis; }); }
+    // O rosto e o corpo só aparecem quando a câmera está fora da cabine.
+    const corpo = new T.Group();
+    if(p.carga){
+      corpo.name="motoristaCarga";
+      g.add(corpo);
+      corpo.position.copy(olho);
+      function parte(mt,x,y,z,l,h,w,angulo=0){
+        corpo.add(new T.Mesh(caixaGeo(l,h,w,x,y,z,angulo),mt));
+      }
+      parte(mManga,-.115,-.385,0,.26,.47,.425,-.12);
+      parte(mPele,-.07,-.16,0,.135,.14,.135);
+      parte(mPele,-.045,-.012,0,.207,.245,.186);
+      parte(matVolante,-.063,.103,0,.224,.071,.203);
+      parte(matVolante,-.136,.04,0,.068,.153,.197);
+      parte(mPele,.064,-.025,0,.037,.048,.036);
+      for(const lado of [-1,1]){
+        parte(matVolante,.061,.007,lado*.045,.009,.017,.022);
+        parte(mManga,.105,-.54,lado*.11,.52,.144,.16);
+        parte(matVolante,.377,-.735,lado*.11,.136,.38,.14,.25);
+      }
+    }
+    function definirMotorista(vis,interna=false) { corpo.visible=vis && !interna; bracos.forEach((b) => { b.mao.visible = b.ante.visible = b.braco.visible = !!vis; }); }
     function definirCor(hex) { if (EST.painel === "pintura") {matPainel.color.set(hex);matPainel.emissive.copy(matPainel.color);} }
 
     const descartarTudo = () => {

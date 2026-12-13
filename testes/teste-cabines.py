@@ -16,6 +16,14 @@ with sync_playwright() as p:
         const painel=v.moto?Cockpit.criarMoto(v,"baixo"):Cockpit.criar(v,"medio");
         const classe=v.moto?"moto":painel.multimidia?"multimidia":"radio";
         contagem[classe]++;
+        if(ficha.capacidade){
+          const motorista=painel.grupo.getObjectByName("motoristaCarga");
+          for(const [embarcado,interna,esperado] of [[true,false,true],[true,true,false],[false,false,false]]){
+            painel.definirMotorista(embarcado,interna);
+            if(motorista.visible!==esperado)throw Error(id+" motorista na câmera errada");
+          }
+          if(id==="gigante" && v.rodas.length!==12)throw Error("Eixos incompletos");
+        }
         for(const marcha of ["1","R","N"]){
           c.marcha=marcha;
           painel.atualizar(c,{hora:"14:00",dt:.016,limite:60,pisca:true});

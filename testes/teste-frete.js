@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");
 for(const arq of ["fisica","mapa","economia","vida"]) require("../js/"+arq+".js");
 const m=Mapa.criar(), c=m.porId.an, j={dinheiro:1000000,stats:{tempo:0,ganhos:0},garagem:{},minutos:420},v=Vida.iniciar(j);
-for(const modelo of ["carga34","toco","truck"]){
+for(const modelo of ["carga34","toco","truck","gigante"]){
   const capacidade=Fisica.CARROS[modelo].capacidade;
   for(const cidade of m.cidades){
     const ofertas=proprio=>Economia.gerarOfertas(m,6,null,{cidade:cidade.id,veiculo:"carga",capacidade,proprio});

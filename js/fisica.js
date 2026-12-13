@@ -366,6 +366,7 @@
   for(const [id,nome,comp,larg,entreEixos,peso,capacidade,corPadrao,potencia] of [
     ["carga34","Paulista 3/4",6.1,2.15,3.4,3200,3,"#237b9e","160 cv"],
     ["toco","Estradeiro Toco",7.65,2.36,4.6,5200,7,"#ce422b","240 cv"],
+    ["gigante","Gigante 540 Baú",16.8,2.58,6.35,14700,30,"#ffcf18","540 cv"],
     ["truck","Canavieiro Truck",9,2.45,5.45,7600,13,"#e8af24","330 cv"]
   ]){
     const relacoes={R:{vmax:16/3.6,forca:2.4}};

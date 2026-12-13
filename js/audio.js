@@ -75,6 +75,7 @@
     carga34:{tom:.84,aspereza:.77,ronco:.45,brilho:.72},
     toco:{tom:.78,aspereza:.82,ronco:.52,brilho:.68},
     truck:{tom:.7,aspereza:.88,ronco:.58,brilho:.65},
+    gigante:{tom:.64,aspereza:.86,ronco:.65,brilho:.6},
     hatch:     { tom: 1.0,  aspereza: 0.35, ronco: 0.1,  brilho: 1.0 },
     quadrado:  { tom: 1.08, aspereza: 0.45, ronco: 0.08, brilho: 0.9 },
     besouro:   { tom: 0.82, aspereza: 0.9,  ronco: 0.35, brilho: 0.75, cil: 0.5 },    // boxer a ar: batido e rouco
