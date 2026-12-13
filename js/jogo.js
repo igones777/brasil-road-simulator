@@ -136,6 +136,7 @@
   const telaAberta = () => TELAS.find((t) => !$(t).classList.contains("escondida")) || (ConfigUI.aberta() ? "config" : null);
 
   async function abrirMenu() {
+    celular.pararRadio();
     mostrar("telaMenu");
     $("hud").classList.add("escondida");
     rodando = false;
@@ -276,7 +277,7 @@
       if (destino.hotel===p || destino.posto===p) definirDestino(null);
     }
   }
-  function fecharCelular() { continuar(); }
+  function fecharCelular() { celular.fechar(); continuar(); }
   let noclip=false, tp=false, ultimoDisparo=-1;
   const vazio={vizinhos:()=>[]};
   const itens=[["Pistola 9 mm",0],["Revólver",850],["Pistola dourada",1600]];

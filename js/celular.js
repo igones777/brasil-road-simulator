@@ -2,7 +2,88 @@
   "use strict";
   function criar(api) {
     const $=id=>document.getElementById(id), tela=$("apps"), grana=Economia.reais;
-    const apps={mod:["⚡","Mod Menu"],tigre:["🐯","Tigrinho"],armas:["🎯","Loja de armas"],banco:["💳","Banco"],pix:["◆","Pix"],usados:["🚙","Classificados"],novos:["🔑","Loja 0 km"],frota:["🅿️","Meus veículos"],oficina:["🔧","Oficina"],tuning:["🏎️","Preparação"],empresa:["🏪","Empresas"],imoveis:["🏠","Imóveis"],eventos:["📣","Convites"],perfil:["★","Reputação"],gps:["📍","GPS"],trabalho:["💼","Trabalhos"],garagem:["🏁","Garagem 3D"]};
+    const apps={radio:["🎵","Som do carro"],mod:["⚡","Mod Menu"],tigre:["🐯","Tigrinho"],armas:["🎯","Loja de armas"],banco:["💳","Banco"],pix:["◆","Pix"],usados:["🚙","Classificados"],novos:["🔑","Loja 0 km"],frota:["🅿️","Meus veículos"],oficina:["🔧","Oficina"],tuning:["🏎️","Preparação"],empresa:["🏪","Empresas"],imoveis:["🏠","Imóveis"],eventos:["📣","Convites"],perfil:["★","Reputação"],gps:["📍","GPS"],trabalho:["💼","Trabalhos"],garagem:["🏁","Garagem 3D"]};
+    const simbolos=["🐯","🍊","⭐","🍒"];
+    let musica=true, pulso=null, girando=false;
+    function trilha(ligar){
+      clearInterval(pulso); pulso=null;
+      if(!ligar || !musica)return;
+      Som.iniciar();
+      let i=0;
+      const tocar=()=>{if(!document.hidden)Som.jazz(i++%32);};
+      tocar(); pulso=setInterval(tocar,210);
+    }
+    function rolos(valor){
+      const linha=(valor||"🐯 🍊 ⭐").split(" ");
+      return '<div class="rolos" aria-label="'+linha.filter(x=>simbolos.includes(x)).join(" ")+'">'+linha.map(x=>{
+        const k=Math.max(0,simbolos.indexOf(x));
+        return '<div class="janela"><div class="cilindro" data-inicio="'+k+'">'+Array.from({length:8},(_,i)=>
+          '<span style="transform:rotateX('+i*45+'deg) translateZ(58px)">'+simbolos[(k+i)%4]+'</span>').join("")+'</div></div>';
+      }).join("")+'</div>';
+    }
+    function rodar(resultado,msg){
+      girando=true;
+      $("celAviso").textContent="Girando…";
+      tela.querySelectorAll('[data-op="girar"]').forEach(b=>b.disabled=true);
+      const leve=matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const giros=[...tela.querySelectorAll(".cilindro")].map((el,i)=>{
+        const passos=(simbolos.indexOf(resultado[i])-Number(el.dataset.inicio)+4)%4;
+        const fim=-360*(3+i)-45*passos;
+        const key=(a,offset,easing)=>({transform:"rotateX("+a+"deg)",offset,easing});
+        const quadros=leve?[{opacity:.5},{opacity:1}]:[
+          key(0,0,"ease-in"),key(fim*.08,.16,"linear"),key(fim*.74,.64,"ease-out"),
+          key(fim-6,.94,"ease-in-out"),key(fim,1,"linear")];
+        return el.animate(quadros,{duration:leve?180:1600+420*i,fill:"forwards"}).finished
+          .then(()=>{if(el.isConnected && pagina==="tigre")Som.clique();}).catch(()=>{});
+      });
+      Promise.all(giros).then(()=>{girando=false;if(pagina==="tigre")render(msg);});
+    }
+
+    // A fila fica no aparelho, sem enviar arquivos ao servidor.
+    const player=new Audio();
+    let fila=[],faixa=0,arquivo="",ultimoLink="";
+    try{ultimoLink=localStorage.getItem("brs.spotify")||"";}catch{}
+    function atualizarRadio(){
+      const nome=$("faixaAtual");
+      if(!nome)return;
+      nome.textContent=fila.length?(faixa+1)+"/"+fila.length+" · "+fila[faixa].name:"Nenhum arquivo selecionado";
+      $("tocarRadio").textContent=player.paused?"▶ Tocar":"Ⅱ Pausar";
+    }
+    function tocarFaixa(n){
+      if(!fila.length)return;
+      faixa=(n+fila.length)%fila.length;
+      if(arquivo)URL.revokeObjectURL(arquivo);
+      arquivo=URL.createObjectURL(fila[faixa]);player.src=arquivo;
+      player.play().catch(()=>{$("celAviso").textContent="Não foi possível tocar este arquivo.";});
+      atualizarRadio();
+    }
+    player.onplay=player.onpause=atualizarRadio;
+    player.onended=()=>{if(faixa+1<fila.length)tocarFaixa(faixa+1);else atualizarRadio();};
+    function radio(){
+      tela.innerHTML=bloco("Spotify","Cole o link de uma música, álbum ou playlist ou digite uma busca. A reprodução acontece no Spotify.",
+        '<input type="text" id="spotify" aria-label="Link ou busca no Spotify" placeholder="Artista, música ou link">'+botao("spotify","Abrir no Spotify"))+
+        bloco("Músicas do aparelho","Escolha uma ou mais músicas. Feche o celular para continuar dirigindo.",
+        '<input id="arquivos" aria-label="Selecionar músicas" type="file" accept="audio/*" multiple><p id="faixaAtual"></p>'+
+        botao("anterior","⏮")+'<button id="tocarRadio" data-op="play"></button>'+botao("proxima","⏭")+
+        '<input id="volRadio" aria-label="Volume do rádio" type="range" min="0" max="1" step=".01">');
+      $("spotify").value=ultimoLink;
+      $("arquivos").onchange=e=>{if(e.target.files.length){fila=Array.from(e.target.files);tocarFaixa(0);}};
+      $("volRadio").value=player.volume;
+      $("volRadio").oninput=e=>player.volume=Number(e.target.value);
+      atualizarRadio();
+    }
+    function spotify(){
+      const valor=$("spotify").value.trim();
+      let link="https://open.spotify.com/search/"+encodeURIComponent(valor);
+      if(/^https?:/i.test(valor)){
+        const u=new URL(valor);
+        Vida.exigir(u.protocol==="https:"&&u.hostname==="open.spotify.com"&&/^\/(intl-[a-z-]+\/)?(track|album|playlist|artist)\/[a-zA-Z0-9]+\/?$/.test(u.pathname),"Use um link de open.spotify.com.");
+        link="https://open.spotify.com"+u.pathname;
+      }
+      ultimoLink=valor;
+      try{localStorage.setItem("brs.spotify",valor);}catch{}
+      player.pause();window.open(link,"_blank","noopener,noreferrer");
+    }
     let pagina="inicio", pendente=null;
     const botao=(acao,txt,id="")=>'<button data-op="'+acao+'" data-id="'+id+'">'+txt+'</button>';
     const bloco=(titulo,legenda,controles="")=>'<article><strong>'+titulo+'</strong><p>'+legenda+'</p>'+controles+'</article>';
@@ -17,6 +98,7 @@
       $("celVoltar").disabled=pagina==="inicio";
       let h="";
       const saldo='<section class="saldo"><small>'+cidade.nome+' · Carteira</small><b>'+grana(j.dinheiro)+'</b>Conta digital　'+grana(v.banco)+'</section>';
+      if(pagina==="radio"){radio();tela.scrollTop=0;return;}
       if(pagina==="inicio") {
         h=saldo+'<div class="icones">'+Object.entries(apps).map(([id,[icone,titulo]])=>botao("abrir",'<i>'+icone+'</i>'+titulo,id)).join("")+'</div>';
         if(e) h+=botao("abrir",(e.aceito?"Em andamento · ":"Novo convite · ")+Vida.eventos[e.tipo][0],"eventos");
@@ -27,7 +109,7 @@
           bloco("A pé","Ao lado de um carro de NPC parado, toque em Roubar. A polícia pode vir atrás de você.",botao("abrir","Loja de armas","armas")+botao("abrir","Tigrinho","tigre"));
       } else if(pagina==="tigre"){
         h=saldo+bloco("🐯 Tigrinho · arcade","Somente dinheiro do jogo, sem saque. Trinca paga 8×, par paga 1× e três diferentes perdem a aposta. Quatro símbolos com chances iguais.",
-          '<div class="rolos">'+(v.rolos||"🐯 🍊 ⭐")+'</div>'+[10,50,100].map(n=>botao("girar","Apostar "+grana(n),n)).join(""));
+          rolos(v.rolos)+botao("musica",musica?"♫ Música ligada":"♫ Música desligada")+[10,50,100].map(n=>botao("girar","Apostar "+grana(n),n)).join(""));
       } else if(pagina==="armas"){
         h=saldo+bloco("Equipamento","A pé, use o botão Atirar para atingir personagens do jogo à frente. Jogadores online não recebem dano.",
           api.itens.map(([nome,custo],i)=>botao("equipar",nome+" · "+(v.equipado===i?"Equipado":v.itens.includes(i)?"Equipar":grana(custo)),i)).join("")+botao("guardar","Guardar"));
@@ -100,10 +182,12 @@
         }
       }
       tela.innerHTML=h; tela.scrollTop=0;
+      if(girando)tela.querySelectorAll('[data-op="girar"]').forEach(b=>b.disabled=true);
     }
     function orcamento(c) { return Math.ceil(c.dano*Economia.SERVICOS.lataria+c.danoMotor*Economia.SERVICOS.motor); }
     function abrir(id="inicio") {
       pendente=null;
+      trilha(id==="tigre");
       if(["gps","trabalho","garagem"].includes(id)) return api.atalho(id);
       pagina=id; render();
     }
@@ -116,13 +200,25 @@
       const {j,c,m,cidade}=api.estado(), v=j.vida;
       if(op==="livre") return api.livre(id);
       if(op==="credito"){ j.dinheiro+=10000; api.salvar(); return render("R$ 10.000 adicionados."); }
+      if(op==="spotify")return spotify();
+      if(op==="play"){
+        Vida.exigir(fila.length,"Selecione uma música primeiro.");
+        return player.paused?player.play().catch(()=>{$("celAviso").textContent="Áudio indisponível.";}):player.pause();
+      }
+      if(op==="anterior"||op==="proxima")return tocarFaixa(faixa+(op==="anterior"?-1:1));
+      if(op==="musica"){
+        musica=!musica;trilha(true);
+        tela.querySelector('[data-op="musica"]').textContent=musica?"♫ Música ligada":"♫ Música desligada";
+        return;
+      }
       if(op==="girar"){
+        if(girando)return;
         const n=Number(id);
         Vida.exigir([10,50,100].includes(n)&&j.dinheiro>=n,"Saldo insuficiente.");
         const r=Array.from({length:3},()=>["🐯","🍊","⭐","🍒"][Math.floor(Math.random()*4)]);
         const premio=[0,8,1,0][new Set(r).size]*n;
         j.dinheiro+=premio-n; v.rolos=r.join(" "); api.salvar();
-        return render(premio===n?"Aposta devolvida":premio?"Prêmio de "+grana(premio):"Perdeu "+grana(n));
+        return rodar(r,premio===n?"Aposta devolvida":premio?"Prêmio de "+grana(premio):"Perdeu "+grana(n));
       }
       if(op==="equipar"||op==="guardar"){
         const i=Number(id);
@@ -191,7 +287,7 @@
     };
     $("celVoltar").onclick=()=>abrir();
     $("celSair").onclick=api.fechar;
-    return {abrir};
+    return {abrir,fechar(){pagina="inicio";trilha(false);},pararRadio:()=>player.pause()};
   }
   global.Celular={criar};
 })(globalThis);

@@ -202,5 +202,16 @@
   function alternarMudo() { mudo = !mudo; if (geral) geral.gain.value = mudo ? 0 : volume; return mudo; }
   function definirVolume(v) { volume = v; if (geral && !mudo) geral.gain.value = v; }
 
-  global.Som = { disparo(){estalo(.46,3600,.08);estalo(.34,500,.27);tom(88,.16,.22,"triangle",0);}, iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, alternarMudo, definirVolume, VOZES };
+  // Baixo caminhante, acordes sincopados e melodia em quatro compassos.
+  function jazz(i){
+    const acorde=Math.floor(i/8), tempo=i%8;
+    const nota=(n,d,v,t="sine",atraso=0)=>tom(440*2**((n-69)/12),d,v,t,atraso);
+    if(i%2===0)nota([38,41,45,44,43,47,50,49,48,43,40,39,33,37,40,37][i/2],.34,.095,"triangle");
+    if([1,4,7].includes(tempo))for(const n of [[53,60,64],[53,59,64],[52,59,62],[49,55,60]][acorde])
+      nota(n,.25,.029,"triangle",tempo%2?.045:0);
+    const mel=[69,72,76,0,74,72,69,0,71,0,74,76,77,0,74,71,67,71,72,0,76,79,76,0,73,0,76,72,69,0,67,64][i];
+    if(mel)nota(mel,.3,.052,"sine",i%2?.045:0);
+    if(i%2)estalo(.016,6500,.045);
+  }
+  global.Som = { jazz, disparo(){estalo(.46,3600,.08);estalo(.34,500,.27);tom(88,.16,.22,"triangle",0);}, iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, alternarMudo, definirVolume, VOZES };
 })(window);
