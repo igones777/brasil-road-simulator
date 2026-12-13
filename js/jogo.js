@@ -179,7 +179,7 @@
     if(Fisica.ficha(carro).capacidade)modoCam=3;
     if (online) {
       if (rede) rede.fechar();
-      rede = Rede.conectar(online, J.perfil, (st, erro) => { $("hRede").textContent = "🌐 " + st + (erro ? " — " + erro : ""); });
+      rede = Rede.conectar(online, {...J.perfil,nome:nomeOnline}, (st, erro) => { $("hRede").textContent = "🌐 " + st + (erro ? " — " + erro : ""); },eventoRede);
       const escolhido=$("oVeiculo").value;
       if(escolhido && escolhido!==carro.modeloId) trocarVeiculo(escolhido);
       $("hOnline").classList.remove("escondida");
@@ -222,6 +222,7 @@
     iniciarJogo(partida).then(() => salvarJogo(true));
   };
   $("mOnline").onclick = () => {
+    $("oNome").value=menuSave?.perfil?.nome||cfg.op.nome||"Motorista";
     const seletor=$("oVeiculo");
     seletor.replaceChildren();
     for(const [id,ficha] of catalogoGaragem()) seletor.add(new Option(ficha.nome,id));
@@ -229,7 +230,7 @@
     if(!seletor.value) seletor.selectedIndex=0;
     $("oEndereco").value = localStorage.getItem("brs.servidor") || Rede.sugestao(); $("oAviso").textContent = ""; mostrar("telaOnline"); };
   $("oVoltar").onclick = abrirMenu;
-  const partidaParaOnline = async () => { const s = await Salvar.ler(); return s ? Object.assign(novaPartida(s.perfil), s) : novaPartida({ nome: cfg.op.nome, cor: cfg.op.cor }); };
+  const partidaParaOnline = async () => { nomeOnline=$("oNome").value.trim()||"Motorista"; const s = await Salvar.ler(); return s ? Object.assign(novaPartida(s.perfil), s) : novaPartida({ nome: cfg.op.nome, cor: cfg.op.cor }); };
   $("oConectar").onclick = async () => {
     const end = $("oEndereco").value.trim();
     if (!/^wss?:\/\//.test(end)) { $("oAviso").textContent = "O endereço deve começar com ws:// ou wss://"; return; }
@@ -365,7 +366,7 @@
   $("roubar").onclick=roubar; $("disparo").onclick=disparar;
   $("descerLivre").onclick=()=>alternarApe();
   const celular=Celular.criar({
-    livre,itens,noclip:()=>noclip,
+    rede:()=>rede,livre,itens,noclip:()=>noclip,
     estado:()=>({j:J,c:carro,m:M,cidade:cidadeAtual()}),
     fechar:fecharCelular,limparEvento,
     localizar:chave=>{guia=portas.find(a=>a.chave===chave);fecharCelular();},
@@ -1281,6 +1282,40 @@
   // ---------- a pé: sair do veículo e andar ----------
   let ape = null;
   const CAMS_PE = ["1ª pessoa (olhos)", "2ª pessoa (de frente)", "3ª pessoa (atrás)"];
+  let nomeOnline="Motorista",tempoMapa=0;
+  function eventoRede(m){
+    if(!rede)return;
+    if(m.t==="lotado" && ape?.carona){desembarcar();avisar("Carro lotado ou indisponível.","erro");}
+    if(m.t==="radio")avisar("📻 Nova música na Rádio Rodovia","ok");
+    if(m.t==="chat"){
+      celular.historico();
+      if(m.id!==rede.meuId)avisar("💬 "+m.nome+" · "+(m.para?"Privado":"Grupo")+" · "+m.texto.slice(0,48),"ok");
+    }
+  }
+  function iconesOnline(g,tr,mini){
+    if(!rede)return;
+    const lista=rede.lista(),ocupados=[];
+    g.save();g.textAlign="center";g.font="bold 11px Arial";
+    for(const p of lista){
+      const motorista=lista.find(o=>o.id===p.carona);
+      const ref=motorista||p;
+      const pe=!motorista && p.aPe && Number.isFinite(p.px);
+      let [x,y]=tr(pe?p.px:ref.x,pe?p.pz:ref.z);
+      if(mini){
+        const r=g.canvas.width/2,d=Math.hypot(x-r,y-r);
+        if(d>r-18){x=r+(x-r)*(r-18)/d;y=r+(y-r)*(r-18)/d;}
+      }
+      const y0=y;
+      while(ocupados.some(o=>Math.abs(o.x-x)<65 && Math.abs(o.y-y)<23))y-=24;
+      ocupados.push({x,y});
+      g.strokeStyle="#91f7ce";g.lineWidth=1.5;g.beginPath();g.moveTo(x,y0);g.lineTo(x,y);g.stroke();
+      g.fillStyle="#032129";g.beginPath();g.arc(x,y,10,0,7);g.fill();g.stroke();
+      g.fillText(motorista?"👤":pe?"🚶":Fisica.ehMoto(p.modelo)?"🏍️":"🚗",x,y+4);
+      const nome=p.nome.slice(0,mini?7:16)+" · "+p.id.slice(-3);
+      g.lineWidth=3;g.strokeStyle="#061722";g.strokeText(nome,x,y-12);g.fillStyle="white";g.fillText(nome,x,y-12);
+    }
+    g.restore();
+  }
   function pertoParaCarona(){
     if(!rede || !ape || ape.caido || ape.carona) return null;
     const dist=r=>Math.hypot(ape.x-r.x,ape.z-r.z);
@@ -1313,6 +1348,7 @@
         desembarcar(); return;
       }
       const r=pertoParaCarona();
+      if(r && rede.lista().filter(o=>o.carona===r.id).length>=3){avisar("Carro lotado.","erro");return;}
       if(r && (preferirAmigo || !Ape.pertoDoVeiculo(ape,c) ||
         Math.hypot(ape.x-r.x,ape.z-r.z)<Math.hypot(ape.x-c.x,ape.z-c.z))){
         ape.carona=r; ape.cam=2; olhar.yaw=olhar.pitch=0;
@@ -1422,7 +1458,7 @@
     { const [x,y]=tr(M.dismarlub.x,M.dismarlub.z); g.fillStyle="#ffda43";g.font="bold 13px Arial";g.fillText("🛢️ DISMARLUB",x,y); }
     if (e > 0.25) for (const em of M.empresas) { const [x, y] = tr(em.x, em.z); g.font = "13px Arial"; g.fillText(ICONE_EMP[em.cat] || "🏢", x, y); }
     if (carro) { const [x, y] = tr(carro.x, carro.z); g.save(); g.translate(x, y); g.rotate(carro.ang + PI / 2); g.fillStyle = "#ffcc00"; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(-7, 8); g.closePath(); g.fill(); g.restore(); }
-    if (rede) for (const r of rede.lista()) { const [x, y] = tr(r.x, r.z); g.fillStyle = r.cor; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = "11px Arial"; g.fillText(r.nome, x, y - 8); }
+    iconesOnline(g,tr,false);
     // escala
     g.fillStyle = "#fff"; g.fillRect(20, H - 30, 1000 * e, 4); g.font = "12px Arial"; g.textAlign = "left"; g.fillText("1 km", 20, H - 36);
   }
@@ -1472,7 +1508,7 @@
       g.fillStyle="#4fb56e"; g.beginPath(); g.arc(x,y,Math.max(2,18*esc),0,2*PI); g.fill();
     }
     for (const t of comPatrulha()) { const [x, y] = tr(t.x, t.z); g.fillStyle = t.tipo === "policia" ? "#4aa3ff" : "#ff7a7a"; g.fillRect(x - 2, y - 2, 4, 4); }
-    if (rede) for (const r of rede.lista()) { const [x, y] = tr(r.x, r.z); g.fillStyle = r.cor; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
+
     g.font = "14px Arial"; g.textAlign = "center";
     for (const p of M.postos) { const [x, y] = tr(p.x, p.z); g.fillText("⛽", x, y + 5); }
     for (const l of M.lotes) { const [x, y] = tr(l.x, l.z); g.fillText("📦", x, y + 5); }
@@ -1480,6 +1516,7 @@
     {const [x,y]=tr(M.dismarlub.x,M.dismarlub.z);g.fillText("🛢️",x,y);}
     for (const em of M.empresas) { if (Math.abs(em.x - ref.x) > 450 || Math.abs(em.z - ref.z) > 450) continue; const [x, y] = tr(em.x, em.z); g.fillText(ICONE_EMP[em.cat] || "🏢", x, y + 5); }
     if (ape) { const [x, y] = tr(carro.x, carro.z); g.fillStyle = "#ffcc00"; g.font = "13px Arial"; g.fillText("🚗", x, y + 5); }
+    iconesOnline(g,tr,true);
     g.restore();
     g.fillStyle = "#ffcc00"; g.beginPath(); g.moveTo(W / 2, H / 2 - 9); g.lineTo(W / 2 + 6, H / 2 + 7); g.lineTo(W / 2 - 6, H / 2 + 7); g.closePath(); g.fill();
     g.fillStyle = "#fff"; g.font = "bold 12px Arial"; const [nx, ny] = [W / 2 - Math.sin(a) * (W / 2 - 12), H / 2 - Math.cos(a) * (H / 2 - 12)]; g.fillText("N", nx, ny + 4);
@@ -1591,6 +1628,18 @@
     const dt = Math.min(0.05, Math.max(0, (agora - ultimo) / 1000));
     ultimo = agora;
     if (rodando && cena) {
+      if(rede){
+        celular.atualizar();
+        if(rede.pronto){
+          const t=rede.agora()/1000;
+          J.minutos=t%1440;
+          trafego.estado.tempo=t%86400-dt;
+          $("celHora").textContent=hora();
+        }
+        if(telaAberta()==="telaMapa" && agora>tempoMapa){desenharMapa();tempoMapa=agora+300;}
+        if(ape?.carona && (pausado||telaAberta()))seguirCarona(rede.lista());
+        rede.enviar(carro,{nome:nomeOnline,cor:corDoVeiculo(carro.modeloId),aPe:!!ape,px:ape?.x,pz:ape?.z,carona:ape?.carona?.id});
+      }
       if(interior){interior.quadro(dt,seg,teclas);agendar(quadro);return;}
       if (emGaragem && garagem3d) {
         Som.atualizar(carro, { ape: true, pausado: true });
@@ -1615,7 +1664,7 @@
       const pad = lerControle();
       if (ativo) {
         relogio += dt;
-        J.minutos += dt;                  // 1 segundo = 1 minuto do jogo
+        if(!rede?.pronto)J.minutos += dt;                  // 1 segundo = 1 minuto do jogo
         J.stats.tempo += dt;
         const eventoAntes=J.vida.evento;
         const noticia=Vida.atualizar(J,M,c,!J.trabalho && !manobra && !ape);
@@ -1716,13 +1765,13 @@
         if (onde0.tipo === "hotel" && !manobra && Math.abs(c.v) < 0.3 && !J.trabalho) mostrarInteracao(T("{interagir} — trampo de manobrista no " + onde0.hotel.nome));
         atualizarGps(dt);
         if (rede) {
-          rede.enviar(c, { nome:J.perfil.nome, cor:corDoVeiculo(c.modeloId), aPe:!!ape, carona:ape?.carona?.id });
-          const perto=pertoParaCarona(), passageiro=remotos.find(r=>r.carona===rede.meuId);
+
+          const perto=pertoParaCarona(), passageiros=remotos.filter(r=>r.carona===rede.meuId);
           const btn=$("hAcaoOnline");
           const texto=ape?.carona ? "Descer" : perto ? "Carona · "+perto.nome : ape ? "Entrar" : "Garagem";
           if(btn.textContent!==texto) btn.textContent=texto;
           if(ape?.carona) mostrarInteracao("Carona com "+ape.carona.nome+" · "+K("sair")+" para descer ao parar");
-          else if(passageiro) mostrarInteracao("Passageiro · "+passageiro.nome);
+          else if(passageiros.length) mostrarInteracao("Carona "+passageiros.length+"/3 · "+passageiros.map(p=>p.nome).join(", "));
         }
         // câmera volta para trás do carro
         if (cfg.op.recentrar && agora / 1000 - ultimoMouse > 1.5 && Math.abs(c.v) > 2 && !arrastando && document.pointerLockElement !== palco) { const k = Math.exp(-dt * 1.5); olhar.yaw *= k; olhar.pitch *= k; }

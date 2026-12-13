@@ -2,7 +2,7 @@
   "use strict";
   function criar(api) {
     const $=id=>document.getElementById(id), tela=$("apps"), grana=Economia.reais;
-    const apps={radio:["🎵","Som do carro"],mod:["⚡","Mod Menu"],tigre:["🐯","Tigrinho"],armas:["🎯","Loja de armas"],banco:["💳","Banco"],pix:["◆","Pix"],usados:["🚙","Classificados"],novos:["🔑","Loja 0 km"],frota:["🅿️","Meus veículos"],oficina:["🔧","Oficina"],tuning:["🏎️","Preparação"],empresa:["🏪","Empresas"],imoveis:["🏠","Imóveis"],eventos:["📣","Convites"],perfil:["★","Reputação"],gps:["📍","GPS"],trabalho:["💼","Trabalhos"],garagem:["🏁","Garagem 3D"]};
+    const apps={zap:["💬","WhatsZap"],radio:["🎵","Som do carro"],mod:["⚡","Mod Menu"],tigre:["🐯","Tigrinho"],armas:["🎯","Loja de armas"],banco:["💳","Banco"],pix:["◆","Pix"],usados:["🚙","Classificados"],novos:["🔑","Loja 0 km"],frota:["🅿️","Meus veículos"],oficina:["🔧","Oficina"],tuning:["🏎️","Preparação"],empresa:["🏪","Empresas"],imoveis:["🏠","Imóveis"],eventos:["📣","Convites"],perfil:["★","Reputação"],gps:["📍","GPS"],trabalho:["💼","Trabalhos"],garagem:["🏁","Garagem 3D"]};
     const simbolos=["🐯","🍊","⭐","🍒"];
     let musica=true, pulso=null, girando=false;
     function trilha(ligar){
@@ -59,6 +59,78 @@
     }
     player.onplay=player.onpause=atualizarRadio;
     player.onended=()=>{if(faixa+1<fila.length)tocarFaixa(faixa+1);else atualizarRadio();};
+    const fm=new Audio();
+    let bloqueada=false,ouvindo=true,fonte="",batida=-1,atualizacao=0;
+    const originais=["Via Anhanguera","Noite em Campinas","Curva do Sol","Ponte de Neon","Flores de Holambra","Posto 24h","Interior","Marginal","Céu de Maio","Reta Final"];
+    function canal(){
+      const r=api.rede(),s=r?.sintonia();
+      if(!s)return;
+      const nomes=s.faixas.length?s.faixas.map(f=>f.nome):originais;
+      $("fm").textContent=(ouvindo?"🔊 ":"🔇 ")+nomes[s.i]+" · "+Math.floor(Math.max(0,s.pos))+" s";
+      if(!$("sintonia").options.length)nomes.forEach((n,i)=>$("sintonia").add(new Option((i+1)+" · "+n,i)));
+      $("muteFM").textContent=ouvindo?"Silenciar rádio":"Ouvir rádio";
+    }
+    function atualizarFM(){
+      const r=api.rede(),s=r?.sintonia();
+      if(!s || !ouvindo || !player.paused || pagina==="tigre" || s.pos<0){
+        if(!fm.paused)fm.pause();return;
+      }
+      const f=s.faixas[s.i];
+      if(f){
+        if(fonte!==f.url){fonte=f.url;fm.src=fonte;fm.volume=.5;}
+        if(fm.readyState && Math.abs(fm.currentTime-s.pos)>.7)fm.currentTime=s.pos;
+        if(fm.paused && !fm.error && !bloqueada)fm.play().catch(e=>{
+          if(e.name==="NotAllowedError"){bloqueada=true;ouvindo=false;}
+        });
+      }else{
+        const passo=Math.floor(s.pos*8),id=passo+s.i*512;
+        if(id!==batida){batida=id;Som.radio(s.i,passo);}
+      }
+    }
+    function conversa(){
+      const r=api.rede();
+      if(!r?.pronto){tela.innerHTML=bloco("WhatsZap","Entre no servidor atualizado para conversar.");return;}
+      tela.innerHTML='<select id="para" aria-label="Destinatário"></select><div id="historico" role="log"></div><input type="text" maxlength="240" id="mensagem" placeholder="Digite uma mensagem">'+botao("enviar","Enviar");
+      $("para").onchange=historico;
+      $("mensagem").onkeydown=e=>{if(e.key==="Enter"&&!e.repeat)agir("enviar","");};
+      contatos();historico();
+    }
+    function contatos(){
+      if(!$("para"))return;
+      const pessoas=api.rede().lista(),sel=$("para"),id=sel.value;
+      const chave=pessoas.map(o=>o.id).join();
+      if(sel.dataset.chave===chave)return;
+      sel.dataset.chave=chave;sel.replaceChildren(new Option("Grupo · Todos",""));
+      for(const p of pessoas)sel.add(new Option(p.nome+" · "+p.id.slice(-4),p.id));
+      if(id && pessoas.some(p=>p.id===id))sel.value=id;
+      else if(id){sel.add(new Option("Jogador desconectado",id));sel.value=id;}
+      historico();
+    }
+    function historico(){
+      const r=api.rede(),lista=$("historico");
+      if(!r||!lista)return;
+      const p=$("para").value;
+      lista.replaceChildren();
+      for(const m of r.chat){
+        const meu=m.id===r.meuId;
+        if(p?(meu?m.para!==p:m.id!==p||!m.para):!!m.para)continue;
+        const linha=document.createElement("p"),nome=document.createElement("strong");
+        nome.textContent=meu?"Você":m.nome+" · "+m.id.slice(-4);
+        linha.className=meu?"eu":"amigo";linha.append(nome);
+        if(/^https:\/\/open\.spotify\.com\//.test(m.texto)){
+          const a=document.createElement("a");a.href=m.texto;a.textContent="Ouvir no Spotify";a.target="_blank";a.rel="noopener noreferrer";linha.append(a);
+        }else linha.append(document.createTextNode(m.texto));
+        lista.append(linha);
+      }
+      lista.scrollTop=lista.scrollHeight;
+    }
+    function atualizar(){
+      atualizarFM();
+      if(performance.now()<atualizacao)return;
+      atualizacao=performance.now()+400;
+      if(pagina==="zap")contatos();
+      if(pagina==="radio" && $("fm"))canal();
+    }
     function radio(){
       tela.innerHTML=bloco("Spotify","Cole o link de uma música, álbum ou playlist ou digite uma busca. A reprodução acontece no Spotify.",
         '<input type="text" id="spotify" aria-label="Link ou busca no Spotify" placeholder="Artista, música ou link">'+botao("spotify","Abrir no Spotify"))+
@@ -66,13 +138,20 @@
         '<input id="arquivos" aria-label="Selecionar músicas" type="file" accept="audio/*" multiple><p id="faixaAtual"></p>'+
         botao("anterior","⏮")+'<button id="tocarRadio" data-op="play"></button>'+botao("proxima","⏭")+
         '<input id="volRadio" aria-label="Volume do rádio" type="range" min="0" max="1" step=".01">');
+      if(api.rede()?.pronto){
+        tela.insertAdjacentHTML("afterbegin",bloco("Rádio Rodovia · ao vivo","A seleção muda para todos. O volume é individual.",
+          '<p id="fm"></p><select id="sintonia" aria-label="Faixa"></select>'+botao("sintonizar","Tocar para todos")+'<button data-op="mute" id="muteFM"></button>'));
+        $("spotify").insertAdjacentHTML("afterend",botao("compartilhar","Enviar ao grupo"));
+        canal();
+      }
+      $("spotify").insertAdjacentHTML("beforebegin",'<p><a style="color:#82efb7" target="_blank" rel="noopener noreferrer" href="https://open.spotify.com/intl-pt/track/5XWuDSv0V4Ao0Rcmi2EAly">10 · Hit do Ano 3 ↗ Spotify</a></p>');
       $("spotify").value=ultimoLink;
       $("arquivos").onchange=e=>{if(e.target.files.length){fila=Array.from(e.target.files);tocarFaixa(0);}};
       $("volRadio").value=player.volume;
       $("volRadio").oninput=e=>player.volume=Number(e.target.value);
       atualizarRadio();
     }
-    function spotify(){
+    function spotify(compartilhar=false){
       const valor=$("spotify").value.trim();
       let link="https://open.spotify.com/search/"+encodeURIComponent(valor);
       if(/^https?:/i.test(valor)){
@@ -82,7 +161,11 @@
       }
       ultimoLink=valor;
       try{localStorage.setItem("brs.spotify",valor);}catch{}
-      player.pause();window.open(link,"_blank","noopener,noreferrer");
+      if(compartilhar){
+        Vida.exigir(valor && api.rede().mensagem(link),"Confira o link ou a conexão.");
+        $("celAviso").textContent="Enviado ao grupo.";return;
+      }
+      ouvindo=false;player.pause();window.open(link,"_blank","noopener,noreferrer");
     }
     let pagina="inicio", pendente=null;
     const botao=(acao,txt,id="")=>'<button data-op="'+acao+'" data-id="'+id+'">'+txt+'</button>';
@@ -98,6 +181,7 @@
       $("celVoltar").disabled=pagina==="inicio";
       let h="";
       const saldo='<section class="saldo"><small>'+cidade.nome+' · Carteira</small><b>'+grana(j.dinheiro)+'</b>Conta digital　'+grana(v.banco)+'</section>';
+      if(pagina==="zap"){conversa();return;}
       if(pagina==="radio"){radio();tela.scrollTop=0;return;}
       if(pagina==="inicio") {
         h=saldo+'<div class="icones">'+Object.entries(apps).map(([id,[icone,titulo]])=>botao("abrir",'<i>'+icone+'</i>'+titulo,id)).join("")+'</div>';
@@ -200,6 +284,19 @@
       const {j,c,m,cidade}=api.estado(), v=j.vida;
       if(op==="livre") return api.livre(id);
       if(op==="credito"){ j.dinheiro+=10000; api.salvar(); return render("R$ 10.000 adicionados."); }
+      if(op==="enviar"){
+        const input=$("mensagem"),p=$("para").value;
+        if(p && !api.rede().lista().some(o=>o.id===p))return $("celAviso").textContent="Jogador desconectado.";
+        if(input.value.trim() && api.rede().mensagem(input.value.trim(),p))input.value="";
+        return;
+      }
+      if(op==="mute"){
+        bloqueada=false;ouvindo=!ouvindo;
+        if(ouvindo){player.pause();atualizarFM();}else fm.pause();
+        canal();return;
+      }
+      if(op==="sintonizar"){bloqueada=false;player.pause();ouvindo=true;atualizarFM();api.rede().sintonizar(Number($("sintonia").value));return;}
+      if(op==="compartilhar")return spotify(true);
       if(op==="spotify")return spotify();
       if(op==="play"){
         Vida.exigir(fila.length,"Selecione uma música primeiro.");
@@ -287,7 +384,7 @@
     };
     $("celVoltar").onclick=()=>abrir();
     $("celSair").onclick=api.fechar;
-    return {abrir,fechar(){pagina="inicio";trilha(false);},pararRadio:()=>player.pause()};
+    return {abrir,atualizar,historico,fechar(){pagina="inicio";trilha(false);},pararRadio(){player.pause();fm.pause();}};
   }
   global.Celular={criar};
 })(globalThis);

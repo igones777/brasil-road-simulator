@@ -252,3 +252,9 @@ Na Avenida de Acesso de Artur Nogueira, siga da rotatória em direção ao bairr
 | Farmalar · Unidade 2 | Atacadão do Brás |
 | --- | --- |
 | ![Fachada da Farmalar](docs/farmalar.png) | ![Fachada do Atacadão](docs/bras.png) |
+
+### Amigos e rádio online
+
+Todos devem usar a mesma versão do jogo e o mesmo servidor. Abra o celular com Tab. WhatsZap tem grupo e mensagens diretas da sessão. Som do carro permite escolher uma faixa para todo o servidor. Silenciar afeta só o seu dispositivo. Se o navegador bloquear o áudio automático, toque em Ouvir rádio. Arquivos escolhidos no aparelho e Spotify são locais.
+
+O servidor envia o relógio e a posição da faixa. Cada navegador baixa a música diretamente da pasta radio. A lista em servidor/radio.json registra nome, URL relativa e duração em segundos de até dez faixas. Ao modificar servidor ou músicas, publique a versão atualizada também no Render.

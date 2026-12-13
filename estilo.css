@@ -199,3 +199,7 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
 #apps [data-op=girar]:disabled{opacity:.48}
 #apps [data-op=spotify]{background:#1ed760;color:#071823}
 #faixaAtual{overflow-wrap:anywhere}
+#historico{height:clamp(100px,34vh,320px);background:#091c21;padding:10px;overflow:auto;border-radius:15px}
+#historico p{background:#203940;color:white;padding:9px;border-radius:12px;max-width:90%;overflow-wrap:anywhere}
+#historico p.eu{background:#09564c;margin-left:auto}
+#historico strong,#historico a{display:block;color:#a4ffce;font-size:12px}

@@ -213,5 +213,17 @@
     if(mel)nota(mel,.3,.052,"sine",i%2?.045:0);
     if(i%2)estalo(.016,6500,.045);
   }
-  global.Som = { jazz, disparo(){estalo(.46,3600,.08);estalo(.34,500,.27);tom(88,.16,.22,"triangle",0);}, iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, alternarMudo, definirVolume, VOZES };
+  function radio(i,p){
+    const raiz=[38,43,40,36,45,41,37,42,39,44][i]+[0,8,3,10,0,5,8,7][(p>>4)%8];
+    const n=(semi,t,v,w)=>tom(440*2**((raiz+semi-69)/12),t,v,w);
+    if(p%4===0)n(0,.28,.09,"triangle");
+    if(p%8===4)estalo(.028,1800,.1);
+    if(p%4===2)estalo(.013,7200,.04);
+    if(p%8===2)for(const a of [12,15,19])n(a,.36,.018,"sine");
+    if(p%2===0 && p%32<28){
+      const a=[12,15,19,22,24,27,24,19][(p/2*(1+i%3)+i+(p>>5))%8];
+      n(a,.23,.03,i%2?"triangle":"sine");
+    }
+  }
+  global.Som = { radio,jazz, disparo(){estalo(.46,3600,.08);estalo(.34,500,.27);tom(88,.16,.22,"triangle",0);}, iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, alternarMudo, definirVolume, VOZES };
 })(window);

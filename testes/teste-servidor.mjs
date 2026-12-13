@@ -24,6 +24,16 @@ b.ws.send(JSON.stringify({t:"estado",nome:"Beto",modelo:"hatch",x:3,z:7,aPe:true
 await espera(300);
 ok(a.recebidas.some(m=>m.carona==="ana" && m.aPe && m.x===3),"Carona preserva posição do veículo estacionado");
 ok(!a.recebidas.some((m) => m.t === "estado" && m.id==="ana"), "Ana não recebe a própria posição");
+const outros=await Promise.all(["Cris","Duda","Eli"].map(cliente));
+await espera(200);
+a.ws.send(JSON.stringify({t:"chat",para:"beto",texto:"Teste privado"}));
+a.ws.send(JSON.stringify({t:"radio",faixa:2}));
+for(const p of outros)p.ws.send(JSON.stringify({t:"estado",aPe:true,carona:"ana"}));
+await espera(400);
+ok(b.recebidas.some(m=>m.t==="chat"&&m.texto==="Teste privado") && !outros.some(p=>p.recebidas.some(m=>m.t==="chat")), "Mensagem privada chega apenas ao destinatário e remetente");
+ok([a,b,...outros].every(p=>p.recebidas.some(m=>m.t==="radio"&&m.faixa===2)), "Todos recebem a troca de faixa");
+ok(outros.filter(p=>p.recebidas.some(m=>m.t==="lotado")).length===1,"Carro com três passageiros recusa o quarto");
+for(const p of outros)p.ws.close();
 a.ws.close(); await espera(300);
 ok(b.recebidas.some((m) => m.t === "saiu" && m.id === "ana"), "Beto fica sabendo que a Ana saiu");
 b.ws.close(); srv.kill();
