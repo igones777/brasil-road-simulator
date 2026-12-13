@@ -68,6 +68,15 @@
     // ---------- céu, sol, luzes ----------
     const ceuMat = new T.MeshBasicMaterial({ color: 0x9fc6ee, side: T.BackSide, fog: false, depthWrite: false });
     const ceu = new T.Mesh(new T.SphereGeometry(VISTA * 1.2, 24, 12), ceuMat);
+    // Gradiente na geometria existente, mantendo o horizonte na cor da neblina.
+    const alturas = ceu.geometry.attributes.position;
+    const coresCeu = [];
+    for (let i = 0; i < alturas.count; i++) {
+      const t = Math.sqrt(Math.max(0, alturas.getY(i) / (VISTA * 1.2)));
+      coresCeu.push(1 - 0.86*t, 1 - 0.55*t, 1 - 0.14*t);
+    }
+    ceu.geometry.setAttribute("color", new T.Float32BufferAttribute(coresCeu, 3));
+    ceuMat.vertexColors = true;
     scene.add(ceu);
     const estrelasGeo = new T.BufferGeometry(), ev = [];
     for (let i = 0; i < 700; i++) { const a = Math.random() * 2 * PI, b = Math.random() * 0.45 * PI + 0.05; ev.push(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)); }
@@ -98,6 +107,20 @@
     sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.04;
     const solBola = new T.Mesh(new T.SphereGeometry(30, 16, 8), new T.MeshBasicMaterial({ color: 0xfff3c4, fog: false }));
     scene.add(solBola);
+    const disco = document.createElement("canvas");
+    disco.width = disco.height = 128;
+    const pincel = disco.getContext("2d");
+    const halo = pincel.createRadialGradient(64,64,0,64,64,64);
+    halo.addColorStop(0,"rgba(255,246,208,0.88)");
+    halo.addColorStop(0.25,"rgba(255,201,127,0.30)");
+    halo.addColorStop(1,"rgba(255,180,105,0)");
+    pincel.fillStyle = halo;
+    pincel.fillRect(0,0,128,128);
+    const brilho = new T.Sprite(new T.SpriteMaterial({
+      map:new T.CanvasTexture(disco), blending:T.AdditiveBlending, depthWrite:false, fog:false
+    }));
+    brilho.scale.set(300,300,1);
+    solBola.add(brilho);
 
     // ---------- chão ----------
     const L = M.limites, cx = (L.x0 + L.x1) / 2, cz = (L.z0 + L.z1) / 2;
@@ -830,9 +853,9 @@
       const a = ((hora - 6) / 24) * 2 * PI;                  // 6h nasce, 18h se põe
       const alt = Math.sin(a), luz = Math.max(0, Math.min(1, alt * 3 + 0.25));
       noite = 1 - luz;
-      const por = Math.max(0, 1 - Math.abs(alt) * 4) * (alt > -0.25 ? 1 : 0);
-      tmp.copy(corNoite).lerp(corDia, luz).lerp(corPor, por * 0.45);
-      scene.background.copy(tmp); scene.fog.color.copy(tmp); ceuMat.color.copy(tmp).multiplyScalar(0.95);
+      const por = Math.max(0, 1 - Math.abs(alt) * 2.7) * (alt > -0.25 ? 1 : 0);
+      tmp.copy(corNoite).lerp(corDia, luz).lerp(corPor, por * 0.64);
+      scene.background.copy(tmp); scene.fog.color.copy(tmp); ceuMat.color.copy(tmp);
       hemi.intensity = 0.18 + luz * 0.95;
       MD.luzReflexo(0.12 + luz * 0.88);
       sol.intensity = luz * 2.6;
@@ -840,6 +863,7 @@
       const dx = Math.cos(a) * 0.6, dy = Math.max(0.08, alt), dz = 0.45;
       sol.position.set(px + dx * 120, dy * 120, pz + dz * 120); sol.target.position.set(px, 0, pz); sol.target.updateMatrixWorld();
       solBola.position.set(px + Math.cos(a) * VISTA, Math.sin(a) * VISTA, pz + 0.3 * VISTA); solBola.visible = alt > -0.05;
+      brilho.material.opacity = luz * (0.58 + por * 0.42);
       ceu.position.set(px, 0, pz); estrelas.position.set(px, 0, pz);
       estrelasMat.opacity = Math.max(0, noite - 0.3);
       matsPredio.forEach((m) => (m.emissiveIntensity = noite * 1.1));

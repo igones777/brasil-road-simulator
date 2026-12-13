@@ -15,9 +15,9 @@
     ["esquerda",  "Volante para a esquerda",           "carro", "KeyA",       "ArrowLeft"],
     ["direita",   "Volante para a direita",            "carro", "KeyD",       "ArrowRight"],
     ["embreagem", "Embreagem (segurar)",               "carro", "KeyQ",       "KeyQ"],
-    ["subir",     "Subir marcha (com embreagem)",      "carro", "KeyR",       "KeyE"],
-    ["reduzir",   "Reduzir marcha (com embreagem)",    "carro", "KeyF",       "KeyW"],
-    ["re",        "Marcha à ré (com embreagem)",       "carro", "KeyX",       "KeyR"],
+    ["subir",     "Subir marcha (com embreagem)",      "carro", "KeyY",       "KeyY"],
+    ["reduzir",   "Reduzir marcha (com embreagem)",    "carro", "KeyT",       "KeyT"],
+    ["re",        "Marcha à ré (com embreagem)",       "carro", "KeyR",       "KeyR"],
     ["freioMao",  "Freio de mão",                      "carro", "Space",      "Space"],
     ["ignicao",   "Ligar / desligar o motor",          "carro", "ArrowUp",    "KeyI"],
     ["setaEsq",   "Seta para a esquerda",              "carro", "KeyG",       "KeyZ"],
@@ -35,7 +35,7 @@
     ["peDir",     "Andar para a direita",              "pe",    "KeyD",       "KeyD"],
     ["correr",    "Correr (segurar)",                  "pe",    "ShiftLeft",  "ShiftLeft"],
     ["pular",     "Pular",                             "pe",    "Space",      "Space"],
-    ["sair",      "Entrar / sair do veículo (abre a porta)", "geral", "KeyE", "KeyT"],
+    ["sair",      "Entrar / sair do veículo (abre a porta)", "geral", "KeyE", "KeyE"],
     ["camera",    "Trocar câmera / visão",             "geral", "KeyV",       "KeyC"],
     ["mapa",      "Mapa grande",                       "geral", "KeyM",       "KeyM"],
     ["gps",       "Escolher destino no GPS",           "geral", "KeyN",       "KeyG"],
@@ -44,8 +44,8 @@
     ["pausar",    "Pausar / menu",                     "geral", "Escape",     "Escape"],
   ];
   const ACOES = LISTA.map(([id, nome, ctx, wasd, setas]) => ({ id, nome, ctx, padrao: wasd, perfis: { wasd, setas } }));
-  const PERFIS = { wasd: "WASD (W acelera, E entra/sai, V câmera)", setas: "Setas (o esquema antigo do jogo)" };
-  const VERSAO = 2;
+  const PERFIS = { wasd: "WASD (W acelera, E entra/sai, V câmera)", setas: "Setas (↑ acelera, E entra/sai, C câmera)" };
+  const VERSAO = 3;
   const OPCOES_PADRAO = {
     sensibilidade: 1.0, inverterY: false, recentrar: true,
     automatico: false, assistencia: true, graficos: "medio", volume: 0.7, vozGps: true, nome: "Motorista", cor: "#c0392b",
@@ -63,6 +63,17 @@
       const salvo = JSON.parse(localStorage.getItem(CHAVE));
       // configuração antiga (antes dos perfis): as teclas mudam para o perfil novo, as opções ficam
       if (salvo && salvo.teclas && salvo.versao === VERSAO) { Object.assign(cfg.teclas, salvo.teclas); cfg.perfil = salvo.perfil || "wasd"; }
+      if (salvo?.versao === 2 && salvo.teclas) {
+        cfg.perfil = salvo.perfil || "wasd";
+        cfg.teclas = teclasDoPerfil(cfg.perfil);
+        if (cfg.perfil === "personalizado") {
+          Object.assign(cfg.teclas, salvo.teclas);
+          // Desloca apenas comandos que disputam os novos atalhos.
+          for (const id of ["embreagem", "subir", "reduzir", "re"]) {
+            trocarTecla(cfg, id, ACOES.find(a => a.id === id).padrao);
+          }
+        }
+      }
       if (salvo && salvo.op) Object.assign(cfg.op, salvo.op);
     } catch (e) { /* sem armazenamento: usa o padrão */ }
     return cfg;
@@ -73,11 +84,15 @@
   const ctxDe = (id) => ACOES.find((a) => a.id === id).ctx;
   const conflitam = (a, b) => a === b || a === "geral" || b === "geral";
   // Troca a tecla de um comando; se outra ação do mesmo contexto usava essa tecla, as duas trocam de lugar
-  function definirTecla(cfg, acao, codigo) {
+  function trocarTecla(cfg, acao, codigo) {
     const antiga = cfg.teclas[acao], ctx = ctxDe(acao);
     let trocou = null;
     for (const a of ACOES) if (a.id !== acao && cfg.teclas[a.id] === codigo && conflitam(a.ctx, ctx)) { cfg.teclas[a.id] = antiga; trocou = a.id; }
     cfg.teclas[acao] = codigo;
+    return trocou;
+  }
+  function definirTecla(cfg, acao, codigo) {
+    const trocou = trocarTecla(cfg, acao, codigo);
     cfg.perfil = "personalizado";
     salvar(cfg);
     return trocou;

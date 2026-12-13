@@ -85,6 +85,7 @@
       }
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.code === "Escape") { esperando = null; desenhar(); $("cfgAviso").textContent = "Cancelado."; return; }
+      if (e.code === "Tab") { $("cfgAviso").textContent = "Tab abre o celular. Escolha outra tecla."; return; }
       const acao = esperando;
       const trocou = Config.definirTecla(cfg, acao, e.code);
       const nome = Config.ACOES.find((a) => a.id === acao).nome;

@@ -103,7 +103,17 @@
     if (TX[nome]) return TX[nome];
     let t;
     switch (nome) {
-      case "asfalto": t = texturaCanvas(256, 256, (g, w, h) => ruido(g, w, h, "#3b3f45", 40, 9000), true); break;
+      case "asfalto": t = texturaCanvas(256, 256, (g, w, h) => {
+        ruido(g, w, h, "#414349", 58, 16500);
+        // Faixas suaves de desgaste longitudinal, sem emendas entre trechos.
+        const desgaste = g.createLinearGradient(0, 0, w, 0);
+        for (let i = 0; i <= 32; i++) {
+          const alpha = 0.055 * (1 - Math.cos(i * Math.PI / 4));
+          desgaste.addColorStop(i/32, "rgba(16,18,24," + alpha + ")");
+        }
+        g.fillStyle = desgaste;
+        g.fillRect(0, 0, w, h);
+      }, true); break;
       case "concreto": t = texturaCanvas(256, 256, (g, w, h) => {
         ruido(g, w, h, "#7d8186", 30, 7000);
         g.fillStyle = "rgba(0,0,0,0.06)";

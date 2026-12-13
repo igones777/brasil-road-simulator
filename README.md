@@ -32,8 +32,8 @@ Há dois perfis prontos em **Configurações → Teclas**: **WASD** (o padrão) 
 | Acelerar / frear | W / S | ↑ / ↓ |
 | Volante | A / D | ← / → |
 | Embreagem (segurar) | Q | Q |
-| Subir / reduzir marcha (com embreagem) | R / F | E / W |
-| Marcha à ré (com embreagem) | X | R |
+| Subir / reduzir marcha (com embreagem) | Y / T | Y / T |
+| Marcha à ré (com embreagem) | R | R |
 | Ligar / desligar o motor | ↑ | I |
 | Freio de mão | Espaço | Espaço |
 | Seta esquerda / direita · pisca-alerta | G / H · J | Z / X · B |
@@ -51,7 +51,8 @@ Há dois perfis prontos em **Configurações → Teclas**: **WASD** (o padrão) 
 
 | Nos dois | WASD | Setas |
 |---|---|---|
-| Entrar / sair do veículo (a porta abre) | E | T |
+| Entrar / sair do veículo (a porta abre) | E | E |
+| Celular | Tab | Tab |
 | Trocar câmera / visão | V | C |
 | Mapa · GPS · trabalhos | M · N · U | M · G · J |
 | Som · pausa | O · Esc | O · Esc |

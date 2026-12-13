@@ -445,7 +445,7 @@
   }
   function htmlControles() {
     const grupo = (ctx, tit) => '<h3 class="cfgGrupo">' + tit + '</h3><div class="grade2">' + Config.ACOES.filter((a) => a.ctx === ctx).map((a) => "<span><kbd>" + K(a.id) + "</kbd></span><span>" + a.nome + "</span>").join("") + "</div>";
-    return "<p><kbd>Y</kbd> Celular e banco</p>"+grupo("carro", "🚗 Dirigindo") + grupo("pe", "🚶 A pé") + grupo("geral", "🔁 Nos dois") + '<div class="grade2">' +
+    return "<p><kbd>Tab</kbd> Celular e banco</p>"+grupo("carro", "🚗 Dirigindo") + grupo("pe", "🚶 A pé") + grupo("geral", "🔁 Nos dois") + '<div class="grade2">' +
       "<span>🖱️</span><span>Olhar em volta (clique na tela para travar o mouse; duplo clique centraliza)</span><span><kbd>1</kbd>–<kbd>7</kbd></span><span>Escolher câmera direto</span>" +
       "<span>🎮</span><span>Controle: RT acelera, LT freia, analógico esquerdo vira, LB embreagem, A sobe, X reduz, B ré, Y câmera, RB freio de mão, Start pausa</span></div>" +
       '<p class="sub" style="margin-top:10px">Câmbio manual: segure a embreagem, aperte sobe/reduz, solte a embreagem. Soltar em marcha alta parado faz o motor morrer; reduzir rápido demais passa do giro e estraga o motor.</p>';
@@ -938,10 +938,10 @@
   document.addEventListener("keydown", (e) => {
     if (ConfigUI.aberta()) return;
     if (telaAberta()==="telaCelular") {
-      if (e.code==="Escape" || e.code==="KeyY") { e.preventDefault(); if(!e.repeat) fecharCelular(); }
+      if (e.code==="Escape" || e.code==="Tab") { e.preventDefault(); if(!e.repeat) fecharCelular(); }
       return;
     }
-    if (rodando && !emGaragem && !telaAberta() && e.code==="KeyY" && !e.ctrlKey && !e.metaKey) {
+    if (rodando && !emGaragem && !telaAberta() && e.code==="Tab" && !e.ctrlKey && !e.metaKey) {
       e.preventDefault(); if(!e.repeat) abrirCelular(); return;
     }
     if (emGaragem && garagem3d) {
@@ -998,7 +998,7 @@
     }
     teclas[e.code] = true;
     if (e.repeat) return;
-    if (!carro.automatico) carro.embreagem = seg("embreagem");   // vale já neste quadro (Q e E quase juntos)
+    if (!carro.automatico) carro.embreagem = seg("embreagem");   // vale já neste quadro (Q e Y quase juntos)
     if (/^Digit[1-7]$/.test(e.code)) { trocarCamera(Number(e.code.slice(5)) - 1); return; }
     if (a) acao(a);
   });
@@ -1292,7 +1292,7 @@
           salvarJogo(true);
         }
         const evento=J.vida.evento;
-        $("hCelular").textContent=evento?.aceito ? "📱 Y · "+Math.ceil(evento.fim-J.stats.tempo)+" s" : evento ? "📱 Y · Convite" : "📱 Celular · Y";
+        $("hCelular").textContent=evento?.aceito ? "📱 Tab · "+Math.ceil(evento.fim-J.stats.tempo)+" s" : evento ? "📱 Tab · Convite" : "📱 Celular · Tab";
         const ent = {
           grau: !ape && teclas.grau,
           acelerar: pedal("acel", seg("acelerar"), dt), frear: pedal("freio", seg("frear"), dt),

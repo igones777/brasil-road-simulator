@@ -5,7 +5,9 @@ Abra index.html no Chrome ou Edge com aceleração gráfica ativada.
 Para jogar sozinho, mantenha as pastas js e libs junto do index.html.
 O modo online exige servidor separado.
 
-Durante a partida, aperte Y para abrir o celular. Esc fecha.
+Com o veículo parado, R engata a ré. Y sobe marcha e T reduz.
+No manual sem assistência, mantenha Q pressionado durante a troca.
+Durante a partida, aperte Tab para abrir o celular. Esc fecha.
 • Convites trazem missões com prazo. Aceite, siga o GPS e pare perto do destino.
 • Compre veículos nos Classificados ou na Loja 0 km. Em Meus veículos,
   escolha o que dirigir. Para vender, primeiro troque de veículo.

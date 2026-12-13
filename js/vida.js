@@ -106,7 +106,7 @@
       v.ultimo=Number.isFinite(tipo)?tipo:Math.floor(Math.random()*eventos.length);
       v.evento={tipo:v.ultimo,cidade:c.id,fim:t+240,aceito:false};
       v.sequencia++;
-      return "Novo convite · "+eventos[v.ultimo][0]+" · Y abre o celular";
+      return "Novo convite · "+eventos[v.ultimo][0]+" · Tab abre o celular";
     }
     const p=local(m,e);
     if (t>=e.fim) { v.evento=null; v.proximo=t+45; return "Convite encerrado · "+eventos[e.tipo][0]; }
