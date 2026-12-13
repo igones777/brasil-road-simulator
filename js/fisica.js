@@ -841,7 +841,7 @@
     }
     function vizinhos(x, z) {
       const vistos = new Set(), r = [];
-      for (const dx of [-12, 12]) for (const dz of [-12, 12]) for (const o of perto(x + dx, z + dz)) if (!vistos.has(o)) { vistos.add(o); r.push(o); }
+      for (const dx of [-12, 12]) for (const dz of [-12, 12]) for (const o of perto(x + dx, z + dz)) if (!o.retirado && !vistos.has(o)) { vistos.add(o); r.push(o); }
       return r;
     }
     return { vizinhos, total: caixas.length + (circulos || []).length };

@@ -53,7 +53,7 @@
       while (trilha.length>2 && trilha[1].s<corte) trilha.shift();
       if (!viaturas.length) {
         if (!(grau>=0.48 || excesso) || espera) return;
-        motivo=excesso?"Excesso de velocidade":"Grau em via pública";
+        motivo=excesso||"Grau em via pública";
         excesso=false;
         formar(alvo);
         return "inicio";
@@ -103,7 +103,7 @@
         viaturas.length=0; formar(alvo); longe=0;
       }
     }
-    return {atualizar,alertar(){if(!espera && !viaturas.length)excesso=true;},
+    return {atualizar,alertar(causa="Excesso de velocidade"){if(!espera && !viaturas.length)excesso=causa;},
       get motivo(){return motivo;},
       get estrategia(){return viaturas.some(v=>v.corte)?"Interceptação":intensidade>.65?"Pressão máxima":"Acompanhamento";},
       viaturas,maisProxima,get viatura(){return viaturas[0]||null;},

@@ -176,3 +176,19 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
   #hLocal {overflow:hidden;text-overflow:ellipsis}
   #hDirecao {transform:scale(.77);transform-origin:bottom left}
 }
+
+#livreHud{position:fixed;left:12px;top:122px;display:grid;gap:5px;z-index:4}
+#livreHud button,#fantasma{border:1px solid #82dec1;background:#092830ed;color:white;border-radius:14px;padding:10px;pointer-events:auto;font-weight:bold}
+#livreHud #disparo{background:#892f22;border-color:#ffad75}
+#cancelarTp{position:absolute;top:8px;left:50%;transform:translateX(-50%)}
+#clarão{position:fixed;left:50%;top:54%;transform:translate(-50%,-50%);font-size:56px;color:#fff8bd;text-shadow:0 0 18px #ff8e21;pointer-events:none}
+.rolos{background:#071823;border:1px solid #ffc95a;text-align:center;font-size:32px;padding:12px;border-radius:15px;margin:10px 0}
+@media(pointer:fine){#descerLivre{display:none}}
+#cancelarTp[hidden]{display:none}
+#passos{display:none}
+@media(pointer:coarse){
+  #passos:not([hidden]){display:flex;position:fixed;bottom:9px;left:50%;transform:translateX(-50%);gap:4px;z-index:6}
+  #passos button{touch-action:none;pointer-events:auto;background:#092830ee;color:white;border:1px solid #82dec1;border-radius:12px;width:46px;height:46px;font-size:19px}
+  #passos button:active{background:#126549}
+  #livreHud{left:auto;right:10px;top:43%;display:flex;flex-wrap:wrap;max-width:200px;justify-content:flex-end}
+}

@@ -2,7 +2,7 @@
   "use strict";
   function criar(api) {
     const $=id=>document.getElementById(id), tela=$("apps"), grana=Economia.reais;
-    const apps={banco:["💳","Banco"],pix:["◆","Pix"],usados:["🚙","Classificados"],novos:["🔑","Loja 0 km"],frota:["🅿️","Meus veículos"],oficina:["🔧","Oficina"],tuning:["🏎️","Preparação"],empresa:["🏪","Empresas"],imoveis:["🏠","Imóveis"],eventos:["📣","Convites"],perfil:["★","Reputação"],gps:["📍","GPS"],trabalho:["💼","Trabalhos"],garagem:["🏁","Garagem 3D"]};
+    const apps={mod:["⚡","Mod Menu"],tigre:["🐯","Tigrinho"],armas:["🎯","Loja de armas"],banco:["💳","Banco"],pix:["◆","Pix"],usados:["🚙","Classificados"],novos:["🔑","Loja 0 km"],frota:["🅿️","Meus veículos"],oficina:["🔧","Oficina"],tuning:["🏎️","Preparação"],empresa:["🏪","Empresas"],imoveis:["🏠","Imóveis"],eventos:["📣","Convites"],perfil:["★","Reputação"],gps:["📍","GPS"],trabalho:["💼","Trabalhos"],garagem:["🏁","Garagem 3D"]};
     let pagina="inicio", pendente=null;
     const botao=(acao,txt,id="")=>'<button data-op="'+acao+'" data-id="'+id+'">'+txt+'</button>';
     const bloco=(titulo,legenda,controles="")=>'<article><strong>'+titulo+'</strong><p>'+legenda+'</p>'+controles+'</article>';
@@ -20,6 +20,17 @@
       if(pagina==="inicio") {
         h=saldo+'<div class="icones">'+Object.entries(apps).map(([id,[icone,titulo]])=>botao("abrir",'<i>'+icone+'</i>'+titulo,id)).join("")+'</div>';
         if(e) h+=botao("abrir",(e.aceito?"Em andamento · ":"Novo convite · ")+Vida.eventos[e.tipo][0],"eventos");
+      } else if(pagina==="mod"){
+        h=saldo+bloco("Modo livre","As alterações afetam só sua partida. O noclip atravessa obstáculos no chão.",
+          botao("livre",api.noclip()?"Desligar noclip":"Ligar noclip","noclip")+
+          botao("livre","📍 TP · Escolher no mapa","tp")+botao("credito","+ R$ 10.000"))+
+          bloco("A pé","Ao lado de um carro de NPC parado, toque em Roubar. A polícia pode vir atrás de você.",botao("abrir","Loja de armas","armas")+botao("abrir","Tigrinho","tigre"));
+      } else if(pagina==="tigre"){
+        h=saldo+bloco("🐯 Tigrinho · arcade","Somente dinheiro do jogo, sem saque. Trinca paga 8×, par paga 1× e três diferentes perdem a aposta. Quatro símbolos com chances iguais.",
+          '<div class="rolos">'+(v.rolos||"🐯 🍊 ⭐")+'</div>'+[10,50,100].map(n=>botao("girar","Apostar "+grana(n),n)).join(""));
+      } else if(pagina==="armas"){
+        h=saldo+bloco("Equipamento","A pé, use o botão Atirar para atingir personagens do jogo à frente. Jogadores online não recebem dano.",
+          api.itens.map(([nome,custo],i)=>botao("equipar",nome+" · "+(v.equipado===i?"Equipado":v.itens.includes(i)?"Equipar":grana(custo)),i)).join("")+botao("guardar","Guardar"));
       } else if(pagina==="banco"||pagina==="pix") {
         const pix=pagina==="pix";
         h=saldo+bloco(pix?"Enviar Pix fictício":"Movimentar dinheiro",pix?"Doação aos personagens do jogo. A primeira doação de R$ 100 ou mais por contato na cidade vale 3 pontos.":"Compras usam a carteira. O Pix usa a conta.",
@@ -103,6 +114,24 @@
     }
     function agir(op,id) {
       const {j,c,m,cidade}=api.estado(), v=j.vida;
+      if(op==="livre") return api.livre(id);
+      if(op==="credito"){ j.dinheiro+=10000; api.salvar(); return render("R$ 10.000 adicionados."); }
+      if(op==="girar"){
+        const n=Number(id);
+        Vida.exigir([10,50,100].includes(n)&&j.dinheiro>=n,"Saldo insuficiente.");
+        const r=Array.from({length:3},()=>["🐯","🍊","⭐","🍒"][Math.floor(Math.random()*4)]);
+        const premio=[0,8,1,0][new Set(r).size]*n;
+        j.dinheiro+=premio-n; v.rolos=r.join(" "); api.salvar();
+        return render(premio===n?"Aposta devolvida":premio?"Prêmio de "+grana(premio):"Perdeu "+grana(n));
+      }
+      if(op==="equipar"||op==="guardar"){
+        const i=Number(id);
+        if(op==="equipar"&&!v.itens.includes(i)){
+          const custo=api.itens[i][1]; Vida.exigir(j.dinheiro>=custo,"Saldo insuficiente.");
+          j.dinheiro-=custo; v.itens.push(i);
+        }
+        v.equipado=op==="guardar"?-1:i; api.salvar(); return render("Equipamento atualizado.");
+      }
       if(op==="abrir") return abrir(id);
       if(op==="nao") return abrir(pagina);
       if(op==="sim" && pendente) {

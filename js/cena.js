@@ -415,6 +415,23 @@
     scene.fog = new T.Fog(0xcfdde8, VISTA * 0.35, VISTA);
     scene.background = new T.Color(0xa9cbee);
     const mundo = new T.Group(); scene.add(mundo);
+    // Reutiliza até oito marcas no chão, inclusive em aparelhos móveis.
+    const manchas=[];
+    const tinta=texturaCanvas(128,128,g=>{
+      g.fillStyle="#98172a";
+      for(const [x,y,r] of [[60,65,39],[38,47,20],[86,79,22],[103,42,7],[16,74,6],[78,113,5],[24,26,4]]){
+        g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fill();
+      }
+    });
+    function mancha(x,z){
+      let o=manchas.find(m=>!m.visible);
+      if(!o && manchas.length<8){
+        o=new T.Mesh(new T.PlaneGeometry(1.45,1.2),new T.MeshBasicMaterial({map:tinta,transparent:true,depthWrite:false}));
+        o.rotation.x=-Math.PI/2;scene.add(o);manchas.push(o);
+      }
+      if(!o)o=manchas.reduce((a,b)=>a.ate<b.ate?a:b);
+      o.visible=true;o.position.set(x,.16,z);o.ate=relogioCena+9;
+    }
     const malha = (geos, material, sombra, recebe, pai) => {
       if (!geos.length) return null;
       const m = new T.Mesh(fundir(geos), material);
@@ -828,6 +845,7 @@
     const giroflexParados = [];
     for (const c of M.estacionados) {
       const v = MD.criarVeiculo(c.modelo, c.cor, { giroflex: c.giroflex }); v.grupo.position.set(c.x, 0, c.z); v.grupo.rotation.y = -c.ang; mundo.add(v.grupo);
+      c.ocultar=()=>{v.grupo.visible=false;};
       if (v.giro) giroflexParados.push(v.giro);
     }
 
@@ -1287,6 +1305,11 @@
     let tremor = 0, iniciouFora = false, cinemaPonto = null;
     const alvo = new T.Vector3(), tmpV = new T.Vector3();
     function atualizar(estado) {
+      for(const o of manchas){
+        const t=o.ate-relogioCena;
+        o.visible=t>0;o.material.opacity=Math.min(.9,Math.max(0,t/2));
+        o.scale.setScalar(Math.min(1,.25+(9-t)*1.8));
+      }
       const { carro: c, dt, hora, modo, olhar, pisca, trafego, remotos, tempoSemaforo } = estado;
       const S = Fisica.ficha(c);
       ceuPelaHora(hora, c.x, c.z);
@@ -1444,7 +1467,7 @@
     }
 
     return {
-      graficos: q, renderer, scene, CAMERAS, atualizar, renderizar, redimensionar, definirMarcador, trocarVeiculo, abrirPorta,
+      mancha, graficos: q, renderer, scene, CAMERAS, atualizar, renderizar, redimensionar, definirMarcador, trocarVeiculo, abrirPorta,
       set aoFecharPorta(f) { aoFecharPorta = f; }, get portaAberta() { return !!(jogador && jogador.porta && jogador.porta.aberta > 0.5); },
       sacudir: (f) => (tremor = Math.min(1, tremor + f)),
       estilhacos: (x, z, forca) => estilhacos(x, z, forca, jogador && jogador.grupo.children[0].material),

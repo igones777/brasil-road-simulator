@@ -152,7 +152,7 @@
     mostrar("carregando");
     await new Promise((r) => setTimeout(r, 30));
     olhar.yaw = olhar.pitch = 0;
-    J = partida;
+    noclip=tp=false; ultimoDisparo=-1; J = partida;
     Vida.iniciar(J);
     montarCarro();
     if (!cena) {
@@ -277,7 +277,94 @@
     }
   }
   function fecharCelular() { continuar(); }
+  let noclip=false, tp=false, ultimoDisparo=-1;
+  const vazio={vizinhos:()=>[]};
+  const itens=[["Pistola 9 mm",0],["Revólver",850],["Pistola dourada",1600]];
+  function livre(id){
+    Vida.exigir(!ape?.carona,"Desça da carona primeiro.");
+    fecharCelular();
+    if(id==="noclip"){
+      noclip=!noclip;
+      avisar(noclip?"Noclip ligado":"Noclip desligado","ok");
+    }else abrirMapa(false,true);
+  }
+  function teleportar(x,z){
+    const a=ape||carro;
+    if(!noclip){
+      const l=M.localizar(x,z,5);
+      if(!l)return avisar("Escolha um ponto perto de uma via ou ligue o noclip.","erro");
+      const p=M.pontoEm(l.e,l.s),d=M.offsetFaixa(l.e,0);
+      x=p.x+p.nx*d; z=p.z+p.nz*d; a.ang=Math.atan2(p.tz,p.tx);
+    }
+    Object.assign(a,{x,z,v:0,vx:0,vz:0,dobra:0});
+    if(ape) Object.assign(ape,{camAng:a.ang,y:0,vy:0});
+    else { carro.freioMao=true; sensor.ok=false; }
+    tp=false; continuar(); avisar("TP concluído","ok");
+  }
+  $("cancelarTp").onclick=()=>{tp=false;continuar();};
+  const similares={sedan:"sedajp",kombi:"kombi_1975",picape:"picapeus",suv:"perua",van:"kombi_1975"};
+  function civilPerto(){
+    if(!ape || ape.carona || ape.caido || J.trabalho || manobra)return null;
+    let melhor=null,d=3.6;
+    for(const grupo of [trafego.carros,M.estacionados,estacionadosHotel()]){
+      for(const o of grupo){
+        if(!(Fisica.CARROS[o.modelo]||similares[o.modelo]) || o.giroflex || o.retirado || Math.abs(o.v||0)>.01 || Fisica.ehMoto(o.modelo))continue;
+        const raio=Math.hypot(ape.x-o.x,ape.z-o.z);
+        if(raio<d){melhor=o;d=raio;}
+      }
+    }
+    return melhor;
+  }
+  function roubar(){
+    const o=civilPerto();
+    if(!o)return avisar("Chegue a pé junto de um carro civil parado, fora de serviço.","erro");
+    const modelo=Fisica.CARROS[o.modelo]?o.modelo:similares[o.modelo];
+    if(!modelo)return avisar("Escolha um carro de passeio.","erro");
+    if(Vida.emServico(J,modelo))return;
+    const i=trafego.carros.indexOf(o);
+    if(i>=0)trafego.carros.splice(i,1);
+    else if(M.estacionados.includes(o)){
+      o.retirado=true;o.ocultar?.();
+      for(const b of colisor.vizinhos(o.x,o.z)) if(b.tipo==="carro" && Math.hypot(b.x-o.x,b.z-o.z)<.1)b.retirado=true;
+    }else for(const lista of patioHotel.values()){
+      const k=lista.indexOf(o); if(k>=0)lista.splice(k,1);
+    }
+    const antigo=fotografar().carro;
+    J.garagem[antigo.modelo]={...J.garagem[antigo.modelo],combustivel:antigo.combustivel,dano:antigo.dano,danoMotor:antigo.danoMotor,odometro:antigo.odometro,etanol:antigo.etanol,contaminado:antigo.contaminado,cor:corDoVeiculo(antigo.modelo)};
+    ape=null; olhar.yaw=olhar.pitch=0;
+    pegarCarro(modelo,o.cor,o.x,o.z,o.ang,o.dano);
+    J.garagem[modelo]={...J.garagem[modelo],cor:o.cor,combustivel:carro.combustivel,dano:carro.dano};
+    busca.alertar("Roubo de veículo"); Som.porta(true); salvarJogo(true);
+    avisar("Veículo roubado · "+Fisica.ficha(carro).nome,"erro");
+  }
+  function disparar(){
+    if(!ape || ape.carona || ape.caido || J.vida.equipado<0 || relogio-ultimoDisparo<.4)return;
+    ultimoDisparo=relogio; Som.disparo(); busca.alertar("Disparo em via pública");
+    $("clarão").style.color=["#fff8bd","#ff9c63","#ffdf29"][J.vida.equipado];
+    $("clarão").hidden=false;setTimeout(()=>$("clarão").hidden=true,85);
+    const ang=ape.camAng+(ape.cam===1?Math.PI:0),cx=Math.cos(ang),cz=Math.sin(ang);
+    let alvo=null,dist=32;
+    for(const p of gente.lista){
+      if(p.caido || p.tipo==="bike")continue;
+      const dx=p.x-ape.x,dz=p.z-ape.z,t=dx*cx+dz*cz;
+      if(t>0 && t<dist && Math.abs(dx*cz-dz*cx)<.55+t*.04){dist=t;alvo=p;}
+    }
+    if(!alvo)return;
+    for(let i=.5;i<dist;i+=.5){
+      const x=ape.x+cx*i,z=ape.z+cz*i;
+      if(colisor.vizinhos(x,z).some(o=>o.circulo?Math.hypot(x-o.x,z-o.z)<o.r:Fisica.pontoNaCaixa(x,z,o,0)))return;
+    }
+    gente.derrubar(alvo); cena.mancha(alvo.x,alvo.z);
+    avisar("Acertou","erro","acerto",400);
+  }
+  for(const b of $("passos").children){
+    b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);teclas[b.dataset.tecla]=true;};
+    b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>{teclas[b.dataset.tecla]=false;};
+  }
+  $("roubar").onclick=roubar; $("disparo").onclick=disparar;
+  $("descerLivre").onclick=()=>alternarApe();
   const celular=Celular.criar({
+    livre,itens,noclip:()=>noclip,
     estado:()=>({j:J,c:carro,m:M,cidade:cidadeAtual()}),
     fechar:fecharCelular,limparEvento,
     localizar:chave=>{guia=portas.find(a=>a.chave===chave);fecharCelular();},
@@ -791,7 +878,7 @@
   function estacionadosHotel() {
     const l = [];
     for (const h of M.hoteis) {
-      if (Math.hypot(h.x - carro.x, h.z - carro.z) > 350) continue;
+      if (Math.hypot(h.x - (ape||carro).x, h.z - (ape||carro).z) > 350) continue;
       for (const p of parados(h)) l.push(p);
       if (manobra && manobra.hotel === h) l.push(manobra.meuParado);
     }
@@ -1134,6 +1221,8 @@
     }
     teclas[e.code] = true;
     if (e.repeat) return;
+    if(ape && e.code==="KeyX")return roubar();
+    if(ape && e.code==="KeyB")return disparar();
     if (!carro.automatico) carro.embreagem = seg("embreagem");   // vale já neste quadro (Q e Y quase juntos)
     if (/^Digit[1-7]$/.test(e.code)) { trocarCamera(Number(e.code.slice(5)) - 1); return; }
     if (a) acao(a);
@@ -1286,13 +1375,16 @@
 
   // ---------- mapa grande ----------
   let mapaDoMenu = false, zoomMapa = 1, centroMapa = null;
-  function abrirMapa(doMenu) {
+  function abrirMapa(doMenu,escolher=false) {
+    tp=escolher;
+    $("cancelarTp").hidden=!tp;
+    document.querySelector(".mapaLegenda").hidden=tp;
     mapaDoMenu = doMenu;
     if (document.pointerLockElement) document.exitPointerLock();
     mostrar("telaMapa");
     const cv = $("mapaGrande");
     cv.width = cv.clientWidth; cv.height = cv.clientHeight;
-    centroMapa = carro && !doMenu ? { x: carro.x, z: carro.z } : { x: (M.limites.x0 + M.limites.x1) / 2, z: (M.limites.z0 + M.limites.z1) / 2 };
+    centroMapa = carro && !doMenu && !tp ? { x: carro.x, z: carro.z } : { x: (M.limites.x0 + M.limites.x1) / 2, z: (M.limites.z0 + M.limites.z1) / 2 };
     zoomMapa = 1;
     desenharMapa();
   }
@@ -1333,6 +1425,11 @@
   $("mapaGrande").addEventListener("click", (ev) => {
     const cv = $("mapaGrande"), r = cv.getBoundingClientRect(), e = escalaMapa(cv);
     const x = centroMapa.x + (ev.clientX - r.left - cv.width / 2) / e, z = centroMapa.z + (ev.clientY - r.top - cv.height / 2) / e;
+    if(tp){
+      const l=M.limites;
+      if(x<l.x0 || x>l.x1 || z<l.z0 || z>l.z1)return avisar("Toque dentro do mapa.","erro");
+      return teleportar(x,z);
+    }
     const c = M.cidades.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
     if (mapaDoMenu || !rodando) return;
     if (J.trabalho) { avisar("Você está num trabalho: a rota segue o trabalho", "erro"); return; }
@@ -1389,6 +1486,16 @@
   function hora() { const m = Math.floor(J.minutos) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
   function atualizarHUD(onde, limite, kmh) {
     const c = carro, S = Fisica.ficha(c);
+    $("fantasma").hidden=!noclip;
+    $("descerLivre").hidden=false;
+    const acaoPe=ape?.carona?"Descer":ape?"Entrar":"Sair";
+    if($("descerLivre").textContent!==acaoPe) $("descerLivre").textContent=acaoPe;
+    $("roubar").hidden=!civilPerto();
+    $("disparo").hidden=!ape || !!ape.carona || J.vida.equipado<0;
+    const legenda="Atirar · B";
+    if($("disparo").textContent!==legenda) $("disparo").textContent=legenda;
+    $("disparo").title=itens[J.vida.equipado]?.[0]||"";
+    $("passos").hidden=!ape || !!ape.carona;
     $("hDinheiro").textContent = reais(J.dinheiro);
     $("hDinheiro").classList.toggle("negativo", J.dinheiro < 0);
     $("hHora").textContent = hora();
@@ -1551,8 +1658,8 @@
           const r = Ape.atualizar(ape, {
             frente: seg("peFrente") || !!teclas.ArrowUp, tras: seg("peTras") || !!teclas.ArrowDown, esquerda: seg("peEsq"), direita: seg("peDir"),
             girar: (teclas.ArrowRight ? 1 : 0) - (teclas.ArrowLeft ? 1 : 0), correr: seg("correr"), pular: seg("pular"),
-          }, dt, colisor,
-            Fisica.corpos(c).concat(trafego.carros, estacionadosHotel(), rede ? rede.lista() : []), relogio);
+          }, dt, noclip?vazio:colisor,
+            noclip?[]:Fisica.corpos(c).concat(trafego.carros, estacionadosHotel(), rede ? rede.lista() : []), relogio);
           if (ape.cam === 0 && ape.v < 0.1) ape.ang = ape.camAng;             // em 1ª pessoa o corpo acompanha o olhar
           if (ape.y === 0 && !ape.caido) { const passo = Math.floor(ape.andou / (ape.v > 3 ? 1.25 : 0.75)); if (passo !== ape.ultimoPasso) { if (ape.ultimoPasso !== undefined) Som.passo(ape.v > 3); ape.ultimoPasso = passo; } }
           if (!pisou && ape.y === 0) Som.passo(true);
@@ -1561,7 +1668,7 @@
         }
         perseguir(dt,c);
         const vAntes = Math.abs(c.v);
-        const evs = Fisica.colisoes(c, colisor, trafego.carros.concat(remotos.flatMap(r=>r.modelo==="gigante"?Fisica.corpos(r).map(b=>({...b,id:r.id})):r), estacionadosHotel(), gente.lista.filter((p) => !p.caido)), relogio, ultimaBatida);
+        const evs = noclip&&!ape ? [] : Fisica.colisoes(c, colisor, trafego.carros.concat(remotos.flatMap(r=>r.modelo==="gigante"?Fisica.corpos(r).map(b=>({...b,id:r.id})):r), estacionadosHotel(), gente.lista.filter((p) => !p.caido)), relogio, ultimaBatida);
         // atropelou alguém?
         for (const p of gente.lista) if (p.batido === relogio && !p.caido && vAntes > 1.2) {
           gente.derrubar(p);

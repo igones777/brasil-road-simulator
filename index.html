@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Brazil Road Simulator — Interior Paulista</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b6b3a'/%3E%3Cpath d='M7 2h2l2 12H5z' fill='%23333'/%3E%3Cpath d='M7.6 4h.8v2h-.8zm0 3.5h.8v2h-.8zm0 3.5h.8v2h-.8z' fill='%23ffd200'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="estilo.css?v=681f86545d3e">
+  <link rel="stylesheet" href="estilo.css?v=784fb8894a19">
 </head>
 <body>
   <div id="visita" hidden></div>
@@ -22,6 +22,9 @@
   <!-- ================= HUD ================= -->
   <div id="hud" class="escondida">
     <div id="manobras"><div id="procurado" hidden></div><div id="equilibrio" hidden>GRAU · dose L <div><i id="ponteiro"></i></div></div></div>
+    <div id="livreHud"><small id="fantasma" hidden>NOCLIP</small><button id="descerLivre" hidden>Sair</button><button hidden id="roubar">Roubar · X</button><button hidden id="disparo">Atirar</button></div>
+    <div id="passos" hidden><button data-tecla="ArrowLeft">↶</button><button data-tecla="ArrowUp">▲</button><button data-tecla="ArrowDown">▼</button><button data-tecla="ArrowRight">↷</button></div>
+    <div id="clarão" hidden>✦</div>
     <button id="hCelular">📱 Celular　Tab</button>
     <div id="hTopo" class="vidro">
       <div><span class="rotulo">Dinheiro</span><b id="hDinheiro">R$ 0</b></div>
@@ -167,7 +170,7 @@
   <div id="telaMapa" class="tela escondida">
     <div class="mapaBox">
       <canvas id="mapaGrande"></canvas>
-      <div class="mapaLegenda">Clique numa cidade para traçar a rota no GPS · <kbd>M</kbd> ou <kbd>Esc</kbd> fecha · roda do mouse: zoom</div>
+      <button class="botao" hidden id="cancelarTp">TP · Toque no mapa ou cancele aqui</button><div class="mapaLegenda">Clique numa cidade para traçar a rota no GPS · <kbd>M</kbd> ou <kbd>Esc</kbd> fecha · roda do mouse: zoom</div>
     </div>
   </div>
 
@@ -216,24 +219,24 @@
   <script src="libs/three.min.js?v=3b3a1c97de3c"></script>
   <script src="js/config.js?v=908281ba6d55"></script>
   <script src="js/config-ui.js?v=0e01ad4e5c74"></script>
-  <script src="js/fisica.js?v=2d31713f018c"></script>
+  <script src="js/fisica.js?v=383392c53f22"></script>
   <script src="js/mapa.js?v=6e2fceff68fb"></script>
   <script src="js/economia.js?v=8a41e24f863a"></script>
   <script src="js/gps.js?v=90ff4fd17762"></script>
   <script src="js/trafego.js?v=b945047e24e3"></script>
-  <script src="js/perseguicao.js?v=54a2c5f44d1e"></script>
+  <script src="js/perseguicao.js?v=a0fe4b1077dc"></script>
   <script src="js/pedestres.js?v=c895a6fe5517"></script>
   <script src="js/ape.js?v=5b509b6d0e18"></script>
-  <script src="js/audio.js?v=dca462680abc"></script>
+  <script src="js/audio.js?v=96fa9bd0fd65"></script>
   <script src="js/salvar.js?v=3f9f5b83f540"></script>
   <script src="js/rede.js?v=033b5e5ab7dd"></script>
   <script src="js/modelos.js?v=2e320db816ae"></script>
   <script src="js/cockpit.js?v=3d6aa1676e0f"></script>
   <script src="js/garagem3d.js?v=fe80c7ae7c8b"></script>
-  <script src="js/cena.js?v=2b5680f4188f"></script>
-  <script src="js/vida.js?v=bb6359858bbb"></script>
-  <script src="js/celular.js?v=1b0792badd07"></script>
+  <script src="js/cena.js?v=4f2b9241e559"></script>
+  <script src="js/vida.js?v=0ee7f821e763"></script>
+  <script src="js/celular.js?v=967c74899599"></script>
   <script src="js/interiores.js?v=03ee350c4c83"></script>
-  <script src="js/jogo.js?v=08684c78748e"></script>
+  <script src="js/jogo.js?v=969669b7d8c7"></script>
 </body>
 </html>

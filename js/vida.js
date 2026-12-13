@@ -13,6 +13,7 @@
     if (!j.vida) j.vida={banco:0,extrato:[],pontos:{},frota:{},imoveis:{},pix:{},evento:null,proximo:j.stats.tempo,sequencia:0};
     j.vida.empresas ??= {};
     j.vida.pecas ??= {};
+    j.vida.itens ??= [0]; j.vida.equipado ??= 0;
     return j.vida;
   }
   function registrar(j,texto,valor) {
