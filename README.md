@@ -234,3 +234,11 @@ Com carga, comece a frear mais cedo. Use 1 para dirigir da cabine.
 O caminhão próprio rende 45% a mais no frete. Para comprá-lo, selecione outro veículo e abra Classificados ou Loja 0 km.
 Com terreno livre, abra Empresas e construa a Transportadora. Você pode contratar um motorista por R$ 500 para um caminhão próprio disponível.
 A receita entra no caixa por trabalho ou evento concluído. Dispense o motorista antes de usar ou vender o caminhão.
+
+## Dismarlub em Artur Nogueira
+
+![Prévia do modelo 3D da Dismarlub](docs/dismarlub.png)
+
+No GPS, escolha **Dismarlub · Troca de óleo**. A loja fica a cerca de 200 metros da rotatória na Avenida de Acesso. Entre no box à direita das vitrines, pare, desligue o motor e use o comando de interação indicado na tela.
+
+No jogo, a troca de óleo e filtro custa R$ 55 para motos, R$ 159 para carros ou R$ 390 para caminhões. A economia de combustível de 5% dura 5.000 km e fica registrada por veículo.

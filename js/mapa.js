@@ -669,8 +669,21 @@
     M.postes.forEach((p) => M.circulos.push({ x: p.x, z: p.z, r: 0.18, tipo: "poste" }));
     M.placas.forEach((p) => M.circulos.push({ x: p.x, z: p.z, r: 0.15, tipo: "placa" }));
 
+    // Lote vazio na avenida do bairro. Não altera o sorteio dos imóveis.
+    const avenida=M.ruas.find(r=>r.cidade.id==="an" && r.acessoRodovia);
+    const local=(u,v)=>({x:avenida.x0+avenida.tx*(194+u)+avenida.nx*(v-12),
+      z:avenida.z0+avenida.tz*(194+u)+avenida.nz*(v-12),
+      ang:Math.atan2(avenida.tz,avenida.tx)});
+    const loja=M.dismarlub={...local(0,0),nome:"Dismarlub · Troca de óleo",cidade:avenida.cidade,
+      rua:avenida,s:200.4,box:{...local(6.4,-5),comp:5.9,larg:15.6},patio:{...local(0,-4.2),comp:20,larg:17.8}};
+    for(const [u,v,comp,larg] of [[-3.35,-6.5,13.3,13],[9.85,-6.5,.3,13],[6.5,-12.85,6.5,.3],[5.83,-11.85,4,.86],[-.45,.52,2.6,.46],
+      [-7.9,1.5,3.2,.75],[-2.5,1.5,2.8,.75],[1.55,1.5,1.8,.75],[-9.8,3.6,.25,.25]]){
+      caixa({...local(u,v),comp,larg,tipo:"empresa",invisivel:true});
+    }
+
     // ---------- pontos para saber onde o carro está ----------
     M.ondeEsta = function (x, z) {
+      if(Fisica.pontoNaCaixa(x,z,loja.patio))return {tipo:"dismarlub",cidade:loja.cidade,asfalto:true};
       const c = M.cidadeEm(x, z, R_ROT + 2);
       if (c) return { tipo: "rotatoria", cidade: c, asfalto: true };
       for (const p of M.postos) if (Fisica.pontoNaCaixa(x, z, p, 2)) return { tipo: "posto", posto: p, asfalto: true, cidade: p.cidade };

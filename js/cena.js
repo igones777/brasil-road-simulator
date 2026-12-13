@@ -40,6 +40,98 @@
     return texVelocidade[v];
   }
 
+  function criarDismarlub(l){
+    const grupo=new T.Group(), lotes=new Map();
+    grupo.name="Dismarlub";
+    grupo.position.set(l.x,0,l.z); grupo.rotation.y=-l.ang;
+    const azul=0x084992,ouro=0xffc316,branco=0xf5f6f0,aco=0x424853,vidro=0x152d42;
+    function bloco(c,x,y,z,w,h,d,rot=0){
+      if(!lotes.has(c))lotes.set(c,[]);
+      lotes.get(c).push(caixaGeo(w,h,d,x,y,z,rot));
+    }
+    function letreiro(x,y,z,w,h,desenhar){
+      const map=texturaCanvas(1024,Math.max(96,Math.round(1024*h/w)),desenhar);
+      const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
+      m.position.set(x,y,z);grupo.add(m);
+    }
+    // Loja à esquerda e box aberto à direita.
+    bloco(branco,-3.35,2.8,-6.5,13.3,5.6,13);
+    bloco(azul,-3.35,.74,.014,13.3,1.44,.04);
+    bloco(ouro,-3.35,1.53,.02,13.3,.17,.05);
+    bloco(0xacaeaa,0,.027,-4.1,20,.05,17.8);
+    bloco(0x747a80,6.5,.06,-6.35,6.4,.028,12.7);
+    bloco(branco,9.85,2.8,-6.5,.3,5.6,13);
+    bloco(0x969791,6.5,2.8,-12.85,6.5,5.6,.3);
+    bloco(aco,6.55,5.5,-6.45,6.9,.19,13.5);
+    for(const x of [3.39,9.67]){
+      bloco(azul,x,.75,-6.4,.16,1.48,12.8);
+      bloco(ouro,x,1.55,-6.4,.17,.16,12.8);
+      bloco(ouro,x,.068,1,.22,.025,7.55);
+    }
+    for(let i=0;i<7;i++){
+      const z=-.3-1.85*i;
+      bloco(aco,6.5,5.29,z,6.55,.23,.14);
+      bloco(0xffffdf,6.5,5.15,z,2.9,.055,.18);
+      bloco(ouro,6.5,.085,3.9-i*2.35,.15,.022,1.05);
+    }
+    for(const x of [4.85,8.15])bloco(ouro,x,.086,-6,.1,.02,11.6);
+    for(const x of [-6.75,-.48]){
+      bloco(aco,x,1.95,.075,4.75,3.85,.13);
+      for(const k of [-1,1]){
+        bloco(vidro,x+k*1.16,1.96,.155,2.24,3.66,.05);
+        bloco(0x40627e,x+k*1.16,3.24,.19,2.23,1.04,.02);
+        bloco(0xaab9bc,x+k*.15,1.67,.22,.04,.63,.05);
+      }
+    }
+    for(const x of [-7.86,-6.5])bloco(0xb7c9ed,x,2.35,.21,.35,2.5,.04,-.3);
+    // Expositor de lubrificantes e tambores no fundo do box.
+    for(const x of [-1.7,.8])bloco(aco,x,.92,.52,.06,1.76,.45);
+    for(let i=0;i<3;i++){
+      bloco(aco,-.45,.21+i*.54,.52,2.6,.07,.46);
+      for(let j=0;j<8;j++){
+        const x=-1.48+j*.29,y=.45+i*.54;
+        bloco([azul,ouro,0xd63327,branco][(i+j)%4],x,y,.52,.24,.37,.22);
+        bloco(branco,x,y,.64,.17,.13,.02);
+        bloco(aco,x+.05,y+.22,.52,.1,.08,.1);
+      }
+    }
+    for(let i=0;i<4;i++){
+      const x=4.3+i*1.02;
+      const m=new T.Mesh(new T.CylinderGeometry(.43,.43,1.26,16),new T.MeshStandardMaterial({color:i%2?azul:ouro}));
+      m.position.set(x,.7,-11.85);grupo.add(m);
+      bloco(branco,x,.72,-11.43,.54,.24,.04);
+    }
+    for(const [x,w] of [[-7.9,3.2],[-2.5,2.8],[1.55,1.8]]){
+      bloco(0xd5d6ce,x,.28,1.5,w,.45,.75);
+      for(let j=0;j<w*4;j++)bloco(j%2?0x65a029:0x3e7b22,x-w/2+.13+j*.24,.63,1.5,.22,.42+.18*Math.sin(j),.5,j%2?.28:-.28);
+    }
+    bloco(aco,-9.8,2.55,3.6,.14,5,.14);
+    bloco(ouro,-9.8,3.3,3.6,.83,3.32,.16);
+    letreiro(-9.8,3.3,3.7,.8,3.3,(g,w,h)=>{
+      g.fillStyle="#ffcf10";g.fillRect(0,0,w,h);
+      g.rotate(-PI/2);g.fillStyle="#102456";g.font="900 485px Arial";g.textAlign="center";g.fillText("TROCA DE ÓLEO",-h/2,w*.69,h*.92);
+    });
+    letreiro(-3.35,4.85,.12,13.3,1.64,(g,w,h)=>{
+      g.fillStyle="#ffcd19";g.fillRect(0,0,w,h);
+      g.fillStyle="#fff";g.beginPath();g.moveTo(0,0);g.lineTo(356,0);g.quadraticCurveTo(444,15,483,h);g.lineTo(0,h);g.fill();
+      g.fillStyle="#103d79";g.beginPath();g.moveTo(44,17);g.bezierCurveTo(-29,104,113,107,44,17);g.fill();
+      g.font="italic 900 65px Arial";g.fillText("Dismar",79,80);
+      g.fillStyle="#df9b05";g.fillText("lub",294,80);
+      g.fillStyle="#153e79";g.font="bold 17px Arial";g.fillText("ARTUR NOGUEIRA   •   ÓLEOS E FILTROS",72,109);
+      g.font="italic bold 68px Arial";g.fillText("Lubrificantes",515,87);
+    });
+    letreiro(6.65,5.13,.36,6.7,1.14,(g,w,h)=>{
+      g.fillStyle="#14295d";g.fillRect(0,0,w,h);g.textAlign="center";
+      g.fillStyle="white";g.font="bold 82px Arial";g.fillText("TROCA DE ÓLEO",w/2,79);
+      g.fillStyle="#ffcc18";g.font="bold 52px Arial";g.fillText("E S P E C I A L I Z A D A",w/2,145);
+    });
+    for(const [color,geos] of lotes){
+      const m=new T.Mesh(fundir(geos),new T.MeshStandardMaterial({color}));
+      m.castShadow=m.receiveShadow=true;grupo.add(m);
+    }
+    return grupo;
+  }
+
   function criar(container, M, op) {
     op = op || {};
     const q = op.graficos || "medio", ultra = q === "ultra", alta = q === "alto" || ultra;
@@ -257,6 +349,7 @@
     }
 
     // ---------- delegacias, empresas e marcos das cidades ----------
+    mundo.add(criarDismarlub(M.dismarlub));
     const moinhos = [];
     for (const em of M.empresas) {
       const b = em.predio;
@@ -1049,5 +1142,5 @@
     };
   }
 
-  global.Cena = { criar };
+  global.Cena = { criar, criarDismarlub };
 })(window);

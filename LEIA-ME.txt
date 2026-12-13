@@ -51,3 +51,6 @@ Com carga, comece a frear mais cedo. Use 1 para dirigir da cabine.
 O caminhão próprio rende 45% a mais no frete. Para comprá-lo, selecione outro veículo e abra Classificados ou Loja 0 km.
 Com terreno livre, abra Empresas e construa a Transportadora. Você pode contratar um motorista por R$ 500 para um caminhão próprio disponível.
 A receita entra no caixa por trabalho ou evento concluído. Dispense o motorista antes de usar ou vender o caminhão.
+
+Dismarlub em Artur Nogueira
+Escolha Dismarlub no GPS. Entre no box à direita das vitrines, pare, desligue o motor e use o comando de interação indicado na tela.

@@ -741,7 +741,7 @@
 
     // --- combustível (litros), temperatura e hodômetro ---
     if (amb.consumo !== false && c.motorLigado) {
-      c.combustivel -= ((0.25 + (c.rpm / 1000) * (0.15 + 0.85 * acelPedal)) / 3600) * MOTOR.consumoK * (1+.25*pesoCarga) * (S.consumo || 1) * (S.rpmMax ? 6200 / S.rpmMax : 1) * dt;
+      c.combustivel -= ((0.25 + (c.rpm / 1000) * (0.15 + 0.85 * acelPedal)) / 3600) * MOTOR.consumoK * (amb.oleo ? .95 : 1) * (1+.25*pesoCarga) * (S.consumo || 1) * (S.rpmMax ? 6200 / S.rpmMax : 1) * dt;
       if (c.combustivel <= 0) {
         c.combustivel = 0; c.motorLigado = false;
         c.eventos.push({ tipo: "semCombustivel", msg: "Acabou o combustível! Chame o guincho ou empurre até o posto" });

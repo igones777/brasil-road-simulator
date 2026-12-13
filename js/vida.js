@@ -76,6 +76,7 @@
     exigir(!emServico(j,id),"Libere o caminhão na transportadora.");
     exigir(j.vida.frota[id] && id!==ativo,"Estacione o veículo na garagem e selecione outro para vender.");
     creditar(j,avaliacao(j,id),"Venda · "+Fisica.CARROS[id].nome);
+    if(j.vida.oleo)delete j.vida.oleo[id];
     delete j.vida.pecas[id];
     delete j.vida.frota[id]; delete j.garagem[id];
   }
