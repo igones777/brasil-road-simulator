@@ -178,7 +178,9 @@
     if(Fisica.ficha(carro).capacidade)modoCam=3;
     if (online) {
       if (rede) rede.fechar();
-      rede = Rede.conectar(online, J.perfil, (st, erro) => { $("hOnline").textContent = "🌐 " + st + (erro ? " — " + erro : ""); });
+      rede = Rede.conectar(online, J.perfil, (st, erro) => { $("hRede").textContent = "🌐 " + st + (erro ? " — " + erro : ""); });
+      const escolhido=$("oVeiculo").value;
+      if(escolhido && escolhido!==carro.modeloId) trocarVeiculo(escolhido);
       $("hOnline").classList.remove("escondida");
     } else $("hOnline").classList.add("escondida");
     mostrar(null);
@@ -218,7 +220,13 @@
     }
     iniciarJogo(partida).then(() => salvarJogo(true));
   };
-  $("mOnline").onclick = () => { $("oEndereco").value = localStorage.getItem("brs.servidor") || Rede.sugestao(); $("oAviso").textContent = ""; mostrar("telaOnline"); };
+  $("mOnline").onclick = () => {
+    const seletor=$("oVeiculo");
+    seletor.replaceChildren();
+    for(const [id,ficha] of catalogoGaragem()) seletor.add(new Option(ficha.nome,id));
+    if(menuSave?.carro?.modelo) seletor.value=menuSave.carro.modelo;
+    if(!seletor.value) seletor.selectedIndex=0;
+    $("oEndereco").value = localStorage.getItem("brs.servidor") || Rede.sugestao(); $("oAviso").textContent = ""; mostrar("telaOnline"); };
   $("oVoltar").onclick = abrirMenu;
   const partidaParaOnline = async () => { const s = await Salvar.ler(); return s ? Object.assign(novaPartida(s.perfil), s) : novaPartida({ nome: cfg.op.nome, cor: cfg.op.cor }); };
   $("oConectar").onclick = async () => {
@@ -329,7 +337,7 @@
   let garagem3d = null, emGaragem = false, garagemVoltar = null, garagemGrupo = "todos", garagemBusca = "";
 
   function catalogoGaragem() {
-    return Object.entries(Fisica.CARROS).filter(([, S]) => S.naGaragem !== false);
+    return Object.entries(Fisica.CARROS);
   }
   function fichaTexto(S) {
     const extras = [S.potencia, S.peso ? S.peso + " kg" : null, S.marchas + " marchas", "tração " + (S.tracao || "dianteira"), "tanque " + S.tanque + " L"].filter(Boolean);
@@ -419,6 +427,7 @@
   }
   function abrirGaragem(voltar) {
     if (!cena || !carro) return false;
+    if(ape){ avisar("Entre no seu veículo para abrir a garagem","erro"); return false; }
     if (manobra) { avisar("Você está no turno de manobrista: termine ou largue o turno antes", "erro"); return false; }
     if (Math.abs(carro.v) > 0.5) { avisar("Pare o veículo para entrar na garagem", "erro"); return false; }
     if (document.pointerLockElement) document.exitPointerLock();
@@ -454,7 +463,7 @@
     J.garagem = J.garagem || {};
     J.garagem[id] = Object.assign(J.garagem[id] || { combustivel: Fisica.CARROS[id].tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false }, { cor });
     const trocou = id !== carro.modeloId;
-    if (trocou) trocarVeiculo(id, cor);
+    if (trocou) { if(!trocarVeiculo(id, cor)) return; }
     else cena.trocarVeiculo(id, cor);
     fecharGaragem(null);
     if (!Fisica.ehMoto(id)) { cena.abrirPorta(0.9); Som.porta(true); }
@@ -1029,6 +1038,7 @@
   }
   function acao(a) {
     const c = carro, lz = c.luzes;
+    if(ape?.carona && a!=="sair") return;
     if (a === "sair") { alternarApe(); return; }
     if (ape) {
       // a pé: só os comandos que fazem sentido fora do veículo
@@ -1178,11 +1188,43 @@
   // ---------- a pé: sair do veículo e andar ----------
   let ape = null;
   const CAMS_PE = ["1ª pessoa (olhos)", "2ª pessoa (de frente)", "3ª pessoa (atrás)"];
-  function alternarApe() {
+  function pertoParaCarona(){
+    if(!rede || !ape || ape.caido || ape.carona) return null;
+    const dist=r=>Math.hypot(ape.x-r.x,ape.z-r.z);
+    return rede.lista().filter(r=>!r.aPe && !Fisica.ehMoto(r.modelo) && Math.abs(r.v)<.5 &&
+      dist(r)<4 && Ape.pertoDoVeiculo(ape,r)).sort((a,b)=>dist(a)-dist(b))[0];
+  }
+  function desembarcar(){
+    const r=ape.carona;
+    ape=Ape.sair(r);
+    olhar.yaw=olhar.pitch=0;
+    Som.porta(false);
+    avisar("Carona encerrada · seu veículo ficou estacionado no mapa.","ok");
+  }
+  function seguirCarona(lista){
+    const r=lista.find(o=>o.id===ape.carona.id);
+    if(!r || r.aPe || r.modelo!==ape.carona.modelo){ desembarcar(); return; }
+    Object.assign(ape,{carona:r,x:r.x,z:r.z,ang:r.ang,camAng:r.ang+olhar.yaw,v:0,y:0});
+  }
+  $("hAcaoOnline").onclick=()=>{
+    if(!rodando || pausado || telaAberta()) return;
+    if(ape) alternarApe(true); else abrirGaragem();
+  };
+  function alternarApe(preferirAmigo=false) {
     if (!cena.aoFecharPortaDefinido) { cena.aoFecharPorta = () => Som.porta(false); cena.aoFecharPortaDefinido = true; }
     const c = carro;
     if (ape) {
       if (ape.caido) return;
+      if(ape.carona){
+        if(Math.abs(ape.carona.v)>=.5){ avisar("Espere o motorista parar para descer.","erro"); return; }
+        desembarcar(); return;
+      }
+      const r=pertoParaCarona();
+      if(r && (preferirAmigo || !Ape.pertoDoVeiculo(ape,c) ||
+        Math.hypot(ape.x-r.x,ape.z-r.z)<Math.hypot(ape.x-c.x,ape.z-c.z))){
+        ape.carona=r; ape.cam=2; olhar.yaw=olhar.pitch=0;
+        Som.porta(true); avisar("Carona com "+r.nome,"ok"); return;
+      }
       if (!Ape.pertoDoVeiculo(ape, c)) { avisar("Chegue perto do seu veículo para entrar (" + K("sair") + ")", "erro", "ape", 600); return; }
       ape = null; olhar.yaw = olhar.pitch = 0;
       if (!Fisica.ehMoto(c.modeloId)) { cena.abrirPorta(0.9); Som.porta(true); }
@@ -1212,8 +1254,14 @@
     if(Math.abs(carro.v)>.1 || carro.motorLigado)return avisar(T("Pare e desligue o motor ({ignicao})."),"erro");
     const restante=Math.ceil(((J.vida.oleo?.[carro.modeloId]||0)-carro.odometro)*M.ESCALA/1000);
     abrirPainel(noBox().nome,'<h2>'+Fisica.ficha(carro).nome+'</h2><p>Óleo e filtro · 5% de economia de combustível por 5.000 km no jogo.</p>'+
+      '<button class="botao sec" data-acao="garagemOleo">🚗 Garagem · Escolher veículo</button>'+
       (restante>0?'<p>Troca em dia. Restam '+restante+' km.</p>':'<button class="botao" data-acao="trocarOleo">Trocar por '+reais(precoOleo())+'</button>'));
   }
+  ACOES_PAINEL.garagemOleo=()=>{
+    if(!noBox() || carro.motorLigado || Math.abs(carro.v)>.1)return;
+    fecharPainel();
+    abrirGaragem();
+  };
   ACOES_PAINEL.trocarOleo=()=>{
     if(!noBox() || carro.motorLigado || Math.abs(carro.v)>.1)return;
     const id=carro.modeloId, custo=precoOleo();
@@ -1364,7 +1412,8 @@
     $("hDano").textContent = Math.round(c.dano) + "%";
     $("hDanoBar").style.width = c.dano + "%";
     $("hDanoBar").style.background = c.dano > 60 ? "#ff3b3b" : c.dano > 25 ? "#ffb02b" : "#2ecc71";
-    $("hCam").textContent = ape ? "🚶 A pé · " + CAMS_PE[ape.cam] + " — " + K("camera") + " troca · " + K("sair") + " entra" : "🎥 " + cena.CAMERAS[modoCam].nome + " — " + K("camera") + " troca";
+    if(ape?.carona) $("hVel").textContent=Math.round(Math.abs(ape.carona.v)*3.6);
+    $("hCam").textContent = ape?.carona ? "Carona · "+ape.carona.nome : ape ? "🚶 A pé · " + CAMS_PE[ape.cam] + " — " + K("camera") + " troca · " + K("sair") + " entra" : "🎥 " + cena.CAMERAS[modoCam].nome + " — " + K("camera") + " troca";
     const patrulha = busca.viatura, alvo = ape || c;
     $("procurado").hidden = !patrulha;
     if (patrulha) {
@@ -1494,7 +1543,8 @@
         trafego.atualizar(dt, ape ? { x: ape.x, z: ape.z, ang: ape.ang, v: ape.v, comp: 0.7, larg: 0.7 } : { x: c.x, z: c.z, ang: c.ang, v: c.v, comp: Fisica.ficha(c).comp, larg: Fisica.ficha(c).larg, partes:Fisica.ficha(c).articulacao?Fisica.corpos(c):null }, modoTeste && params.has("semTrafego") ? 0 : quantos);
         const remotos = rede ? rede.lista() : [];
         gente.atualizar(dt, ape || c, (J.minutos / 60) % 24, trafego.estado.tempo);
-        if (ape) {
+        if(ape?.carona) seguirCarona(remotos);
+        else if (ape) {
           // o mouse gira a câmera; as setas também (←/→ giram, ↑/↓ andam) para quem joga só no teclado
           ape.camAng = Fisica.normalizarAng((ape.camAng === undefined ? ape.ang : ape.camAng) + olhar.yaw); olhar.yaw = 0;
           const pisou = ape.y === 0;
@@ -1548,13 +1598,21 @@
         sentirPassageiro(dt, kmh, limite, evs.length > 0);
         atualizarAbastecimento(dt);
         const oficina=noBox();
-        if(oficina)mostrarInteracao(T(c.motorLigado || Math.abs(c.v)>.1?oficina.nome+" · Pare e desligue o motor ({ignicao})":"{interagir} — "+oficina.nome));
+        if(oficina)mostrarInteracao(T(c.motorLigado || Math.abs(c.v)>.1?oficina.nome+" · Pare e desligue o motor ({ignicao})":"{interagir} — "+oficina.nome+" · Óleo e garagem"));
         if (onde0.tipo === "posto" && !abastecendo) mostrarInteracao(Math.abs(c.v) < 0.3 && !c.motorLigado ? T("{interagir} — abastecer / oficina") : T("Posto: pare e desligue o motor ({ignicao}) para abastecer"));
         atualizarTrabalho(dt);
         atualizarManobra(dt, kmh);
         if (onde0.tipo === "hotel" && !manobra && Math.abs(c.v) < 0.3 && !J.trabalho) mostrarInteracao(T("{interagir} — trampo de manobrista no " + onde0.hotel.nome));
         atualizarGps(dt);
-        if (rede) rede.enviar(c, { nome: J.perfil.nome, cor: corDoVeiculo(c.modeloId) });
+        if (rede) {
+          rede.enviar(c, { nome:J.perfil.nome, cor:corDoVeiculo(c.modeloId), aPe:!!ape, carona:ape?.carona?.id });
+          const perto=pertoParaCarona(), passageiro=remotos.find(r=>r.carona===rede.meuId);
+          const btn=$("hAcaoOnline");
+          const texto=ape?.carona ? "Descer" : perto ? "Carona · "+perto.nome : ape ? "Entrar" : "Garagem";
+          if(btn.textContent!==texto) btn.textContent=texto;
+          if(ape?.carona) mostrarInteracao("Carona com "+ape.carona.nome+" · "+K("sair")+" para descer ao parar");
+          else if(passageiro) mostrarInteracao("Passageiro · "+passageiro.nome);
+        }
         // câmera volta para trás do carro
         if (cfg.op.recentrar && agora / 1000 - ultimoMouse > 1.5 && Math.abs(c.v) > 2 && !arrastando && document.pointerLockElement !== palco) { const k = Math.exp(-dt * 1.5); olhar.yaw *= k; olhar.pitch *= k; }
         tSalvar += dt;

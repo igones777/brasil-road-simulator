@@ -1038,17 +1038,27 @@
     // o id do carro da física pode usar outra carroceria (ex.: sedã japonês → "sedan")
     const carroceria = (id) => (Fisica.CARROS[id] && Fisica.CARROS[id].modelo) || id;
     const veiculos = new Map();
+    function removerRemoto(o){
+      scene.remove(o.grupo);
+      Object.values(o.mats).forEach(m=>m.dispose());
+      for(const sp of o.grupo.children) if(sp.isSprite && sp.userData.rotulo){
+        sp.material.map.dispose(); sp.material.dispose();
+      }
+    }
     function sincronizar(lista, prefixo) {
       const vistos = new Set();
       for (const m of lista) {
         const k = prefixo + m.id;
         vistos.add(k);
         let o = veiculos.get(k);
+        if(prefixo==="r" && o && (o.estado.modelo!==m.modelo || o.estado.cor!==m.cor)){
+          removerRemoto(o); o=null;
+        }
         if (!o) {
           o = MD.criarVeiculo(carroceria(m.modelo), m.cor, { proprios: true, giroflex: m.giroflex });
           if (m.nome) {
             const sp = new T.Sprite(new T.SpriteMaterial({ map: texTexto(m.nome, "#ffffff", "rgba(0,0,0,0.55)", 256, 64, 34), depthTest: false }));
-            sp.scale.set(3, 0.75, 1); sp.position.y = 2.6; o.grupo.add(sp);
+            sp.userData.rotulo=true; sp.scale.set(3, 0.75, 1); sp.position.y = 2.6; o.grupo.add(sp);
           }
           scene.add(o.grupo); veiculos.set(k, o);
         }
@@ -1065,7 +1075,7 @@
         }
         o.estado = m;
       }
-      for (const [k, o] of veiculos) if (k.startsWith(prefixo) && !vistos.has(k)) { scene.remove(o.grupo); veiculos.delete(k); }
+      for (const [k, o] of veiculos) if (k.startsWith(prefixo) && !vistos.has(k)) { if(prefixo==="r") removerRemoto(o); else scene.remove(o.grupo); veiculos.delete(k); }
     }
 
     // ---------- o jogador a pé: boneco e câmera de 1ª, 2ª e 3ª pessoa ----------
@@ -1076,7 +1086,7 @@
       if (!pessoa || corPessoa !== cor) { if (pessoa) scene.remove(pessoa.grupo); pessoa = MD.criarPessoa(cor || "#c0392b", { detalhe: true }); corPessoa = cor; scene.add(pessoa.grupo); }
       if (jogador && jogador.piloto) jogador.piloto.visible = false;          // desceu da moto
       const g = pessoa.grupo, P = pessoa;
-      g.visible = pe.cam !== 0;
+      g.visible = !pe.carona && pe.cam !== 0;
       g.position.set(pe.x, pe.y || 0, pe.z);
       g.rotation.set(0, -pe.ang, 0);
       // passada: a fase anda com a distância; correndo, passos mais longos e joelho mais dobrado
@@ -1103,6 +1113,12 @@
       // câmeras
       const yaw = pe.camAng !== undefined ? pe.camAng : pe.ang - (olhar.yaw || 0), pit = olhar.pitch || 0;
       const fx = Math.cos(yaw), fz = Math.sin(yaw), y0 = pe.y || 0;
+      if(pe.carona){
+        const d=Math.max(6,pe.carona.comp*.72+4);
+        camPe.position.set(pe.x-fx*d,Math.max(1.5,d*.52-pit*3),pe.z-fz*d);
+        camPe.lookAt(pe.x,1.15,pe.z);
+        return;
+      }
       if (pe.cam === 0) {
         camPe.position.set(pe.x + Math.cos(pe.ang) * 0.12, (pe.caido ? 0.35 : 1.68) + y0 + P.corpo.position.y, pe.z + Math.sin(pe.ang) * 0.12);
         camPe.lookAt(camPe.position.x + fx * Math.cos(pit), camPe.position.y + Math.sin(pit), camPe.position.z + fz * Math.cos(pit));

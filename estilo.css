@@ -40,6 +40,7 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
 .barra i { display: block; height: 100%; width: 0; background: #29d3ff; }
 #hCam { margin-top: 6px; }
 #hInteracao { bottom: 120px; left: 50%; transform: translateX(-50%); padding: 10px 16px; font-size: 16px; font-weight: 700; }
+#hAcaoOnline { background:#126549; color:white; border:1px solid #8aeab9; border-radius:9px; padding:8px; margin-left:6px; cursor:pointer; pointer-events:auto; }
 #hOnline { bottom: 12px; right: 12px; padding: 6px 10px; font-size: 12px; }
 #avisos { position: fixed; bottom: 180px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 5; }
 .aviso { color: #29d3ff; min-height: 18px; margin-top: 8px; font-size: 14px; }

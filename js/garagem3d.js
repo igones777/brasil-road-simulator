@@ -164,7 +164,7 @@
       // desenha o painel parado e o GPS desligado/standby
       const ficticio = Fisica.criarCarro({ modelo: id, freioMao: true });
       cockpit.atualizar(ficticio, { dt: 0.016, hora: "12:00", pisca: false, freio: 0, limpador: 0 });
-      carroBox = { x: 0, z: 0, ang: 0, comp: S.comp, larg: S.larg, v: 0 };
+      carroBox = { modeloId:id, dobra:0, x: 0, z: 0, ang: 0, comp: S.comp, larg: S.larg, v: 0 };
       portaAlvo = 0; portaAng = 0;
       return true;
     }

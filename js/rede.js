@@ -21,7 +21,8 @@
         if (!r) { r = { id: msg.id, amostras: [] }; remotos.set(msg.id, r); }
         r.nome = String(msg.nome || "Motorista").slice(0, 16);
         r.cor = /^#[0-9a-f]{6}$/i.test(msg.cor) ? msg.cor : "#888888";
-        r.modelo = typeof Fisica !== "undefined" && Fisica.CARROS[msg.modelo] ? msg.modelo : "hatch";
+        r.modelo = typeof Fisica !== "undefined" && Object.hasOwn(Fisica.CARROS,msg.modelo) ? msg.modelo : "hatch";
+        r.aPe=!!msg.aPe; r.carona=msg.carona || "";
         r.visto = performance.now();
         r.amostras.push({ t: performance.now(), x: +msg.x, z: +msg.z, ang: +msg.ang, dobra:Math.max(-1.31,Math.min(1.31,+msg.dobra||0)), v: +msg.v, direcao: +msg.direcao || 0, freando: !!msg.freando, seta: msg.seta | 0, alerta: !!msg.alerta, farol: !!msg.farol });
         if (r.amostras.length > 6) r.amostras.shift();
@@ -42,7 +43,7 @@
         ws = new WebSocket(endereco);
         ws.onopen = () => { status = "online"; ws.send(JSON.stringify({ t: "oi", id: meuId, nome: perfil.nome, cor: perfil.cor })); avisar(); };
         ws.onmessage = (e) => { try { receber(JSON.parse(e.data)); } catch (x) { /* mensagem inválida */ } };
-        ws.onclose = () => { status = "desconectado"; avisar(); };
+        ws.onclose = () => { remotos.clear(); status = "desconectado"; avisar(); };
         ws.onerror = () => { status = "erro"; erro = "Não foi possível conectar em " + endereco; avisar(); };
       } catch (e) { status = "erro"; erro = "Endereço inválido: " + endereco; setTimeout(avisar, 0); }
     }
@@ -51,7 +52,7 @@
       const agora = performance.now();
       if (agora - ultimoEnvio < 100) return;
       ultimoEnvio = agora;
-      const msg = { t: "estado", id: meuId, nome: perfil2.nome, cor: perfil2.cor, modelo: c.modeloId, x: +c.x.toFixed(2), z: +c.z.toFixed(2), ang: +c.ang.toFixed(3), dobra:c.dobra, v: +c.v.toFixed(2), direcao: +c.direcao.toFixed(3), freando: c.freando, seta: c.luzes.seta, alerta: c.luzes.alerta, farol: c.luzes.farol > 0 };
+      const msg = { t: "estado", id: meuId, nome: perfil2.nome, cor: perfil2.cor, modelo: c.modeloId, aPe:perfil2.aPe, carona:perfil2.carona, x: +c.x.toFixed(2), z: +c.z.toFixed(2), ang: +c.ang.toFixed(3), dobra:c.dobra, v: +c.v.toFixed(2), direcao: +c.direcao.toFixed(3), freando: c.freando, seta: c.luzes.seta, alerta: c.luzes.alerta, farol: c.luzes.farol > 0 };
       if (canal) canal.postMessage(msg);
       else if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
     }
@@ -73,7 +74,7 @@
         }
         o.andou = (o.andou || 0) + Math.abs(p.v) * 0.016;
         const S = Fisica.CARROS[o.modelo] || Fisica.CARROS.hatch;
-        r.push({ id, nome: o.nome, cor: o.cor, modelo: o.modelo || "hatch", comp: S.comp, larg: S.larg, x: p.x, z: p.z, ang: p.ang, dobra:p.dobra, v: p.v, direcao: p.direcao, freando: p.freando, seta: p.seta, alerta: p.alerta, farol: p.farol, andou: o.andou });
+        r.push({ id, aPe:o.aPe, carona:o.carona, modeloId:o.modelo, nome: o.nome, cor: o.cor, modelo: o.modelo || "hatch", comp: S.comp, larg: S.larg, x: p.x, z: p.z, ang: p.ang, dobra:p.dobra, v: p.v, direcao: p.direcao, freando: p.freando, seta: p.seta, alerta: p.alerta, farol: p.farol, andou: o.andou });
       }
       return r;
     }
@@ -88,6 +89,7 @@
 
   // endereço sugerido: se o jogo foi aberto pelo servidor do jogo, usa o mesmo endereço
   function sugestao() {
+    if (location.hostname==="igones777.github.io") return "wss://brasil-road-simulator.onrender.com/ws";
     if (location.protocol === "http:" || location.protocol === "https:") return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
     return "ws://localhost:8080/ws";
   }

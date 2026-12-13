@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Brazil Road Simulator — Interior Paulista</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b6b3a'/%3E%3Cpath d='M7 2h2l2 12H5z' fill='%23333'/%3E%3Cpath d='M7.6 4h.8v2h-.8zm0 3.5h.8v2h-.8zm0 3.5h.8v2h-.8z' fill='%23ffd200'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="estilo.css?v=dbbca5e726bb">
+  <link rel="stylesheet" href="estilo.css?v=681f86545d3e">
 </head>
 <body>
   <div id="visita" hidden></div>
@@ -49,7 +49,9 @@
     </div>
     <div id="hInteracao" class="vidro escondida"></div>
     <div id="avisos"></div>
-    <div id="hOnline" class="vidro escondida"></div>
+    <div id="hOnline" class="vidro escondida"><span id="hRede"></span>
+      <button type="button" id="hAcaoOnline">Garagem</button>
+    </div>
   </div>
 
   <!-- ================= MENU PRINCIPAL ================= -->
@@ -121,7 +123,8 @@
   <div id="telaOnline" class="tela escondida">
     <div class="caixa">
       <h1>Jogar online</h1>
-      <p class="sub">Um amigo roda o servidor (pasta <code>servidor</code>, comando <code>npm start</code>) e todo mundo usa o mesmo endereço. Você vê o carro dos outros na estrada.</p>
+      <p class="sub">Escolha seu veículo e entre no mesmo servidor dos seus amigos. Para pegar carona, vá a pé até o carro parado e use o botão Carona.</p>
+      <label class="cfgLinha"><span>Escolher veículo</span><select id="oVeiculo" style="max-width:62%"></select></label>
       <div class="cfgLinha"><span>Endereço do servidor</span><input type="text" id="oEndereco" spellcheck="false"></div>
       <p class="aviso" id="oAviso"></p>
       <div class="botoes">
@@ -223,14 +226,14 @@
   <script src="js/ape.js?v=5b509b6d0e18"></script>
   <script src="js/audio.js?v=dca462680abc"></script>
   <script src="js/salvar.js?v=3f9f5b83f540"></script>
-  <script src="js/rede.js?v=15fb2ccc5afa"></script>
+  <script src="js/rede.js?v=033b5e5ab7dd"></script>
   <script src="js/modelos.js?v=2e320db816ae"></script>
   <script src="js/cockpit.js?v=3d6aa1676e0f"></script>
-  <script src="js/garagem3d.js?v=09466ccbbb00"></script>
-  <script src="js/cena.js?v=05990e8dbb3f"></script>
+  <script src="js/garagem3d.js?v=fe80c7ae7c8b"></script>
+  <script src="js/cena.js?v=2b5680f4188f"></script>
   <script src="js/vida.js?v=bb6359858bbb"></script>
   <script src="js/celular.js?v=1b0792badd07"></script>
   <script src="js/interiores.js?v=03ee350c4c83"></script>
-  <script src="js/jogo.js?v=2339df4a87e3"></script>
+  <script src="js/jogo.js?v=08684c78748e"></script>
 </body>
 </html>

@@ -52,7 +52,8 @@ wss.on("connection", (ws) => {
       t: "estado", id: j.id, nome: String(msg.nome || j.nome).slice(0, 16), cor: String(msg.cor || "#888888").slice(0, 7),
       x: +msg.x || 0, z: +msg.z || 0, ang: +msg.ang || 0, dobra: Math.max(-1.31, Math.min(1.31, +msg.dobra || 0)), v: +msg.v || 0, direcao: +msg.direcao || 0,
       freando: !!msg.freando, seta: msg.seta | 0, alerta: !!msg.alerta, farol: !!msg.farol,
-      modelo: /^[a-z0-9_]{2,24}$/.test(msg.modelo) ? msg.modelo : "hatch",
+      aPe: !!msg.aPe, carona: typeof msg.carona==="string" ? msg.carona.slice(0,24) : "",
+      modelo: /^[a-zA-Z0-9_]{2,24}$/.test(msg.modelo) ? msg.modelo : "hatch",
     });
     for (const outro of wss.clients) if (outro !== ws && outro.readyState === 1) outro.send(saida);
   });
