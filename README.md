@@ -80,12 +80,12 @@ Mouse: olhar em volta (clique para travar; duplo clique centraliza). De dentro d
   - Os bancos podem ser normais, concha (esportivos) ou inteiriços (clássico e perua), e o painel pode ter friso de madeira, alumínio ou carbono.
   - Os volantes também mudam: fino de dois raios nos antigos, esportivo de 3 raios com marca vermelha, e quase deitado na perua (o motorista senta lá na frente).
   - Os quadros de instrumentos são de quatro tipos: clássico com aros cromados (só velocímetro nos carros simples), normal, esportivo com luz de troca de marcha e digital (esportivo japonês e superesportivo).
-  - Nos carros antigos não há tela no painel: o GPS fica num suporte de ventosa e o console tem um toca-fitas.
+  - Os 22 carros com rádio têm mostrador de frequência decorativo e relógio do jogo. O minimapa permanece disponível.
   - Mãos do motorista no volante ("10 e 2"), que acompanham o giro e trocam de pegada nas curvas fechadas.
   - Banco de trás no mesmo tecido da frente, tapetes, quebra-sóis, luz de teto, porta-luvas, cintos, e portas com maçaneta, alto-falante, bolsa e manivela (antigos) ou botões do vidro elétrico.
   - Painel com conta-giros, velocímetro, marcha, hodômetro e parcial, relógio, combustível, temperatura e luzes-espia (setas, farol, farol alto, freio de mão, bateria, motor, embreagem).
   - Volante que gira de verdade, alavanca do câmbio que se mexe no "H", freio de mão, 3 pedais animados, alavancas de seta e limpador, limpadores funcionando.
-  - 3 retrovisores (são câmeras de verdade) e uma tela central com o GPS (vira câmera de ré em R).
+  - Três retrovisores. Os 11 modelos com multimídia têm GPS central e imagem traseira ao engatar a ré.
 - **Garagem** (menu Esc → Garagem, ou na tela de Novo jogo): troque de veículo com ele parado. Cada um guarda o próprio combustível, danos e quilometragem.
 
   | Veículo | Tipo | Marchas | 0–100 | Máxima |

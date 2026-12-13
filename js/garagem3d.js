@@ -202,7 +202,7 @@
     function definirModo(m) {
       if (!["pe", "fora", "dentro"].includes(m)) return;
       modo = m;
-      if (m === "dentro") { dentro.yaw = 0; dentro.pitch = -0.06; }
+      if (m === "dentro") { dentro.yaw = 0; dentro.pitch = cockpit?.inclinacaoOlhar || -0.21; }
       tAutoGiro = 0;
     }
 

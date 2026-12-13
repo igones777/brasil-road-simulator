@@ -469,7 +469,7 @@
       listaCromo.push(
         caixaGeo(0.14, 0.14, W + 0.02, L / 2 + 0.01, B + 0.12, 0),
         caixaGeo(0.14, 0.14, W + 0.02, -L / 2 - 0.01, B + 0.14, 0),
-        caixaGeo(L * 0.72, 0.025, W + 0.01, 0, p.capo - 0.12, 0)
+        ...[-1,1].map(l=>caixaGeo(L * 0.72, 0.025, .016, 0, p.capo - 0.12, l*(W/2-.003)))
       );
       listaEscuro.push(caixaGeo(0.1, 0.04, W + 0.03, L / 2 + 0.02, B + 0.12, 0), caixaGeo(0.1, 0.04, W + 0.03, -L / 2 - 0.02, B + 0.14, 0));
     } else {
@@ -682,7 +682,20 @@
     const proprio = (nome) => (op.proprios ? mat(nome).clone() : mat(nome));
     const pinturaMat = op.pinturaPropria ? matPintura(cor).clone() : matPintura(cor);
     const mats = { lanterna: proprio("lanterna"), re: proprio("re"), farol: proprio("farol"), setaE: proprio("seta"), setaD: proprio("seta") };
-    add(G.pintura, pinturaMat);
+    // O sólido do trânsito fecha a cabine na altura do capô. Remova só
+    // essa face na versão com bancos, preservando teto, capô e laterais.
+    if(op.jogador && !extra && !G.aberta){
+      const {position:pos,normal}=G.pintura.attributes,indices=[];
+      for(let i=0;i<pos.count;i+=3){
+        const x=(pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/3;
+        const y=(pos.getY(i)+pos.getY(i+1)+pos.getY(i+2))/3;
+        const linha=p.capo+(p.yVT-p.capo)*(x-p.xPB)/(p.xVT-p.xPB);
+        if(normal.getY(i)>.94 && x<p.xPB && x>p.xVT && Math.abs(y-linha)<.045)continue;
+        indices.push(i,i+1,i+2);
+      }
+      G.aberta=G.pintura.clone(); G.aberta.setIndex(indices);
+    }
+    add(op.jogador && G.aberta || G.pintura, pinturaMat);
     if (G.carga) add(G.carga, mat("bau"));
     add(G.vidro, mat("vidro"), false);
     add(G.escuro, mat("escuro"));

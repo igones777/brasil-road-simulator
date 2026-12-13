@@ -35,3 +35,8 @@ NOVIDADES NOS BAIRROS
   para visita. Os interiores usam dois modelos e pausam a simulação local.
 • A patrulha também pode iniciar perseguição ao presenciar excesso de
   mais de 40 km/h acima do limite. As viaturas podem cortar caminho.
+
+CÂMERA INTERNA
+Aperte 1 para ver a cabine. Na seleção inicial, procure a indicação
+Multimídia (GPS e câmera de ré) ou Rádio (mostrador decorativo e relógio).
+O minimapa continua disponível em todos os carros.

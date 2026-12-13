@@ -26,7 +26,7 @@
   // ---------- interior de cada carro ----------
   // painel/forro: cor; banco: [cor1, cor2, padrão]; volante: normal | fino | esportivo | onibus;
   // bancos: normal | concha | inteirico; quadro: normal | classico | esportivo | digital;
-  // friso: cor da faixa no painel ("pintura" = cor do carro); antigo: sem tela no painel (GPS de ventosa)
+  // friso: cor da faixa no painel ("pintura" = cor do carro); antigo: acabamentos de época
   const ESTILOS = {
     hatch:    { painel: 0x34373e, forro: 0x3b3e44, banco: ["#3a3d44", "#2b2d33", "listras"], volante: "normal", bancos: "normal", quadro: "normal" },
     quadrado: { painel: 0x2d2f33, forro: 0x50545c, banco: ["#4b5a73", "#36415a", "listras"], volante: "normal", bancos: "normal", quadro: "classico", friso: 0x6c7077, antigo: true },
@@ -75,12 +75,14 @@
     return t;
   }
 
+  const temMultimidia = modelo => ["hatch","sedan","cupe","super","turbojp","hothatch","picape",
+      "marea_turbo_1999","tempra_turbo_1995","kadett_gsi_1993","gol_gti_1993"].includes(modelo);
   function criar(veiculo, qualidade) {
     const p = veiculo.perfil, g = new T.Group();
     veiculo.grupo.add(g);
     // cabine avançada (perua): motorista sentado lá na frente, em cima da roda
-    const dx = Math.max(0, p.xPB - 1.0);
-    const olho = new T.Vector3(-0.24 + dx, p.olhoY || p.teto - 0.235, -0.37);
+    const dx = p.xPB - 0.86;
+    const olho = new T.Vector3(-0.40 + dx, Math.min(p.teto - 0.155, p.capo + 0.335), -0.37);
     const EST = ESTILOS[veiculo.modelo] || ESTILOS.hatch;
     const pintura = veiculo.grupo.children[0].material;
     const corDe = (c) => (c === "pintura" ? pintura.color.getHex() : c);
@@ -90,6 +92,9 @@
     const matBanco = new T.MeshStandardMaterial({ map: texB, roughness: EST.banco[2] === "liso" || EST.banco[2] === "gomos" ? 0.6 : 0.95 });
     const matVolante = new T.MeshStandardMaterial({ color: EST.corVolante || 0x18191c, roughness: 0.5 });
     const materiais = [matPainel, matForro, matBanco, matVolante, texB];
+    for(const material of [matVolante,matPainel,matForro,matBanco]){
+      material.emissive.copy(material.color);material.emissiveIntensity=.13;
+    }
     const resEsp = qualidade === "alto" ? 1 : qualidade === "baixo" ? 0.5 : 0.75;
 
     // ---------- painel, console, forros, bancos ----------
@@ -107,11 +112,6 @@
       materiais.push(mf);
       g.add(new T.Mesh(caixaGeo(0.02, 0.05, p.W - 0.5, p.xPB - 0.44, p.capo - 0.02, 0.12), mf));
     }
-    // carros antigos: rádio toca-fitas no console
-    if (EST.antigo) {
-      const radio = new T.Mesh(caixaGeo(0.03, 0.06, 0.2, p.xPB - 0.69, p.capo - 0.22, 0), mat("metalEscuro")); g.add(radio);
-      const visor = new T.Mesh(caixaGeo(0.005, 0.02, 0.1, p.xPB - 0.706, p.capo - 0.21, 0.02), new T.MeshBasicMaterial({ color: 0x6fe39a })); g.add(visor);
-    }
     g.add(new T.Mesh(fundir([
       caixaGeo(p.xPB - p.xVT, p.capo - 0.35, 0.05, (p.xPB + p.xVT) / 2, (p.capo + 0.35) / 2 + 0.03, p.W / 2 - 0.13),
       caixaGeo(p.xPB - p.xVT, p.capo - 0.35, 0.05, (p.xPB + p.xVT) / 2, (p.capo + 0.35) / 2 + 0.03, -p.W / 2 + 0.13),
@@ -119,8 +119,7 @@
       caixaGeo(0.5, 0.04, 0.12, p.xPB - 0.35, p.capo - 0.1, p.W / 2 - 0.2),        // apoio de braço da porta
       caixaGeo(0.5, 0.04, 0.12, p.xPB - 0.35, p.capo - 0.1, -p.W / 2 + 0.2),
     ]), matForro));
-    const x1 = p.xPB - 0.1, y1 = p.capo + 0.05, x2 = p.xVT, y2 = p.yVT + 0.05;
-    const acab = [caixaGeo(Math.hypot(x2 - x1, y2 - y1), 0.03, p.W - 0.2, (x1 + x2) / 2, (y1 + y2) / 2, 0, Math.atan2(y2 - y1, x2 - x1))];
+    const acab = [caixaGeo(.04,p.capo-.35,p.W-.25,p.xPB-.07,(p.capo+.35)/2,0)];
     let bancos, encostos, cabecas;
     if (EST.bancos === "inteirico") {
       // banco inteiriço na frente (de lado a lado), sem apoio de cabeça
@@ -154,11 +153,11 @@
     const mTapete = new T.MeshStandardMaterial({ color: EST.antigo ? new T.Color(EST.forro).multiplyScalar(0.45) : 0x1c1d20, roughness: 1 });
     materiais.push(mTapete);
     const tapetes = [];
-    for (const z of [-0.37, 0.37]) tapetes.push(caixaGeo(0.55, 0.012, 0.42, p.xPB - 0.98 + dx, 0.345, z));
+    for (const z of [-0.37, 0.37]) tapetes.push(caixaGeo(0.55, 0.012, 0.42, p.xPB - 0.98, 0.345, z));
     if (!doisLugares) for (const z of [-0.37, 0.37]) tapetes.push(caixaGeo(0.4, 0.012, 0.4, Math.max(p.xTT + 0.15, -1.3) + 0.42, 0.345, z));
     g.add(new T.Mesh(fundir(tapetes), mTapete));
     // portas por dentro: maçaneta cromada, alto-falante e manivela (antigos) ou botões do vidro elétrico
-    const zp = p.W / 2 - 0.16, xm = p.xPB - 0.62 + dx;
+    const zp = p.W / 2 - 0.16, xm = p.xPB - 0.62;
     const portaInt = [], cromoInt = [];
     for (const l of [-1, 1]) {
       cromoInt.push(caixaGeo(0.1, 0.025, 0.02, xm - 0.05, p.capo - 0.02, l * zp));                       // maçaneta
@@ -199,7 +198,7 @@
 
     // ---------- volante ----------
     const montagem = new T.Group();
-    montagem.position.set(p.xPB - 0.64, p.capo - 0.05, -0.37);
+    montagem.position.set(p.xPB - 0.64, p.capo - 0.085, -0.37);
     montagem.rotation.z = EST.volante === "onibus" ? -0.95 : EST.volante === "fino" ? -0.3 : -0.42;   // na perua o volante é quase deitado
     const eixo = new T.Group(); eixo.rotation.y = PI / 2; montagem.add(eixo);
     const giro = new T.Group(); eixo.add(giro);
@@ -210,9 +209,13 @@
     const raios = V === "fino" || V === "onibus"
       ? [caixaGeo(raioV * 2 - 0.02, 0.012, 0.01, 0, 0, 0)]                                                         // dois raios finos, retos
       : [caixaGeo(raioV - 0.02, 0.04, 0.02, raioV / 2, -0.01, 0), caixaGeo(raioV - 0.02, 0.04, 0.02, -raioV / 2, -0.01, 0), caixaGeo(0.04, raioV - 0.02, 0.02, 0, -raioV / 2, 0)];
-    giro.add(new T.Mesh(fundir(raios), V === "esportivo" ? mat("aro") : V === "fino" || V === "onibus" ? mat("cromado") : matVolante));
+    giro.add(new T.Mesh(fundir(raios), V === "esportivo" ? mat("metal") : V === "fino" || V === "onibus" ? mat("cromado") : matVolante));
     const cubo = new T.Mesh(new T.CylinderGeometry(V === "fino" ? 0.045 : 0.06, V === "fino" ? 0.05 : 0.065, 0.05, 20), V === "fino" ? matVolante : mat("metalEscuro"));
     cubo.rotation.x = PI / 2; giro.add(cubo);
+    const emblema=new T.Mesh(new T.CylinderGeometry(.025,.025,.005,24),mat("cromado"));
+    emblema.rotation.x=PI/2;emblema.position.z=-.027;giro.add(emblema);
+    const detalhe=new T.Mesh(new T.CylinderGeometry(.020,.020,.005,24),matVolante);
+    detalhe.rotation.x=PI/2;detalhe.position.z=-.03;giro.add(detalhe);
     const marca = new T.Mesh(new T.BoxGeometry(0.03, 0.025, 0.03), new T.MeshBasicMaterial({ color: V === "esportivo" ? 0xe01818 : 0xffc400 }));
     marca.position.set(0, raioV, 0.015); giro.add(marca);
     if (V === "fino" || V === "onibus") marca.visible = false;
@@ -263,7 +266,7 @@
     }
 
     // ---------- câmbio e freio de mão ----------
-    const base = new T.Group(); base.position.set(p.xPB - 0.78, p.capo - 0.22, 0); g.add(base);
+    const base = new T.Group(); base.position.set(p.xPB - 0.802, p.capo - 0.292, 0); g.add(base);
     const coifa = new T.Mesh(new T.CylinderGeometry(0.05, 0.08, 0.08, 12), mat("borracha")); base.add(coifa);
     const alavanca = new T.Group(); base.add(alavanca);
     const vara = new T.Mesh(new T.CylinderGeometry(0.012, 0.015, 0.22, 8), mat("cromado")); vara.position.y = 0.11; alavanca.add(vara);
@@ -308,30 +311,80 @@
       veiculo.grupo.add(cam);
       espelhos.push({ rt, malha, cam });
     }
-    espelho(0.28, 0.08, new T.Vector3(p.xTF - 0.08, p.teto - 0.1, 0), new T.Vector3(-0.8, p.teto - 0.18, 0), PI / 2, 28, 512, 146);
+    espelho(0.28, 0.08, new T.Vector3(Math.max(olho.x+.52,p.xTF - 0.08), Math.min(p.teto - 0.085,olho.y+.15), 0), new T.Vector3(-0.8, p.teto - 0.18, 0), PI / 2, 28, 512, 146);
     espelho(0.2, 0.13, new T.Vector3(p.xPB - 0.12, p.capo + 0.09, -p.W / 2 - 0.08), new T.Vector3(p.xPB - 0.2, p.capo + 0.09, -p.W / 2 - 0.12), PI / 2 - 0.16, 36, 256, 166);
     espelho(0.2, 0.13, new T.Vector3(p.xPB - 0.12, p.capo + 0.09, p.W / 2 + 0.08), new T.Vector3(p.xPB - 0.2, p.capo + 0.09, p.W / 2 + 0.12), PI / 2 + 0.16, 36, 256, 166);
 
-    // ---------- tela central: GPS (ou câmera de ré quando engata R) ----------
-    const cvGps = document.createElement("canvas");
-    cvGps.width = 400; cvGps.height = 250;
-    const texGps = new T.CanvasTexture(cvGps);
-    texGps.colorSpace = T.SRGBColorSpace;
-    const rtRe = new T.WebGLRenderTarget(320, 200);
-    const camRe = new T.PerspectiveCamera(75, 320 / 200, 0.1, 80);
-    camRe.rotation.order = "YXZ"; camRe.position.set(-p.L / 2 - 0.05, p.mala - 0.1, 0); camRe.rotation.y = PI / 2; camRe.rotation.x = -0.45;
-    veiculo.grupo.add(camRe);
-    const matTela = new T.MeshBasicMaterial({ map: texGps, toneMapped: false });
-    const tela = new T.Mesh(new T.PlaneGeometry(0.2, 0.125), matTela);
-    if (EST.antigo) {
-      tela.scale.setScalar(0.75);
-      tela.position.set(p.xPB - 0.27, p.capo + 0.2, 0.08);
-      const suporte = new T.Mesh(fundir([caixaGeo(0.04, 0.09, 0.02, p.xPB - 0.24, p.capo + 0.12, 0.08), caixaGeo(0.03, 0.1, 0.17, p.xPB - 0.26, p.capo + 0.2, 0.08)]), mat("metalEscuro"));
-      g.add(suporte);
-    } else tela.position.set(p.xPB - 0.36, p.capo - 0.04, 0.0);
-    tela.lookAt(olho);
-    g.add(tela);
-
+    // Console DIN ou central de navegação, voltados para o motorista.
+    const multimidia = temMultimidia(veiculo.modelo);
+    const analogico = !multimidia && V==="fino";
+    const corLuz = analogico ? "#ffcb71" : V==="esportivo" ? "#ff684b" : "#72ebd4";
+    const cvGps=document.createElement("canvas");
+    cvGps.width=400; cvGps.height=multimidia?250:128;
+    const texGps=new T.CanvasTexture(cvGps);
+    texGps.colorSpace=T.SRGBColorSpace;
+    const rtRe=multimidia ? new T.WebGLRenderTarget(400,250) : null;
+    const camRe=multimidia ? new T.PerspectiveCamera(75,1.6,.1,80) : null;
+    if(camRe){
+      camRe.rotation.order="YXZ";camRe.position.set(-p.L/2-.05,p.mala-.1,0);
+      camRe.rotation.y=PI/2;camRe.rotation.x=-.45;veiculo.grupo.add(camRe);
+    }
+    const consoleCentral=new T.Group();
+    consoleCentral.position.set(p.xPB-.55,p.capo-.018,.047);
+    consoleCentral.rotation.order="YXZ";
+    consoleCentral.rotation.set(-.20,-PI/2-.23,0);
+    g.add(consoleCentral);
+    const preto=mat("metalEscuro"), prata=mat("cromado");
+    const led=new T.MeshBasicMaterial({color:corLuz,toneMapped:false});
+    materiais.push(led);
+    const caixa=(w,h,d,x,y,z,m)=>{
+      const obj=new T.Mesh(new T.BoxGeometry(w,h,d),m);
+      obj.position.set(x,y,z);consoleCentral.add(obj);return obj;
+    };
+    caixa(.303,.31,.108,0,-.052,-.053,preto);
+    caixa(.288,.003,.003,0,.098,.003,prata);
+    const matTela=new T.MeshBasicMaterial({map:texGps,toneMapped:false});
+    const tela=new T.Mesh(new T.PlaneGeometry(multimidia ? .263:.194,multimidia ? .164:.062),matTela);
+    tela.position.set(0,multimidia ? .002:-.002,.004);
+    consoleCentral.add(tela);
+    const seletorConsole=(x,y,r)=>{
+      const aro=new T.Mesh(new T.CylinderGeometry(r,r,.021,24),prata);
+      aro.rotation.x=PI/2;aro.position.set(x,y,.012);consoleCentral.add(aro);
+      const miolo=new T.Mesh(new T.CylinderGeometry(r*.87,r*.87,.022,24),matVolante);
+      miolo.rotation.x=PI/2;miolo.position.set(x,y,.015);consoleCentral.add(miolo);
+      caixa(.0025,r*.45,.002,x,y+r*.5,.027,led);
+    };
+    if(!multimidia){
+      for(const sinal of [-1,1])seletorConsole(.122*sinal,0,.019);
+      caixa(.15,.012,.005,0,-.051,.004,mat("borracha"));
+      for(let k=-2;k<=2;k++)caixa(.022,.01,.006,k*.028,-.071,.005,prata);
+    }
+    for(const x of [-.088,0,.088])seletorConsole(x,-.133,.027);
+    // Defletores horizontais e acabamento do porta-luvas.
+    const aletas=[];
+    for(const z of [.39,-.635]){
+      const w=z>0?.26:.086;
+      for(let i=0;i<5;i++)aletas.push(caixaGeo(.014,.007,w,p.xPB-.473,p.capo+.035+i*.011,z));
+    }
+    if(!multimidia)for(let i=0;i<5;i++)caixa(.248,.006,.009,0,.044+i*.01,.007,mat("volante"));
+    g.add(new T.Mesh(fundir(aletas),mat("borracha")));
+    const desenho=cvGps.getContext("2d");
+    desenho.fillStyle="#091820";desenho.fillRect(0,0,400,250);
+    desenho.textAlign="center";desenho.fillStyle=corLuz;desenho.font="bold 34px sans-serif";
+    desenho.fillText("BRASIL ROAD",200,126);
+    let horaRadio="";
+    function radio(hora){
+      if(multimidia || horaRadio===hora)return;
+      horaRadio=hora;
+      desenho.fillStyle="#0c1214";desenho.fillRect(0,0,400,128);
+      desenho.fillStyle=corLuz;
+      desenho.font="bold 38px monospace";
+      desenho.fillText(analogico?"FM  98.5":"STEREO FM",118,49);
+      desenho.fillText(hora,320,49);
+      for(let i=0;i<=40;i++)desenho.fillRect(20+i*9,72,3,i%5?10:23);
+      desenho.fillStyle="#ff6746";desenho.fillRect(203,62,5,48);
+      texGps.needsUpdate=true;
+    }
     let tLimp = 0, chave = "";
 
     // Desenha o quadro de instrumentos
@@ -453,21 +506,28 @@
       const ang = -1.55 * (0.5 - 0.5 * Math.cos(tLimp * 2 * PI));
       if (!freq && Math.abs(ang) < 0.03) tLimp = 0;
       limpadores.forEach((b) => (b.rotation.y = !freq && Math.abs(ang) < 0.03 ? 0 : ang));
+      radio(est.hora || "00:00");
       desenharQuadro(c, est);
     }
 
     function mostrarTela(re) {
-      const mapa = re ? rtRe.texture : texGps;
+      const mapa = re && multimidia ? rtRe.texture : texGps;
       if (matTela.map !== mapa) { matTela.map = mapa; matTela.needsUpdate = true; }
     }
 
-    function descartar() { espelhos.forEach((e) => e.rt.dispose()); rtRe.dispose(); texQuadro.dispose(); texGps.dispose(); }
+    function descartar() { espelhos.forEach((e) => e.rt.dispose()); rtRe?.dispose(); texQuadro.dispose(); texGps.dispose(); }
 
     function definirMotorista(vis) { bracos.forEach((b) => { b.mao.visible = b.ante.visible = b.braco.visible = !!vis; }); }
-    function definirCor(hex) { if (EST.painel === "pintura") matPainel.color.set(hex); }
+    function definirCor(hex) { if (EST.painel === "pintura") {matPainel.color.set(hex);matPainel.emissive.copy(matPainel.color);} }
 
-    const descartarTudo = () => { descartar(); materiais.forEach((m) => m.dispose()); };
-    return { grupo: g, olho, espelhos, rtRe, camRe, tela, cvGps, texGps, atualizar, mostrarTela, definirMotorista, definirCor, limpadores, descartar: descartarTudo, estilo: EST };
+    const descartarTudo = () => {
+      descartar(); materiais.forEach(m=>m.dispose());
+      // As peças de cabine são locais. Os materiais compartilhados ficam no catálogo.
+      g.traverse(o=>{o.geometry?.dispose();});
+      matTela.dispose(); quadro.material.dispose();
+      espelhos.forEach(e=>e.malha.material.dispose());
+    };
+    return { multimidia, inclinacaoOlhar:-.205, grupo: g, olho, espelhos, rtRe, camRe, tela, cvGps, texGps, atualizar, mostrarTela, definirMotorista, definirCor, limpadores, descartar: descartarTudo, estilo: EST };
   }
 
   // =====================================================================
@@ -588,5 +648,5 @@
     return { grupo: g, olho, espelhos, rtRe, camRe, tela, cvGps, texGps, atualizar, mostrarTela, limpadores: [], descartar, moto: true, inclinacaoOlhar: esportiva ? -0.47 : -0.34 };
   }
 
-  global.Cockpit = { criar, criarMoto, escalas };
+  global.Cockpit = { temMultimidia, criar, criarMoto, escalas };
 })(window);

@@ -1005,21 +1005,21 @@
       const interna = modo === "interna";
       const portaAberta = !!(jogador && jogador.porta && jogador.porta.aberta > 0.05);
       // por fora o carro mostra o interior escuro atrás dos vidros (se a porta abre, mostra a cabine detalhada)
-      cockpit.grupo.visible = cockpit.moto || interna || portaAberta;
+      cockpit.grupo.visible = cockpit.moto || interna || portaAberta || modo === "perto" || /^pe/.test(modo);
       if (cockpit.definirMotorista) cockpit.definirMotorista(!/^pe[0-2]$/.test(modo));
-      if (jogador && jogador.interior) jogador.interior.visible = !interna && !portaAberta;
+      if (jogador && jogador.interior) jogador.interior.visible = !cockpit.grupo.visible;
       if (interna) {
         // um retrovisor por quadro (economiza processamento)
         cockpit.espelhos.forEach((e) => (e.malha.visible = false));
         cockpit.tela.visible = false;
         const e = cockpit.espelhos[quadro % cockpit.espelhos.length];
         if (e) { renderer.setRenderTarget(e.rt); renderer.render(scene, e.cam); }
-        if (carro.marcha === "R" && !cockpit.moto && quadro % 2 === 0) { renderer.setRenderTarget(cockpit.rtRe); renderer.render(scene, cockpit.camRe); }
+        if (carro.marcha === "R" && cockpit.multimidia && (quadro % 2 === 0 || cockpit.tela.material.map !== cockpit.rtRe.texture)) { renderer.setRenderTarget(cockpit.rtRe); renderer.render(scene, cockpit.camRe); }
         cockpit.espelhos.forEach((e2) => (e2.malha.visible = true));
         cockpit.tela.visible = true;
         renderer.setRenderTarget(null);
       }
-      cockpit.mostrarTela(carro.marcha === "R");
+      cockpit.mostrarTela(interna && carro.marcha === "R");
       renderer.render(scene, cam);
     }
 
