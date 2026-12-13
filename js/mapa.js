@@ -227,7 +227,7 @@
       const off = e.hw + 14;
       const cx = p.x + p.nx * off * lado, cz = p.z + p.nz * off * lado;
       const ang = Math.atan2(p.tz, p.tx);
-      const posto = { cidade: c, nome: "Posto " + c.nome, x: cx, z: cz, ang, comp: 40, larg: 22, e, s, lado };
+      const posto = { cidade: c, nome: "Ipiranga · " + c.nome, x: cx, z: cz, ang, comp: 40, larg: 22, e, s, lado };
       M.postos.push(posto);
       reservar(cx, cz, 30);
       // bombas (ilhas) e loja: obstáculos
@@ -700,7 +700,7 @@
     // Distâncias ao início da avenida. A fachada olha para o passeio.
     function filial(cidade,marca,nome,cat,s,lado,fundo){
       const rua=M.ruas.find(r=>r.cidade===cidade && r.acessoRodovia);
-      const id=(cat==="banco" || marca==="construtor" || marca==="paguemenos")?marca+"_"+cidade.id:marca;
+      const id=(cat==="banco" || ["construtor","paguemenos","variedade","crocase"].includes(marca))?marca+"_"+cidade.id:marca;
       const ang=Math.atan2(rua.tz,rua.tx)+(lado>0?Math.PI:0);
       const rx=rua.nx*lado, rz=rua.nz*lado;
       const ponto=(d,u=0)=>({x:rua.x0+rua.tx*s+rx*d+Math.cos(ang)*u,
@@ -733,6 +733,15 @@
       filial(cidade,"paguemenos","Supermercados Pague Menos","mercado",Math.abs(p),-1,"#ee710f");
     }
     filial(avenida.cidade,"buena","Buena Gente","mercado",108,1,"#e9cfaf");
+    for(const cidade of M.cidades){
+      const [v,k]={an:[305,363],co:[234,307],pa:[106,232],ca:[194,242],ho:[234,307],ja:[188,232]}[cidade.id];
+      filial(cidade,"variedade","Shopping da Variedade","loja",v,-1,"#29345b");
+      filial(cidade,"crocase","Crocase · Cases e Acessórios","loja",k,1,"#13161b");
+    }
+    filial(M.porId.co,"marson_co","Marson · Casa & Construção","loja",151,-1,"#eddfba");
+    filial(M.porId.an,"marson_an","Marson · Casa & Construção","loja",475,-1,"#782632");
+    filial(M.porId.co,"cinemania","Cine Mania","loja",208,1,"#f58a32");
+    filial(M.porId.ho,"veiling","Veiling Holambra","loja",194,-1,"#c6b599");
     const estacionamentos=Object.values(M.comercios).filter(l=>l.vitrine);
     // ---------- pontos para saber onde o carro está ----------
     M.ondeEsta = function (x, z) {

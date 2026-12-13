@@ -119,7 +119,22 @@
           }
           continue;
         }
-        if(a.loja==="construtor"){
+        if(a.loja==="cinemania"){
+          for(const z of [0,1.45,2.9]){
+            movel(k*2.9,.45,z,2.7,.58,.85,0x951829);
+            caixa(sala,k*2.9,1,z+.34,2.7,.79,.22,0x70223c);
+          }
+          continue;
+        }
+        if(a.loja==="veiling"){
+          movel(k*3.5,.42,0,1.5,.84,5,0x78482b);
+          for(let j=0;j<16;j++){
+            caixa(sala,k*3.5,1.16,j*.3-2.2,1,.7,.28,0x337036);
+            caixa(sala,k*3.5,1.5+.17*Math.cos(j),j*.3-2.2,.8,.32,.3,[0xe95c80,0xffdd41,0xdee9ff][j%3]);
+          }
+          continue;
+        }
+        if(a.loja==="construtor" || a.loja?.startsWith("marson")){
           movel(k*3.7,.16,0,1.6,.32,5,0x123878);
           for(const z of [-1.65,0,1.65]){
             caixa(sala,k*3.7,.79,z,.16,1,.18,0x34343a);
@@ -128,7 +143,7 @@
           }
           continue;
         }
-        if(["farmalar","buena","paguemenos"].includes(a.loja)){
+        if(["farmalar","buena","paguemenos","crocase","variedade"].includes(a.loja)){
           movel(k*4,1.18,0,1,2.36,5,0xf4eddc);
           for(let i=0;i<5;i++){
             caixa(sala,k*3.46,.19+i*.44,0,.52,.05,5,0x294982);

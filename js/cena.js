@@ -51,7 +51,7 @@
       partes.get(c).push(caixaGeo(a,b,d,x,y,z,r));
     }
     function painel(x,y,z,a,b,desenhar){
-      const map=texturaCanvas(1536,Math.round(1536*b/a),desenhar);
+      const map=a<2?texturaCanvas(384,Math.round(384*b/a),(ctx,w,h)=>{ctx.scale(.25,.25);desenhar(ctx,w*4,h*4)}):texturaCanvas(1536,Math.round(1536*b/a),desenhar);
       const o=new T.Mesh(new T.PlaneGeometry(a,b),new T.MeshBasicMaterial({map,toneMapped:false}));
       o.position.set(x,y,z);g.add(o);
     }
@@ -86,14 +86,31 @@
           for(const u of [1.25,3.45,5.49])p(inox,k*u,1.86,4.55,.075,3.65,.09);
           p(inox,k*.13,1.5,4.56,.055,.72,.06);
           for(const u of [2.42,4.38]){
-            if(l.cat==="mercado"){
+            if(l.marca==="veiling"){
+              p(0x88502e,k*u,.42,3.69,1.8,.58,.82);
+              for(let i=0;i<9;i++){
+                const x=k*u+(i-4)*.19,y=1.34+.36*Math.sin(i*4);
+                p(0x377533,x,.9,3.75,.18,.94,.45);
+                p([0xf83d79,0xffbb27,0xd573fb][i%3],x,y,3.83,.24,.23,.35);
+              }
+              continue;
+            }
+            if(l.marca==="cinemania"){
+              painel(k*u,1.89,3.96,1.55,2.58,(c,w,h)=>{
+                c.fillStyle=k<0?"#102436":"#6f2035";c.fillRect(0,0,w,h);
+                c.fillStyle=u<3?"#f7b447":"#4bc1cd";c.beginPath();c.arc(w/2,635,410,0,Math.PI*2);c.fill();
+                c.fillStyle="#fff";c.font="bold 155px Arial";c.textAlign="center";c.fillText((k<0?["NA ESTRADA","HORIZONTE"]:["ÚLTIMA VOLTA","SOL DO SUL"])[u<3?0:1],w/2,1560);
+              });
+              continue;
+            }
+            if(["crocase","variedade"].includes(l.marca)||l.cat==="mercado"){
               for(let i=0;i<4;i++){
                 p(inox,k*u,.4+i*.54,3.6,1.91,.07,.6);
                 for(let j=0;j<6;j++)p([0xfbde58,0xd94129,0x41a861,0xfff8de][(i+j)%4],k*u-.75+j*.3,.65+i*.54,3.7,.26,.4,.26);
               }
               continue;
             }
-            if(l.marca==="construtor"){
+            if(l.marca==="construtor" || l.marca.startsWith("marson")){
               p(0x17396a,k*u,.28,3.65,1.68,.5,.8);
               p(0xffca22,k*u,1.13,3.63,1.05,.83,.78,k*.32);
               p(0x262833,k*u,.66,3.6,.18,.56,.18);
@@ -113,12 +130,39 @@
         p(l.marca==="buena"?0x493c36:inox,0,3.69,5.31,12.3,.26,1.8);
         for(const k of [-1,1])p(inox,k*5.76,1.84,5.89,.13,3.65,.13);
       }
+      if(l.marca==="marson_an")for(let j=-5;j<=5;j++){
+        p(inox,j,h+.42,4.41,.04,.86,.04);
+        p(j%2?0xffcf19:0xc92427,j+.24,h+.61,4.41,.48,.42,.038,.09);
+      }
+      if(l.marca==="variedade")for(let i=0;i<=22;i++){
+        const a=i*Math.PI/22;
+        p(i%2?0xffcc15:0xe91e21,2.5*Math.cos(a),.4+3.24*Math.sin(a),4.89,.46,.48,.46,a);
+      }
+      if(l.marca==="crocase")p(0x18f537,0,.26,4.6,11.2,.19,.12);
+      if(l.marca==="veiling")p(0x694023,0,3.72,5.05,12,.28,1.2);
       painel(0,ws?5.16:(h+3.76)/2,ws?4.56:5.07,12,ws?1.45:h-3.76,(c,W,H)=>{
         c.fillStyle=l.fundo;c.fillRect(0,0,W,H);
         function txt(t,x,y,s){c.font="italic 900 "+s+"px Arial";c.textAlign="center";c.fillStyle="white";c.fillText(t,x,y);}
         if(ws){
           txt("WS",242,152,180);txt("Troca de Óleo",777,81,72);txt("e Lubrificantes",777,151,65);
           txt("Nacionais e",1310,81,43);txt("Importados",1310,137,43);
+        }else if(l.marca.startsWith("marson")){
+          const clara=l.marca==="marson_co";
+          c.fillStyle=clara?"#c32026":"#542435";c.fillRect(0,35,W,H-70);
+          c.fillStyle="#fff7da";c.fillRect(116,63,245,252);
+          c.fillStyle="#c31c29";c.font="900 220px Arial";c.fillText("M",145,267);
+          txt("MARSON",942,214,188);txt("Casa & Construção",942,304,68);
+        }else if(l.marca==="cinemania"){
+          c.fillStyle="#dd6726";for(let x=0;x<W;x+=23)c.fillRect(x,0,4,H);
+          c.fillStyle="#262536";c.fillRect(268,39,1000,H-78);
+          txt("★ CINE MANIA ★",768,247,104);
+        }else if(l.marca==="veiling"){
+          c.fillStyle="#57351f";c.font="bold 152px Arial";c.textAlign="center";c.fillText("Veiling Holambra",768,241);
+        }else if(l.marca==="crocase"){
+          txt("cro",537,209,218);c.fillStyle="#21ef32";c.fillText("case",934,209);
+          txt("CASES E ACESSÓRIOS",768,313,68);
+        }else if(l.marca==="variedade"){
+          txt("SHOPPING",768,174,166);c.fillStyle="#ffdf60";c.font="bold 109px Arial";c.fillText("DA VARIEDADE",768,312);
         }else if(l.marca==="construtor"){
           c.fillStyle="#082e62";c.fillRect(0,55,W,H-110);
           txt("ALUGUEL DE EQUIPAMENTOS",403,220,45);
@@ -568,7 +612,7 @@
     const moinhos = [];
     const agencias=new Map();
     for (const em of M.empresas) {
-      if(em.vitrine && (em.cat==="banco" || ["paguemenos","construtor"].includes(em.marca))){
+      if(em.vitrine && (em.cat==="banco" || ["paguemenos","construtor","variedade","crocase"].includes(em.marca))){
         if(!agencias.has(em.marca))agencias.set(em.marca,criarVitrine(em));
         const g=agencias.get(em.marca).clone();g.position.set(em.x,0,em.z);g.rotation.y=-em.ang;mundo.add(g);continue;
       }
@@ -708,9 +752,9 @@
 
     // ---------- postos ----------
     const precoTex = texPlaca(256, 384, (g, w, h) => {
-      g.fillStyle = "#0b6b3a"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#074690"; g.fillRect(0, 0, w, h);
       g.fillStyle = "#ffd200"; g.fillRect(0, 0, w, 90);
-      g.fillStyle = "#0b6b3a"; g.font = "bold 50px Arial"; g.textAlign = "center"; g.fillText("POSTO", w / 2, 48);
+      g.fillStyle = "#074690"; g.font = "bold 50px Arial"; g.textAlign = "center"; g.fillText("Ipiranga", w / 2, 62);
       const pr = Precos.lista();
       pr.forEach((p, i) => {
         g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "bold 30px Arial"; g.fillText(p.nome.toUpperCase(), 14, 135 + i * 85);
@@ -720,15 +764,21 @@
     for (const p of M.postos) {
       const g = new T.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = -p.ang;
       const teto = new T.Mesh(new T.BoxGeometry(26, 0.6, 12), new T.MeshStandardMaterial({ color: 0xf4f4f4 })); teto.position.y = 5.4; teto.castShadow = true; g.add(teto);
-      const faixa = new T.Mesh(new T.BoxGeometry(26.1, 0.35, 12.1), new T.MeshStandardMaterial({ color: 0x0b6b3a })); faixa.position.y = 5.4; g.add(faixa);
-      const amarelo = new T.Mesh(new T.BoxGeometry(26.12, 0.1, 12.12), new T.MeshStandardMaterial({ color: 0xffd200 })); amarelo.position.y = 5.65; g.add(amarelo);
+      const faixa = new T.Mesh(new T.BoxGeometry(26.1, 0.35, 12.1), new T.MeshStandardMaterial({ color: 0x074690 })); faixa.position.y = 5.4; g.add(faixa);
+      const amarelo = new T.Mesh(new T.BoxGeometry(26.12, 0.93, 12.12), new T.MeshStandardMaterial({ color: 0xffd200 })); amarelo.position.y = 5.92; g.add(amarelo);
+      const friso=new T.Mesh(new T.BoxGeometry(26.14,.09,12.14),new T.MeshStandardMaterial({color:0xef4525}));
+      friso.position.y=5.49;g.add(friso);
+      for(const lado of [-1,1]){
+        const logo=new T.Mesh(new T.PlaneGeometry(5,.83),new T.MeshBasicMaterial({map:texTexto("Ipiranga","#074690","#ffd200",768,128,113)}));
+        logo.position.set(0,5.96,lado*6.08);logo.rotation.y=lado<0?PI:0;g.add(logo);
+      }
       for (const x of [-11, 11]) for (const z of [-4.5, 4.5]) { const c = new T.Mesh(new T.BoxGeometry(0.4, 5.2, 0.4), mat("metal")); c.position.set(x, 2.6, z * p.lado); g.add(c); }
       const luz = new T.Mesh(new T.BoxGeometry(22, 0.05, 9), mat("lampada").clone()); luz.position.y = 5.08; g.add(luz); p.luzMat = luz.material;
       for (const b of p.bombas) {
         const bomba = new T.Group();
         const corpo = new T.Mesh(new T.BoxGeometry(1.2, 1.7, 0.8), new T.MeshStandardMaterial({ color: 0xdedede })); corpo.position.y = 0.95; bomba.add(corpo);
         const ilha = new T.Mesh(new T.BoxGeometry(4.2, 0.2, 1.4), mat("concreto")); ilha.position.y = 0.1; bomba.add(ilha);
-        const visor = new T.Mesh(new T.BoxGeometry(1.22, 0.4, 0.5), new T.MeshStandardMaterial({ color: 0x0b6b3a, emissive: 0x0b6b3a, emissiveIntensity: 0.5 })); visor.position.y = 1.5; bomba.add(visor);
+        const visor = new T.Mesh(new T.BoxGeometry(1.22, 0.4, 0.5), new T.MeshStandardMaterial({ color: 0x074690, emissive: 0x074690, emissiveIntensity: 0.5 })); visor.position.y = 1.5; bomba.add(visor);
         bomba.position.set(b.x, 0, b.z); bomba.rotation.y = -b.ang + PI / 2; mundo.add(bomba);
       }
       const lj = p.loja;

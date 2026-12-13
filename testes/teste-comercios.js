@@ -44,3 +44,12 @@ for(const c of m.cidades)for(const marca of ["construtor","paguemenos"])assert.e
 assert.equal(m.empresas.filter(e=>e.marca==="buena").length,1);
 assert.equal(m.comercios.buena.cidade.id,"an");
 assert(m.comercios.paguemenos_an.s-m.comercios.buena.s>350);
+for(const cidade of m.cidades){
+  assert(m.postos.some(p=>p.cidade===cidade && p.nome.startsWith("Ipiranga")));
+  for(const marca of ["variedade","crocase"])assert.equal(m.comercios[marca+"_"+cidade.id].cidade,cidade);
+}
+assert(m.postos.every(p=>p.nome.startsWith("Ipiranga")));
+for(const [id,cidade] of Object.entries({marson_co:"co",marson_an:"an",cinemania:"co",veiling:"ho"})){
+  assert.equal(m.comercios[id].cidade.id,cidade);
+  assert.equal(m.empresas.filter(e=>e.marca===id).length,1);
+}
