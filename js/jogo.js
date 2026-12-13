@@ -542,9 +542,9 @@
     const pos = GPS.posicaoNaRede(M, carro.x, carro.z, carro.ang);
     if(destino.comercio){
       const l=M.comercios[destino.comercio], r=l.rua;
-      const {lx,lz}=Fisica.paraLocal(carro.x,carro.z,{x:r.x0,z:r.z0,ang:M.dismarlub.ang});
+      const {lx,lz}=Fisica.paraLocal(carro.x,carro.z,{x:r.x0,z:r.z0,ang:Math.atan2(r.tz,r.tx)});
       if(pos?.cidade===l.cidade || (lx>=-8 && lx<=r.L+15 && Math.abs(lz)<32)){
-        const dist=Math.abs(l.s-lx)+Math.abs(lz-(l.vitrine?l.lado*11.6:-17));
+        const dist=Math.abs(l.s-lx)+Math.abs(lz-((l.box.x-r.x0)*r.nx+(l.box.z-r.z0)*r.nz));
         rota={passos:[],pontos:[M.pontoEm(r,Math.max(0,Math.min(lx,r.L))),M.pontoEm(r,l.s),l.box],total:dist,tempo:dist/9};
         progresso={loja:true,falta:dist,ateManobra:dist,chegando:true,idx:0};
         return;
@@ -593,6 +593,8 @@
   function falar(t) { if (t && t !== ultimaFala || performance.now() - avisoFala > 8000) { ultimaFala = t; avisoFala = performance.now(); GPS.falar(t, cfg.op.vozGps && !modoTeste); } }
 
   function abrirGps() {
+    const locais=Object.values(M.comercios).filter(l=>l.marca);
+    const itemLocal=l=>'<div class="item"><div class="txt"><b>'+l.nome+'</b><br><small>'+l.rua.nome+'</small></div><button class="botao sec" data-acao="irLoja" data-x="'+l.id+'">Ir</button></div>';
     const cid = M.cidades.map((c) => {
       const d = M.distCid;
       return '<div class="item"><div class="txt"><b>' + c.nome + "</b><br><small>Centro (rotatória)</small></div><button class=\"botao\" data-acao=\"irCidade\" data-x=\"" + c.id + "\">Ir</button></div>";
@@ -602,6 +604,8 @@
     abrirPainel("GPS — escolher destino", (destino ? '<div class="item"><div class="txt">Destino atual: <b>' + destino.nome + '</b></div><button class="botao sec" data-acao="limparGps">Cancelar rota</button></div>' : "") +
       '<div class="item"><div class="txt"><b>🛢️ Dismarlub · Troca de óleo</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irOleo">Ir</button></div>'+
       [M.comercios.farmalar,M.comercios.bras].map(l=>'<div class="item"><div class="txt"><b>'+(l.id==="bras"?"👕 ":"💊 ")+l.nome+'</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irLoja" data-x="'+l.id+'">Ir</button></div>').join("")+
+      locais.filter(l=>l.cat!=="banco").map(itemLocal).join("")+
+      '<details><summary class="botao sec">Bancos · Itaú e Nubank</summary>'+locais.filter(l=>l.cat==="banco").map(itemLocal).join("")+'</details>'+
       "<h2>Cidades</h2><div class=\"lista\">" + cid + "</div><h2>Postos</h2><div class=\"lista\">" + postos + "</div><h2>Hotéis</h2><div class=\"lista\">" + hoteis + "</div>");
   }
   ACOES_PAINEL.irOleo=()=>ACOES_PAINEL.irLoja("dismarlub");
@@ -1183,12 +1187,21 @@
     avisar(T("🚶 Você saiu. {peFrente}{peEsq}{peTras}{peDir} andam (o mouse gira a câmera), {correr} corre, {pular} pula, {camera} troca a visão, {sair} entra de novo"), "ok", "ape", 300);
   }
   function mostrarInteracao(t) { interacaoTxt = t; }
-  const noBox=()=>!ape && !manobra && Fisica.pontoNaCaixa(carro.x,carro.z,M.dismarlub.box);
-  const precoOleo=()=>Fisica.ehMoto(carro.modeloId)?55:Fisica.ficha(carro).capacidade?390:159;
+  function noBox(){
+    if(ape || manobra)return null;
+    if(Fisica.pontoNaCaixa(carro.x,carro.z,M.dismarlub.box))return M.dismarlub;
+    const ws=M.comercios.ws;
+    return ws.baias.some(b=>Fisica.pontoNaCaixa(carro.x,carro.z,b))?ws:null;
+  }
+  function precoOleo(){
+    const moto=Fisica.ehMoto(carro.modeloId), pesado=Fisica.ficha(carro).capacidade;
+    if(noBox()===M.comercios.ws)return moto?49:pesado?405:149;
+    return moto?55:pesado?390:159;
+  }
   function abrirOleo(){
     if(Math.abs(carro.v)>.1 || carro.motorLigado)return avisar(T("Pare e desligue o motor ({ignicao})."),"erro");
     const restante=Math.ceil(((J.vida.oleo?.[carro.modeloId]||0)-carro.odometro)*M.ESCALA/1000);
-    abrirPainel(M.dismarlub.nome,'<h2>'+Fisica.ficha(carro).nome+'</h2><p>Óleo e filtro · 5% de economia de combustível por 5.000 km no jogo.</p>'+
+    abrirPainel(noBox().nome,'<h2>'+Fisica.ficha(carro).nome+'</h2><p>Óleo e filtro · 5% de economia de combustível por 5.000 km no jogo.</p>'+
       (restante>0?'<p>Troca em dia. Restam '+restante+' km.</p>':'<button class="botao" data-acao="trocarOleo">Trocar por '+reais(precoOleo())+'</button>'));
   }
   ACOES_PAINEL.trocarOleo=()=>{
@@ -1199,7 +1212,7 @@
     if(J.dinheiro<custo)return avisar("Dinheiro insuficiente","erro");
     J.dinheiro-=custo; J.stats.oficina=(J.stats.oficina||0)+custo;
     J.vida.oleo[id]=carro.odometro+5000000/M.ESCALA;
-    fecharPainel(); salvarJogo(true); avisar("Dismarlub · Óleo e filtro trocados!","ok");
+    fecharPainel(); salvarJogo(true); avisar(noBox().nome+" · Óleo e filtro trocados!","ok");
   };
   function interagir() {
     if(noBox())return abrirOleo();
@@ -1226,7 +1239,7 @@
     desenharMapa();
   }
   function escalaMapa(cv) { return Math.min(cv.width / (M.limites.x1 - M.limites.x0), cv.height / (M.limites.z1 - M.limites.z0)) * zoomMapa; }
-  const ICONE_EMP = { delegacia: "🚓", mercado: "🛒", lanche: "🍔", banco: "🏦", farmacia: "💊", loja: "🛍️", padaria: "🥖", pecas: "🔧", academia: "🏋️", ceramica: "🏭", usina: "🏭", refinaria: "🏭", shopping: "🏬", flores: "🌷", fabrica: "🏭" };
+  const ICONE_EMP = { oleo:"🛢️", delegacia: "🚓", mercado: "🛒", lanche: "🍔", banco: "🏦", farmacia: "💊", loja: "🛍️", padaria: "🥖", pecas: "🔧", academia: "🏋️", ceramica: "🏭", usina: "🏭", refinaria: "🏭", shopping: "🏬", flores: "🌷", fabrica: "🏭" };
   function desenharMapa() {
     const cv = $("mapaGrande"), g = cv.getContext("2d"), W = cv.width, H = cv.height, e = escalaMapa(cv);
     const tr = (x, z) => [W / 2 + (x - centroMapa.x) * e, H / 2 + (z - centroMapa.z) * e];
@@ -1524,7 +1537,8 @@
         regras(loc, kmh, limite || 999);
         sentirPassageiro(dt, kmh, limite, evs.length > 0);
         atualizarAbastecimento(dt);
-        if(noBox())mostrarInteracao(T(c.motorLigado || Math.abs(c.v)>.1?"Dismarlub · Pare e desligue o motor ({ignicao})":"{interagir} — Dismarlub · Troca de óleo"));
+        const oficina=noBox();
+        if(oficina)mostrarInteracao(T(c.motorLigado || Math.abs(c.v)>.1?oficina.nome+" · Pare e desligue o motor ({ignicao})":"{interagir} — "+oficina.nome));
         if (onde0.tipo === "posto" && !abastecendo) mostrarInteracao(Math.abs(c.v) < 0.3 && !c.motorLigado ? T("{interagir} — abastecer / oficina") : T("Posto: pare e desligue o motor ({ignicao}) para abastecer"));
         atualizarTrabalho(dt);
         atualizarManobra(dt, kmh);

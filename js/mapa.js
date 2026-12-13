@@ -697,9 +697,41 @@
       M.comercios[id]=em;
     }
 
+    // Distâncias ao início da avenida. A fachada olha para o passeio.
+    function filial(cidade,marca,nome,cat,s,lado,fundo){
+      const rua=M.ruas.find(r=>r.cidade===cidade && r.acessoRodovia);
+      const id=cat==="banco"?marca+"_"+cidade.id:marca;
+      const ang=Math.atan2(rua.tz,rua.tx)+(lado>0?Math.PI:0);
+      const rx=rua.nx*lado, rz=rua.nz*lado;
+      const ponto=(d,u=0)=>({x:rua.x0+rua.tx*s+rx*d+Math.cos(ang)*u,
+        z:rua.z0+rua.tz*s+rz*d+Math.sin(ang)*u,ang});
+      const ws=marca==="ws",alt=ws?6.2:cat==="banco"?8.2:6.8;
+      const predio={...ponto(18),tipo:"empresa",comp:12,larg:9,alt};
+      const em={...predio,id,marca,nome,cat,rua,cidade,s,lado,rx,rz,fundo,predio,vitrine:true,
+        box:{...ponto(10.45),comp:12,larg:6.1}};
+      if(ws){
+        for(const u of [-5.8,5.8])caixa({...ponto(18,u),tipo:"empresa",comp:.4,larg:9});
+        caixa({...ponto(22.25),tipo:"empresa",comp:12,larg:.5});
+        caixa({...ponto(13.8),tipo:"empresa",comp:.56,larg:.6});
+        caixa({...ponto(18,-5.25),tipo:"empresa",comp:.8,larg:6});
+        em.baias=[-2.85,2.85].map(u=>({...ponto(16.6,u),comp:4.55,larg:8.4}));
+      }else caixa(predio);
+      M.empresas.push(em);
+      M.comercios[id]=em;
+    }
+    filial(avenida.cidade,"montreal","Montreal","loja",151,-1,"#c41022");
+    filial(avenida.cidade,"magalu","Magazine Luiza","loja",151,1,"#0173d8");
+    filial(avenida.cidade,"ws","WS · Troca de óleo","oleo",208,1,"#b81e32");
+    for(const cidade of M.cidades){
+      const [i,n]={an:[234,234],co:[194,109],pa:[188,163],ca:[107,108],ho:[151,109],ja:[106,136]}[cidade.id];
+      filial(cidade,"itau","Itaú","banco",i,-1,"#ed6408");
+      filial(cidade,"nubank","Nubank","banco",n,1,"#7408b7");
+    }
+    const estacionamentos=Object.values(M.comercios).filter(l=>l.vitrine);
     // ---------- pontos para saber onde o carro está ----------
     M.ondeEsta = function (x, z) {
-      for(const em of [M.comercios.farmalar,M.comercios.bras]){
+      for(const em of estacionamentos){
+        if(em.baias?.some(b=>Fisica.pontoNaCaixa(x,z,b)))return {tipo:"loja",nome:em.nome,cidade:em.cidade,asfalto:true};
         if(Fisica.pontoNaCaixa(x,z,em.box))return {tipo:"loja",nome:em.nome,cidade:em.cidade,asfalto:true};
       }
       if(Fisica.pontoNaCaixa(x,z,loja.patio))return {tipo:"dismarlub",cidade:loja.cidade,asfalto:true};

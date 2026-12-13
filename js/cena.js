@@ -55,6 +55,70 @@
       const o=new T.Mesh(new T.PlaneGeometry(a,b),new T.MeshBasicMaterial({map,toneMapped:false}));
       o.position.set(x,y,z);g.add(o);
     }
+    if(l.marca){
+      const ws=l.marca==="ws",itau=l.marca==="itau",nu=l.marca==="nubank",cor=parseInt(l.fundo.slice(1),16);
+      p(0xaaa7a2,0,.04,3.15,12,.07,15.3);
+      for(const x of [-5.7,-2,2,5.7])p(0xffcb18,x,.084,7.6,.08,.015,5.7);
+      p(ws?0x252835:cor,0,h-.15,0,12.2,.3,9.3);
+      if(ws){
+        p(0x30323c,0,5.3,0,12,1.8,9);
+        p(0xb9b1a4,0,2.25,-4.28,12,4.5,.44);
+        for(const k of [-1,1]){
+          p(0xe4dfcf,k*5.8,2.3,0,.4,4.6,9);
+          p(0x303239,k*5.57,.9,0,.09,1.8,9);
+          for(const z of [-2,1,3.5])p(luz,k*2.85,4.35,z,2.4,.08,.21);
+          for(const dx of [-.9,.9])p(0xd1212f,k*2.85+dx,.13,0,.32,.1,5.6);
+        }
+        for(const x of [-5.72,0,5.72]){
+          p(0x212431,x,2.2,4.22,.56,4.4,.61);
+          for(let i=0;i<7;i++)for(let j=0;j<2;j++)p((i+j)%2?0xffffff:0x141620,x-.14+.28*j,.24+i*.28,4.54,.28,.28,.03);
+        }
+        for(let i=0;i<4;i++){
+          p(inox,-5.18,.26+i*.52,0,.75,.07,5.8);
+          for(let j=0;j<16;j++)p([0xf1bf24,0xffffff,0xb31332,0x267670][(i+j)%4],-5.1,.49+i*.52,j*.34-2.6,.38,.37,.28);
+        }
+      }else{
+        p(0x374457,0,h/2,-1,12,h,7);
+        p(cor,0,(h+3.7)/2,3.7,12,h-3.7,2.7);
+        for(const k of [-1,1]){
+          p(cor,k*5.78,1.85,3.6,.44,3.7,2.5);
+          p(luz,k*2.8,3.62,3.5,4.4,.08,.22);
+          for(const u of [1.25,3.45,5.49])p(inox,k*u,1.86,4.55,.075,3.65,.09);
+          p(inox,k*.13,1.5,4.56,.055,.72,.06);
+          for(const u of [2.42,4.38]){
+            const banco=itau||nu;
+            p(banco?inox:0xe5dfcf,k*u,banco?1.1:.45,3.36,1.45,banco?2.2:.8,.85);
+            p(banco?cor:0x161823,k*u,1.57,3.84,1.32,1.14,.16);
+            p(banco?0x1c3046:0x299ccd,k*u,1.59,3.94,banco?.82:1.21,banco?.52:1,.06);
+            if(banco)p(inox,k*u,1.1,4,.84,.06,.4);
+          }
+        }
+        const v=new T.Mesh(new T.PlaneGeometry(11,3.5),new T.MeshBasicMaterial({color:0xa0d3fa,transparent:true,opacity:.19,depthWrite:false}));
+        v.position.set(0,1.87,4.51);g.add(v);
+      }
+      painel(0,ws?5.16:(h+3.76)/2,ws?4.56:5.07,12,ws?1.45:h-3.76,(c,W,H)=>{
+        c.fillStyle=l.fundo;c.fillRect(0,0,W,H);
+        function txt(t,x,y,s){c.font="italic 900 "+s+"px Arial";c.textAlign="center";c.fillStyle="white";c.fillText(t,x,y);}
+        if(ws){
+          txt("WS",242,152,180);txt("Troca de Óleo",777,81,72);txt("e Lubrificantes",777,151,65);
+          txt("Nacionais e",1310,81,43);txt("Importados",1310,137,43);
+        }else if(itau){
+          c.fillStyle="#a33e0b";for(let x=0;x<W;x+=13)for(let y=0;y<H;y+=13)c.fillRect(x,y,4,4);
+          c.fillStyle="#bababa";c.beginPath();c.moveTo(0,0);c.lineTo(401,0);c.quadraticCurveTo(832,361,478,H);c.lineTo(0,H);c.fill();
+          c.fillStyle="#301578";c.beginPath();c.roundRect(870,90,380,380,80);c.fill();txt("itaú",1060,342,175);
+        }else if(nu){
+          for(let i=0;i<12;i++)for(let j=0;j<5;j++){
+            c.fillStyle=["#7828a5","#f1effa","#443e54","#a5a1b9","#b57adc"][(i*i+j*3+i*j)%5];
+            c.fillRect(i*128,j*114,125,111);
+          }
+          c.fillStyle=l.fundo;c.fillRect(515,90,506,380);txt("nu",768,381,325);
+        }else{
+          c.shadowColor="#382538";c.shadowOffsetY=9;
+          txt(l.nome,768,246,l.marca==="montreal"?256:180);
+          if(l.marca==="magalu")["#ffe122","#ff7222","#fa0081","#921cd0","#19df99"].forEach((t,i)=>{c.fillStyle=t;c.fillRect(i*308,H-25,308,25);});
+        }
+      });
+    }else{
     p(tinta,0,h/2,-1,w,h,7);
     p(0xb7aea2,0,.032,8.9,w,.054,8.8);
     p(0xe5dfca,0,.085,3.52,w,.12,2.2);
@@ -141,6 +205,7 @@
     }
     const vidro=new T.Mesh(new T.PlaneGeometry(w-.65,3.5),new T.MeshBasicMaterial({color:0xa4d5f4,transparent:true,opacity:.15,depthWrite:false}));
     vidro.position.set(0,1.96,4.53);g.add(vidro);
+    }
     for(const [color,geos] of partes){
       const m=new T.Mesh(fundir(geos),new T.MeshStandardMaterial({color}));
       m.castShadow=m.receiveShadow=true;g.add(m);
@@ -459,7 +524,12 @@
     // ---------- delegacias, empresas e marcos das cidades ----------
     mundo.add(criarDismarlub(M.dismarlub));
     const moinhos = [];
+    const agencias=new Map();
     for (const em of M.empresas) {
+      if(em.vitrine && em.cat==="banco"){
+        if(!agencias.has(em.marca))agencias.set(em.marca,criarVitrine(em));
+        const g=agencias.get(em.marca).clone();g.position.set(em.x,0,em.z);g.rotation.y=-em.ang;mundo.add(g);continue;
+      }
       if(em.vitrine){mundo.add(criarVitrine(em));continue;}
       const b = em.predio;
       const corpo = new T.Mesh(new T.BoxGeometry(b.comp, b.alt, b.larg), new T.MeshStandardMaterial({ color: em.cor, roughness: 0.75 }));

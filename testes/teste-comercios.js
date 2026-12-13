@@ -22,3 +22,18 @@ for(const l of [m.comercios.farmalar,m.comercios.bras]){
   }
   console.log("OK",l.nome,l.s);
 }
+for(const c of m.cidades){
+  for(const marca of ["itau","nubank"]){
+    const e=m.comercios[marca+"_"+c.id];
+    assert(e.cidade===c && e.cat==="banco");
+  }
+}
+for(const e of m.empresas.filter(e=>e.marca)){
+  const gps=GPS.calcular(m,GPS.posicaoNaRede(m,m.inicio.x,m.inicio.z,m.inicio.ang),{e:e.rua,s:e.s});
+  assert.equal(gps.passos.at(-1).s1,e.s);
+  for(const p of e.baias||[e.box]){
+    const c=Fisica.criarCarro({...p,ang:e.ang-Math.PI/2,modelo:"hatch"});
+    Fisica.colisoes(c,col,[],1,{});
+    assert(Math.hypot(c.x-p.x,c.z-p.z)<.01,e.id);
+  }
+}
