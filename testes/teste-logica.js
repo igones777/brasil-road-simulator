@@ -206,10 +206,18 @@ ok(sobre <= 1, "carros não se atravessam (" + sobre + " sobreposições)");
 }
 // ---- catálogo: 20 clássicos brasileiros + 3 motos ----
 {
-  const brs = Object.values(Fisica.CARROS).filter((c) => c.naGaragem !== false && c.grupo === "brasileiros");
+  const brs = Object.values(Fisica.CARROS).filter((c) => !c.forma && c.naGaragem !== false && c.grupo === "brasileiros");
   const motos = Object.values(Fisica.CARROS).filter((c) => c.naGaragem !== false && c.grupo === "motos");
   ok(brs.length === 20, "20 clássicos brasileiros na garagem (" + brs.length + ")");
-  ok(motos.length === 3, "3 motos mantidas na garagem (" + motos.length + ")");
+  ok(motos.length === 6 && motos.filter(m=>!m.forma).length===3, "3 motos originais e 3 novas na garagem (" + motos.length + ")");
+  const novos=Object.values(Fisica.CARROS).filter(c=>c.forma);
+  ok(novos.length===18 && novos.filter(c=>c.forma==="picape").length===5,"18 veículos novos com 5 picapes");
+  for(const f of novos){
+    const k=Fisica.criarCarro({modelo:f.modelo,automatico:true,freioMao:false,motorLigado:true});
+    Fisica.subirMarcha(k);
+    for(let i=0;i<360;i++)Fisica.atualizarCarro(k,{acelerar:1},1/60,{aderencia:8.5});
+    ok(k.v>4 && Number.isFinite(k.rpm) && Object.values(f.relacoes).every(r=>r.vmax>0 && r.forca>0),f.nome+" acelera e tem marchas válidas");
+  }
   let invalidos = 0;
   for (const c of brs) {
     if (!c.marca || !c.modeloNome || !c.ano || !c.potencia || !c.peso || !c.corPadrao) invalidos++;

@@ -1840,7 +1840,7 @@
         const auto=p.carona===estado.meuId?jogador:veiculos.get("r"+p.carona);
         if(!auto || auto.moto)continue;
         const f=auto.perfil,k=ocupados.get(auto)||0;
-        if(k>=3 || (k && (f.doisLugares||f.cacamba||f.carga)))continue;
+        if(k>=3 || (k && (f.doisLugares||(f.cacamba&&!f.dupla)||f.carga)))continue;
         ocupados.set(auto,k+1);vistos.add(p.id);
         let corpo=sentados.get(p.id);
         if(!corpo){
@@ -1854,7 +1854,7 @@
         const y=f.capo-(f.carga?.28:0);
         const escala=Math.max(.35,Math.min(.82,(f.teto-y-.06)/.9));
         corpo.scale.setScalar(escala);
-        corpo.position.set(k?Math.max(f.xTT+.15,-1.3)-.1:f.cacamba?f.xTT+.34:f.xPB-1.42,y-.88*escala,k===1?-.37:.37);
+        corpo.position.set(k?Math.max(f.xTT+.15,-1.3)-.1:f.cacamba&&!f.dupla?f.xTT+.34:f.xPB-1.42,y-.88*escala,k===1?-.37:.37);
       }
       for(const [id,g] of sentados)if(!vistos.has(id)){
         g.parent?.remove(g);g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});sentados.delete(id);

@@ -425,6 +425,33 @@
     marea_turbo_1999:["fenda",3,"preto"], escort_xr3_1993:["tripla",2,"saia"],
     maverick_gt_1974:["tripla",4,"preto"], del_rey_1989:["barra",4,"cromo"]
   };
+  // Colunas e linha de cintura em coordenadas locais de cada versão.
+  // capô, início e fim do teto, vidro traseiro, altura do capô, tampa e grade.
+  const linhas={
+    ram3500:[1.25,.63,-1.03,-1.19,1.36,1.37,1.23],
+    raptor:[1.19,.61,-1.02,-1.19,1.22,1.24,1.08],
+    strada:[1.02,.37,-.94,-1.06,1.0,1.05,.83],
+    saveiro_extreme:[.98,.31,-.86,-.96,.96,.99,.77],
+    amarokv6:[1.18,.55,-1.02,-1.17,1.17,1.21,1],
+    jetta:[.98,.17,-1.06,-1.78,.91,.98,.72],
+    jetta_gli:[.98,.17,-1.06,-1.78,.91,.98,.71],
+    m2:[.83,.08,-.88,-1.59,.91,.99,.73],
+    m3:[.89,.08,-1.11,-1.81,.93,1.01,.74],
+    m4:[.86,.04,-1,-1.91,.9,1,.73],
+    m5:[.99,.16,-1.22,-1.95,.99,1.06,.8],
+    golf_gti:[1.03,.28,-1.55,-1.99,.92,1.01,.74],
+    corolla_cross:[1.07,.34,-1.52,-2.06,1.05,1.11,.88],
+    civic_g10:[1.12,.17,-.93,-1.9,.89,1,.71],
+    polo_gts:[.96,.27,-1.48,-1.88,.91,.98,.72]
+  };
+  for(const [id,[xPB,xTF,xTT,xVT,capo,mala,nariz]] of Object.entries(linhas)){
+    const f=Fisica.CARROS[id],cacamba=f.forma==="picape",sport=f.tipo==="esportivo",suv=f.forma==="suv";
+    PERFIS[id]={novo:true,L:f.comp,W:f.larg,eixo:f.entreEixos,r:f.raioRoda,lr:sport? .265:cacamba? .28:.222,
+      B:cacamba?f.raioRoda-.025:suv? .29:sport? .205:.246,xPB,xTF,xTT,xVT,capo,mala,nariz,teto:f.altura-.03,
+      yVT:cacamba?mala:mala+.025,cacamba,dupla:cacamba&&id!=="saveiro_extreme",
+      doisLugares:f.forma==="cupe",splitter:sport,capoEntradas:id==="raptor",tetoSolar:id==="jetta_gli"};
+    ACABAMENTOS[id]=[cacamba?"vertical":id==="civic_g10"?"tripla":id==="jetta"||id==="polo_gts"?"barra":"fina",0,cacamba?"estribo":suv?"rack":"saia"];
+  }
   const GEO_CARRO = {};
 
   function geometriasCarro(modelo) {
@@ -451,6 +478,15 @@
     const corpo = new T.ExtrudeGeometry(s, { depth: prof, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 8 });
     corpo.translate(0, 0, -prof / 2);
 
+    // Arredonda os ombros da carroceria junto ao capô e à tampa.
+    if(p.novo){
+      const pos=corpo.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const ponta=Math.max(0,Math.abs(pos.getX(i))-L/2+.36)/.39;
+        pos.setZ(i,pos.getZ(i)*(1-.073*ponta*ponta));
+      }
+      corpo.computeVertexNormals();
+    }
     // cabine de vidro
     const c = new T.Shape();
     c.moveTo(p.xPB, p.capo); c.lineTo(p.xTF, p.teto); c.lineTo(p.xTT, p.teto); c.lineTo(p.xVT, p.yVT); c.lineTo(p.xPB, p.capo);
@@ -459,9 +495,19 @@
     vidro.translate(0, 0, -larguraCab / 2);
 
     const zc = larguraCab / 2;
+    let teto;
+    if(p.novo){
+      const forma=new T.Shape(),a=p.xTT-.04,b=p.xTF+.04,h=p.teto;
+      forma.moveTo(a,h-.031);forma.lineTo(b,h-.031);
+      forma.quadraticCurveTo(b+.018,h+.018,b-.19,h+.036);
+      forma.quadraticCurveTo((a+b)/2,h+.084,a+.17,h+.036);
+      forma.quadraticCurveTo(a-.012,h+.018,a,h-.031);
+      teto=new T.ExtrudeGeometry(forma,{depth:larguraCab+.026,bevelEnabled:false,curveSegments:8});
+      teto.translate(0,0,-larguraCab/2-.013);
+    }
     const pintura = fundir([
       corpo,
-      caixaGeo(p.xTF - p.xTT + 0.08, 0.06, larguraCab + 0.05, (p.xTF + p.xTT) / 2, p.teto, 0),     // teto
+      teto||caixaGeo(p.xTF - p.xTT + 0.08, 0.06, larguraCab + 0.05, (p.xTF + p.xTT) / 2, p.teto, 0),     // teto
       barraGeo(p.xPB, p.capo, p.xTF, p.teto, zc, 0.05), barraGeo(p.xPB, p.capo, p.xTF, p.teto, -zc, 0.05), // colunas A
       barraGeo(p.xVT, p.yVT, p.xTT, p.teto, zc, 0.09), barraGeo(p.xVT, p.yVT, p.xTT, p.teto, -zc, 0.09), // colunas C
       caixaGeo(0.1, p.teto - p.capo, 0.04, (p.xTF + p.xTT) / 2 + 0.1, (p.teto + p.capo) / 2, zc),        // colunas B
@@ -474,6 +520,58 @@
       caixaGeo(p.eixo-2*ra, 0.08, W + 0.005, 0, B + 0.06, 0),                                         // saia lateral
     ];
     const listaPintura = [], listaCromo = [];
+    if(p.novo){
+      const f=Fisica.CARROS[modelo],bm=f.marca==="BMW",grande=p.cacamba||f.forma==="suv";
+      const x=L/2,y=p.nariz-.105,altura=p.nariz-B-.18;
+      // Para-choques integrados à pele da carroceria, com cantos chanfrados.
+      for(const lado of [-1,1]){
+        const lateral=lado*W/2;
+        // Vincos e contornos das portas entre os dois arcos.
+        const traseiro=xr+ra+.028,dianteiro=xf-ra-.028;
+        for(const x of [traseiro,dianteiro,...(p.doisLugares||modelo==="saveiro_extreme"?[]:[-.21])]){
+          listaEscuro.push(caixaGeo(.009,capoPorta(x)-B-.083,.009,x,(capoPorta(x)+B+.083)/2,lateral));
+        }
+        function capoPorta(x){return p.capo+(p.yVT-p.capo)*(p.xPB-x)/(p.xPB-p.xVT);}
+        listaPintura.push(barra3([traseiro,capoPorta(traseiro)-.15,lateral],[dianteiro,capoPorta(dianteiro)-.15,lateral],.026,.027));
+        const ponta=new T.Shape();
+        ponta.moveTo(-.15,-W*.49);ponta.lineTo(-.055,-W*.49);
+        ponta.quadraticCurveTo(.05,-W*.45,.05,-W*.33);
+        ponta.lineTo(.05,W*.33);ponta.quadraticCurveTo(.05,W*.45,-.055,W*.49);
+        ponta.lineTo(-.15,W*.49);ponta.closePath();
+        const alturaPara=grande? .235:.175;
+        const faixa=new T.ExtrudeGeometry(ponta,{depth:alturaPara,bevelSize:.012,bevelThickness:.012,bevelSegments:2,curveSegments:5});
+        listaPintura.push(faixa.rotateX(-PI/2).rotateY(lado<0?PI:0).translate(lado*x,B+.022,0));
+        listaEscuro.push(caixaGeo(.13,.045,W*.83,lado*(x-.01),B+.023,0));
+      }
+      listaEscuro.push(caixaGeo(.055,.122,W*.55,x+.042,B+.113,0));
+      for(const l of [-1,1]){
+        listaEscuro.push(caixaGeo(.05,.117,W*.133,x+.024,B+.123,l*W*.36));
+        listaEscuro.push(caixaGeo(.058,.127,W*.235,x-.004,y,l*W*.34));
+        for(const a of [xf,xr]){
+          const arco=new T.TorusGeometry(ra+.017,grande? .033:.015,6,22,PI);
+          listaEscuro.push(arco.translate(a,rc,l*W*.5));
+        }
+        for(const a of f.forma==="cupe"||modelo==="saveiro_extreme"?[-.52]:[-.37,Math.max(p.xVT+.27,-1.19)])
+          listaCromo.push(caixaGeo(.152,.032,.026,a,p.capo-.083,l*W*.503));
+        if(f.forma==="hatch"||f.forma==="suv")listaPintura.push(caixaGeo(.29,.044,W*.4,p.xTT-.053,p.teto,l*W*.2,.06));
+      }
+      if(bm){
+        const largo=modelo==="m3"||modelo==="m4",h=largo?altura:.195;
+        for(const l of [-1,1]){
+          const z=l*(largo? .175:.2),yc=y-h/2+.073;
+          listaCromo.push(caixaGeo(.036,h+.023,.337,x+.026,yc,z));
+          listaEscuro.push(caixaGeo(.033,h,.313,x+.042,yc,z));
+          for(let k=-2;k<=2;k++)listaCromo.push(caixaGeo(.014,h-.02,.011,x+.06,yc,z+k*.053));
+        }
+      }else{
+        const h=grande?altura*.82:.137;
+        listaEscuro.push(caixaGeo(.044,h,W*.47,x+.013,y-h/2+.061,0));
+        const n=grande?4:2;
+        for(let i=0;i<n;i++)listaCromo.push(caixaGeo(.014,.015,W*.456,x+.037,y+.046-i*(h-.03)/(n-1),0));
+        if(f.tipo==="esportivo")listaPintura.push(caixaGeo(.016,.026,W*.79,x+.04,y+.078,0));
+      }
+      if(grande)for(const l of [-1,1])listaCromo.push(caixaGeo(.068,.066,.19,x+.047,B+.15,l*W*.362));
+    }else
     if (p.cromadoParachoque) {
       // para-choques cromados e frisos laterais clássicos
       listaCromo.push(
@@ -550,7 +648,14 @@
     }
     const escuro = fundir(listaEscuro);
     const faroisLista = [];
-    if (p.farolRedondo) {
+    if(p.novo){
+      for(const l of [-1,1]){
+        const z=l*W*.34,y=p.nariz-.105;
+        faroisLista.push(caixaGeo(.04,.042,W*.208,L/2+.018,y+.023,z));
+        if(p.cacamba)faroisLista.push(caixaGeo(.035,.162,.046,L/2+.018,y-.04,l*W*.437));
+        else for(const k of [-1,1])faroisLista.push(caixaGeo(.037,.026,.105,L/2+.016,y-.032,z+k*.082));
+      }
+    }else if (p.farolRedondo) {
       const cyl = new T.CylinderGeometry(0.095, 0.095, 0.08, 16); cyl.rotateZ(PI / 2);
       const zs = p.farolRedondo === 4 ? [W / 2 - 0.24, W / 2 - 0.46, -W / 2 + 0.46, -W / 2 + 0.24] : [W / 2 - 0.30, -W / 2 + 0.30];
       for (const z of zs) faroisLista.push(cyl.clone().translate(L / 2 - 0.02, p.nariz - 0.08, z));
@@ -906,6 +1011,11 @@
                  capo: 1.0,  teto: 1.48, nariz: 0.84, mala: 0.98, xPB: 0.3, xFarol: 0.96, yFarol: 0.85, xLant: -0.97, yLant: 0.98, estilo: "esportiva" },
   };
 
+  for(const id of ["sahara300","mt07","r1300gs"]){
+    const f=Fisica.CARROS[id],base=PERFIS_MOTO[f.forma==="street"?"moto":"trail"];
+    PERFIS_MOTO[id]={...base,L:f.comp,W:f.larg,eixo:f.entreEixos,r:f.raioRoda,teto:f.altura,
+      lrF:id==="sahara300"? .093:.121,lrT:id==="sahara300"? .126:.18};
+  }
   // barra 3D entre dois pontos [x,y,z] (larg = espessura "de frente", alt = largura lateral)
   function barra3(a, b, larg, alt) {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz) || 0.001;
@@ -966,6 +1076,27 @@
     const F = { pintura: [], escuro: [], metal: [], cromado: [], farol: [] };
     const fx = (g) => g.translate(-p.xh, 0, 0);   // peças da frente: coordenadas a partir da caixa de direção
 
+    for(const l of [-1,1]){
+      if(modelo==="r1300gs"){
+        C.metal.push(caixaGeo(.27,.17,.25,.08,.59,l*.255));
+        C.escuro.push(caixaGeo(.21,.14,.04,.08,.59,l*.39));
+        C.cromado.push(barra3([.33,.63,l*.32],[-.12,.43,l*.35],.034));
+        F.farol.push(fx(caixaGeo(.064,.041,.22,.735,1.08,l*.071,l*.33)));
+      }else if(modelo==="sahara300"){
+        F.pintura.push(fx(caixaGeo(.38,.046,.095,.68,1.025,l*.065,-.12)));
+        C.pintura.push(caixaGeo(.35,.23,.071,.24,.93,l*.148,.52));
+      }else if(modelo==="mt07"){
+        C.pintura.push(caixaGeo(.33,.11,.1,.18,.87,l*.161,.61));
+        F.farol.push(fx(caixaGeo(.064,.027,.113,.69,1.03,l*.078)));
+        C.escuro.push(caixaGeo(.32,.12,.07,.06,.41,l*.113,.04));
+      }
+    }
+    if(Fisica.CARROS[modelo]?.forma){
+      C.pintura.push(barra3([p.xs-.17,p.ys+.012,0],[p.xLant,p.yLant-.025,0],.072,.208));
+      C.escuro.push(barra3([p.xLant+.1,p.yLant-.02,0],[p.xLant-.06,p.yLant-.19,0],.042,.095));
+      C.escuro.push(caixaGeo(.052,.042,.31,p.xLant+.04,p.yLant-.08,0));
+      C.metal.push(barra3([-.19,.55,0],[xr-.04,p.r+.36,0],.035));
+    }
     // ---- quadro, motor, balança, escapamento ----
     const piv = [-0.18, 0.5];                                    // eixo da balança
     for (const z of [0.1, -0.1]) {
@@ -1032,7 +1163,7 @@
     C.lanterna.push(caixaGeo(0.04, 0.05, 0.13, p.xLant, p.yLant, 0));
 
     for (const lado of [-1,1]) {
-      if (e==="trail") {
+      if (e==="trail" && modelo!=="sahara300") {
         // Alforjes rígidos, refletores e protetores de mão.
         C.escuro.push(caixaGeo(0.38,0.32,0.18,-0.76,0.79,lado*0.285));
         C.metal.push(caixaGeo(0.39,0.045,0.19,-0.76,0.95,lado*0.285));
@@ -1072,7 +1203,7 @@
     const quadril = [p.xs - 0.04, p.ys + 0.14, 0];
     const ombro = esp ? [p.xs + 0.3, p.ys + 0.52, 0] : [p.xs + 0.12, p.ys + 0.66, 0];
     const cab = esp ? [ombro[0] + 0.13, ombro[1] + 0.2, 0] : [ombro[0] + 0.06, ombro[1] + 0.26, 0];
-    const jaqueta = [barra3(quadril, ombro, 0.24, 0.38)], calca = [], luvas = [];
+    const jaqueta = [barra3(quadril, ombro, 0.24, 0.38),barra3(ombro,cab,.13,.14)], calca = [], luvas = [];
     for (const l of [1, -1]) {
       const om = [ombro[0], ombro[1], l * 0.19], mao = [xb - 0.02, yb + 0.01, l * (zb - 0.07)];
       const cot = [(om[0] + mao[0]) / 2 - 0.02, (om[1] + mao[1]) / 2 - (esp ? 0.02 : 0.07), l * (Math.abs(mao[2]) + 0.06)];

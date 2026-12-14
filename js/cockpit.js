@@ -75,14 +75,19 @@
     return t;
   }
 
-  const temMultimidia = modelo => ["gigante","carga34","toco","truck","hatch","sedan","cupe","super","turbojp","hothatch","picape",
+  for(const [id,f] of Object.entries(Fisica.CARROS)){
+    if(!f.forma||f.tipo==="moto")continue;
+    const estilo=f.forma==="picape"?"picape":f.forma==="cupe"?"cupe":f.tipo==="esportivo"?"hothatch":"sedan";
+    ESTILOS[id]={...ESTILOS[estilo],quadro:"digital",friso:f.tipo==="esportivo"?0xb72629:0x84919c};
+  }
+  const temMultimidia = modelo => !!Fisica.CARROS[modelo]?.forma || ["gigante","carga34","toco","truck","hatch","sedan","cupe","super","turbojp","hothatch","picape",
       "marea_turbo_1999","tempra_turbo_1995","kadett_gsi_1993","gol_gti_1993"].includes(modelo);
   function criar(veiculo, qualidade) {
     const p = veiculo.perfil, g = new T.Group();
     veiculo.grupo.add(g);
     // cabine avançada (perua): motorista sentado lá na frente, em cima da roda
     const dx = p.xPB - 0.86;
-    const olho = new T.Vector3(p.cacamba ? p.xTT+.52 : -0.40 + dx, Math.min(p.teto - 0.155, p.capo + (p.carga ? .42 : .335)), -0.37);
+    const olho = new T.Vector3(p.cacamba&&!p.dupla ? p.xTT+.52 : -0.40 + dx, Math.min(p.teto - 0.155, p.capo + (p.carga ? .42 : .335)), -0.37);
     const EST = p.carga ? {...ESTILOS.sedan,volante:"onibus",painel:0x27333c,friso:0xb8bcc2} : ESTILOS[veiculo.modelo] || ESTILOS.hatch;
     const pintura = veiculo.grupo.children[0].material;
     const corDe = (c) => (c === "pintura" ? pintura.color.getHex() : c);
@@ -142,17 +147,32 @@
       const sy=p.carga?1:Math.min(1,(p.teto-p.capo-.095)/.73);
       geo.translate(0,-p.capo,0).scale(1,sy,1).translate(x,p.capo-(p.carga ? .28:0),0);
     };
-    const doisLugares = !!(p.doisLugares || p.cacamba);
+    const doisLugares = !!(p.doisLugares || (p.cacamba&&!p.dupla));
     const traseiro = doisLugares ? [caixaGeo(0.1, p.teto - p.capo - 0.1, p.W - 0.3, p.xTT + 0.05, (p.teto + p.capo) / 2 - 0.05, 0)] : [];   // parede do motor/cabine
     g.add(new T.Mesh(fundir(acab.concat(traseiro)), mat("couro")));
     // banco de trás: mesmo tecido da frente, encosto bipartido; apoios de cabeça nos carros novos
     if (!doisLugares) {
-      const xr = Math.max(p.xTT + 0.15, -1.3), lr = p.W - 0.36;
+      const xr = p.novo?Math.max(p.xVT+.40,p.xTT+.06):Math.max(p.xTT + 0.15, -1.3), lr = p.W - 0.36;
       const tras = [caixaGeo(0.5, 0.13, lr, xr, p.capo - 0.08, 0),
         caixaGeo(0.12, 0.56, lr / 2 - 0.01, xr - 0.27, p.capo + 0.18, -lr / 4, -0.15), caixaGeo(0.12, 0.56, lr / 2 - 0.01, xr - 0.27, p.capo + 0.18, lr / 4, -0.15)];
       if (!EST.antigo) for (const z of [-0.42, 0, 0.42]) tras.push(caixaGeo(0.09, 0.13, 0.22, xr - 0.33, p.capo + 0.52, z, -0.15));
-      tras.forEach(q=>ajustarBanco(q,Math.max(0,p.xTT+.44-xr)));
-      g.add(new T.Mesh(fundir(tras), matBanco));
+      tras.forEach(q=>ajustarBanco(q,p.novo?0:Math.max(0,p.xTT+.44-xr)));
+      const bancoTras=fundir(tras);
+      if(p.novo){
+        // Reserva espaço para o vidro inclinado atrás do apoio de cabeça.
+        const v=bancoTras.attributes.position;
+        let ajuste=0;
+        for(let i=0;i<v.count;i++){
+          const t=Math.max(0,(v.getY(i)-p.yVT)/(p.teto-p.yVT));
+          ajuste=Math.max(ajuste,p.xVT+(p.xTT-p.xVT)*t+.035-v.getX(i));
+        }
+        bancoTras.translate(ajuste,0,0);
+        // Encurta apenas a almofada quando a cabine dupla é curta.
+        const limite=bancoX-.94;
+        for(let i=0;i<v.count;i++)if(v.getX(i)>limite)v.setX(i,limite);
+        bancoTras.computeVertexNormals();
+      }
+      const fileira=new T.Mesh(bancoTras, matBanco);fileira.name="bancosTraseiros";g.add(fileira);
       // tampão do porta-malas atrás do banco
       if (p.xVT < xr - 0.45) g.add(new T.Mesh(caixaGeo(Math.min(0.7, xr - 0.4 - p.xVT), 0.02, p.W - 0.3, xr - 0.4 - Math.min(0.7, xr - 0.4 - p.xVT) / 2, p.capo + 0.12, 0), matForro));
     }
@@ -188,7 +208,7 @@
     cintos.forEach(q=>ajustarBanco(q,bancoX-dx));
     g.add(new T.Mesh(fundir(cintos), mat("borracha")));
     const assentos = bancos.concat(encostos, cabecas); assentos.forEach(q=>ajustarBanco(q,bancoX));
-    g.add(new T.Mesh(fundir(assentos), matBanco));
+    const poltronas=new T.Mesh(fundir(assentos), matBanco);poltronas.name="bancosDianteiros";g.add(poltronas);
     g.add(new T.Mesh(caixaGeo(1.6, 0.02, p.W - 0.3, (p.carga?dx:0)-0.3, p.carga?1.21:0.33, 0), mat("borracha")));   // carpete
     // colunas do para-brisa por dentro (plástico), mais finas que a lataria vista de fora
     const zc = (p.W - 0.2) / 2 - 0.04;
@@ -527,10 +547,12 @@
 
     // O rosto e o corpo só aparecem quando a câmera está fora da cabine.
     const corpo = new T.Group();
-    if(p.carga){
-      corpo.name="motoristaCarga";
+    atualizarMaos();
+    if(p.carga||p.novo){
+      corpo.name=p.carga?"motoristaCarga":"motorista";
       g.add(corpo);
       corpo.position.copy(olho);
+      if(p.novo)corpo.scale.setScalar(.87);
       function parte(mt,x,y,z,l,h,w,angulo=0){
         corpo.add(new T.Mesh(caixaGeo(l,h,w,x,y,z,angulo),mt));
       }

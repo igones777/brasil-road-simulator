@@ -313,6 +313,10 @@
       for(const k of ["carro","stats","app","perfil","garagem"])base[k]=Object.assign(base[k],s[k]);
       iniciarJogo({...base,...s,carro:base.carro,stats:base.stats,app:base.app,perfil:base.perfil,garagem:base.garagem});
     } };
+  const novos=document.createElement("optgroup");
+  novos.label="Novos modelos";
+  for(const [id,f] of Object.entries(Fisica.CARROS))if(f.forma)novos.append(new Option(f.nome,id));
+  $("nVeiculo").append(novos);
   for(const opcao of $("nVeiculo").options){
     const ficha=Fisica.CARROS[opcao.value];
     if(ficha && ficha.tipo!=="moto") opcao.textContent+=Cockpit.temMultimidia(ficha.modelo)?" · Multimídia":" · Rádio";
@@ -1619,7 +1623,7 @@
       '<label>Pintura '+cores("corCustom",cor)+'</label><label>Faróis '+cores("farolCustom",op.farol||"#fff4e0")+'</label>'+
       '<label>LED '+cores("ledCustom",op.led||"#16e8b2")+'</label></div>'+
       botao("cores","Aplicar cores")+botao("suspensao",baixo()?"Altura original":"Rebaixar")+
-      botao("neon",op.neon?"Remover neon":"Instalar neon")+botao("som",op.som?"Remover caixas":(id==="picapeus"||id==="saveiro_summer_1997")?"Paredão na caçamba":"Instalar caixas de som")+
+      botao("neon",op.neon?"Remover neon":"Instalar neon")+botao("som",op.som?"Remover caixas":(id==="picapeus"||id==="saveiro_summer_1997"||Fisica.CARROS[id].forma==="picape")?"Paredão na caçamba":"Instalar caixas de som")+
       botao("rodas",op.rodas?"Aros originais":"Aros com LED")+
       '<p>Com as caixas instaladas, abra Som do carro e escolha uma música. O grave acompanha a batida.</p>'+
       '<h3>Escapamentos esportivos</h3><div class="escapes">'+catalogoEscape(op)+'</div><h3>Desempenho</h3>'+pecas+'</div>');

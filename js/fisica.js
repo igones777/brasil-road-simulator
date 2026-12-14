@@ -394,6 +394,41 @@
   };
   for (const id in AJUSTES) if (CARROS[id]) [CARROS[id].freio, CARROS[id].suspensao] = AJUSTES[id];
   CARROS.hatch.desc = "O hatch 1.0 de todo dia: econômico e fácil de dirigir. Máxima de ~160 km/h.";
+  // Dimensões em metros e desempenho aproximado para a simulação.
+  // id, marca, versão, segmento, comprimento, largura, altura, eixos, raio, kg, cv, km/h, cor, tração
+  const modernos=[
+    ["sahara300","Honda","XRE 300 Sahara","trail",2.19,.82,1.78,1.43,.345,149,25,149,"#ed3924","traseira"],
+    ["mt07","Yamaha","MT-07","street",2.08,.78,1.65,1.40,.31,184,73,210,"#224ddd","traseira"],
+    ["r1300gs","BMW","R 1300 GS","trail",2.21,1,1.81,1.52,.34,237,145,225,"#ebedf0","traseira"],
+    ["ram3500","RAM","3500","picape",6.07,2.12,2.04,3.79,.423,3600,377,170,"#393b41","integral"],
+    ["raptor","Ford","Ranger Raptor","picape",5.38,2.03,1.93,3.27,.42,2450,397,180,"#ea561d","integral"],
+    ["strada","Fiat","Strada Ultra","picape",4.48,1.73,1.60,2.74,.326,1250,130,180,"#a32a2b","dianteira"],
+    ["saveiro_extreme","Volkswagen","Saveiro Extreme","picape",4.49,1.72,1.56,2.75,.32,1150,116,177,"#e3e5e4","dianteira"],
+    ["amarokv6","Volkswagen","Amarok V6","picape",5.25,1.95,1.84,3.10,.39,2180,258,205,"#214e77","integral"],
+    ["jetta","Volkswagen","Jetta","seda",4.74,1.80,1.46,2.69,.321,1340,150,210,"#abb6bf","dianteira"],
+    ["jetta_gli","Volkswagen","Jetta GLI","esporte",4.75,1.80,1.46,2.69,.326,1480,231,249,"#cb1826","dianteira"],
+    ["m2","BMW","M2","cupe",4.58,1.89,1.40,2.75,.342,1730,480,250,"#74c1ea","traseira"],
+    ["m3","BMW","M3 Competition","esporte",4.79,1.90,1.44,2.86,.349,1780,510,250,"#1c725c","traseira"],
+    ["m4","BMW","M4 Competition","cupe",4.79,1.89,1.39,2.86,.346,1750,510,250,"#dbcf2e","traseira"],
+    ["m5","BMW","M5","esporte",5.10,1.97,1.51,3.01,.362,2440,727,250,"#28364d","integral"],
+    ["golf_gti","Volkswagen","Golf GTI","hatch",4.29,1.79,1.46,2.63,.323,1430,265,250,"#fafafa","dianteira"],
+    ["corolla_cross","Toyota","Corolla Cross","suv",4.46,1.83,1.62,2.64,.352,1450,175,195,"#49606e","dianteira"],
+    ["civic_g10","Honda","Civic G10","seda",4.64,1.80,1.43,2.70,.32,1320,173,210,"#555e6a","dianteira"],
+    ["polo_gts","Volkswagen","Polo GTS","hatch",4.08,1.75,1.47,2.56,.312,1210,150,206,"#214899","dianteira"]
+  ];
+  for(const [id,marca,modeloNome,forma,comp,larg,altura,entreEixos,raioRoda,peso,cv,vmax,corPadrao,tracao] of modernos){
+    const moto=["trail","street"].includes(forma),picape=forma==="picape",alto=picape||forma==="suv";
+    const sport=["cupe","esporte","hatch"].includes(forma),diesel=id==="ram3500"||id==="amarokv6";
+    const grupo=moto?"motos":marca==="BMW"||marca==="Volkswagen"?"alemaes":marca==="RAM"||marca==="Ford"?"americanos":marca==="Fiat"?"brasileiros":"japoneses";
+    const forca=Math.min(13,3.3+cv/peso*(moto?16:31)),corte=moto?9900:diesel?4400:sport?7250:6600;
+    const relacoes=montarRelacoes(vmax,forca,5,moto?6:28);
+    [.2,.36,.53,.69,.85,1].forEach((v,i)=>relacoes[i+1]={vmax:vmax*v/3.6,forca:forca*[1,.77,.6,.49,.41,.36][i]});
+    CARROS[id]={modelo:id,nome:marca+" "+modeloNome,marca,modeloNome,grupo,forma,altura,comp,larg,entreEixos,raioRoda,peso,corPadrao,tracao,
+      tipo:moto?"moto":sport?"esportivo":"carro",potencia:cv+" cv",desc:cv+" cv · "+tracao+" · máxima simulada de "+vmax+" km/h",
+      naGaragem:true,relacoes,marchas:6,corte,rpmMax:corte-480,marchaLenta:moto?1300:800,direcaoMax:moto? .72:alto? .59:.56,
+      grip:sport?1.17:1,terra:forma==="trail"? .36:alto? .68:1.13,arrasto:alto?1.08:.78,freio:sport?1.16:1,
+      suspensao:alto?1.18:sport? .79:1,tanque:moto?17:alto?78:54,consumo:moto? .48:peso/1190,somGrave:cv>240,diesel};
+  }
   const ehMoto = (id) => !!(CARROS[id] && CARROS[id].tipo === "moto");
 
   const MOTOR = {
