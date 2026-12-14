@@ -155,6 +155,10 @@
     olhar.yaw = olhar.pitch = 0;
     noclip=tp=false; ultimoDisparo=-1; J = partida;
     Vida.iniciar(J);
+    J.vida.rebaixados??={}; J.vida.custom??={};
+    patioHotel.clear();retirados.clear();pedido=null;
+    for(const o of M.estacionados){o.retirado=false;o.ocultar?.(false);}
+    for(const b of M.caixas)if(b.tipo==="carro")b.retirado=false;
     montarCarro();
     if (!cena) {
       cena = Cena.criar($("palco"), M, { graficos: cfg.op.graficos, cor: corDoVeiculo(carro.modeloId), capturavel: modoTeste, modelo: carro.modeloId });
@@ -323,6 +327,22 @@
     const modelo=Fisica.CARROS[o.modelo]?o.modelo:similares[o.modelo];
     if(!modelo)return avisar("Escolha um carro de passeio.","erro");
     if(Vida.emServico(J,modelo))return;
+    if(rede?.compartilhado){
+      if(pedido && performance.now()-pedido.quando<2500)return;
+      const alvo=chaveCivil(o);
+      if(rede.mundo("roubo",alvo))pedido={alvo,o,modelo,quando:performance.now()};
+      return;
+    }
+    retirarCivil(o);assumirCivil(o,modelo);
+  }
+  const retirados=new Set();
+  let pedido=null;
+  function chaveCivil(o){
+    const i=M.estacionados.indexOf(o);
+    if(i>=0)return "vaga:"+i;
+    return o.chaveOnline??o.id;
+  }
+  function retirarCivil(o){
     const i=trafego.carros.indexOf(o);
     if(i>=0)trafego.carros.splice(i,1);
     else if(M.estacionados.includes(o)){
@@ -331,6 +351,8 @@
     }else for(const lista of patioHotel.values()){
       const k=lista.indexOf(o); if(k>=0)lista.splice(k,1);
     }
+  }
+  function assumirCivil(o,modelo){
     const antigo=fotografar().carro;
     J.garagem[antigo.modelo]={...J.garagem[antigo.modelo],combustivel:antigo.combustivel,dano:antigo.dano,danoMotor:antigo.danoMotor,odometro:antigo.odometro,etanol:antigo.etanol,contaminado:antigo.contaminado,cor:corDoVeiculo(antigo.modelo)};
     ape=null; olhar.yaw=olhar.pitch=0;
@@ -352,12 +374,12 @@
       const dx=p.x-ape.x,dz=p.z-ape.z,t=dx*cx+dz*cz;
       if(t>0 && t<dist && Math.abs(dx*cz-dz*cx)<.55+t*.04){dist=t;alvo=p;}
     }
-    if(!alvo)return;
+    if(!alvo)return rede?.mundo("disparo");
     for(let i=.5;i<dist;i+=.5){
       const x=ape.x+cx*i,z=ape.z+cz*i;
-      if(colisor.vizinhos(x,z).some(o=>o.circulo?Math.hypot(x-o.x,z-o.z)<o.r:Fisica.pontoNaCaixa(x,z,o,0)))return;
+      if(colisor.vizinhos(x,z).some(o=>o.circulo?Math.hypot(x-o.x,z-o.z)<o.r:Fisica.pontoNaCaixa(x,z,o,0)))return rede?.mundo("disparo");
     }
-    gente.derrubar(alvo); cena.mancha(alvo.x,alvo.z);
+    rede?.mundo("disparo",alvo.id);gente.derrubar(alvo); cena.mancha(alvo.x,alvo.z);
     avisar("Acertou","erro","acerto",400);
   }
   for(const b of $("passos").children){
@@ -708,6 +730,7 @@
     abrirPainel("GPS — escolher destino", (destino ? '<div class="item"><div class="txt">Destino atual: <b>' + destino.nome + '</b></div><button class="botao sec" data-acao="limparGps">Cancelar rota</button></div>' : "") +
       '<div class="item"><div class="txt"><b>🛢️ Dismarlub · Troca de óleo</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irOleo">Ir</button></div>'+
       [M.comercios.farmalar,M.comercios.bras].map(l=>'<div class="item"><div class="txt"><b>'+(l.id==="bras"?"👕 ":"💊 ")+l.nome+'</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irLoja" data-x="'+l.id+'">Ir</button></div>').join("")+
+      '<details><summary class="botao sec">Giro Baixo Customs · Personalização</summary>'+locais.filter(l=>l.cat==="custom").map(itemLocal).join("")+'</details>'+
       '<details><summary class="botao sec">Prefeituras</summary>'+locais.filter(l=>l.cat==="prefeitura").map(itemLocal).join("")+'</details>'+
       '<details><summary class="botao sec">Marson, Cine Mania e Veiling Holambra</summary>'+locais.filter(l=>["marson_co","marson_an","cinemania","veiling"].includes(l.marca)).map(itemLocal).join("")+'</details>'+
       '<details><summary class="botao sec">Shopping da Variedade e Crocase</summary>'+locais.filter(l=>["variedade","crocase"].includes(l.marca)).map(itemLocal).join("")+'</details>'+
@@ -873,9 +896,18 @@
     if (!patioHotel.has(h)) {
       const l = [];
       const raro={ca:["super","#f9c51a"],co:["gol_gti_1993","#2450cf"],ho:["muscle","#aa212a"]}[h.cidade.id];
+      let seed=719+M.hoteis.indexOf(h)*443;
+      const rand=()=>((seed=seed*16807%2147483647)/2147483647);
       h.vagas.forEach((v,i) => {
+        const chave="hotel:"+M.hoteis.indexOf(h)+":"+i;
+        const antes=l.length;
         if(raro && i===2)l.push(clienteParado(v,raro[0],raro[1],v.x,v.z,v.ang,0));
-        else if (Math.random() < 0.45) l.push(clienteParado(v, sortear(CLIENTES.slice(0,-2))[0], sortear(CORES), v.x, v.z, v.ang + (Math.random() < 0.5 ? 0 : PI), Math.random() * 3)); });
+        else if (rand()<.45)l.push(clienteParado(v,CLIENTES[Math.floor(rand()*(CLIENTES.length-2))][0],CORES[Math.floor(rand()*CORES.length)],v.x,v.z,v.ang+(rand()<.5?0:PI),rand()*3));
+        if(l.length>antes){
+          l.at(-1).chaveOnline=chave;
+          if(retirados.has(chave))l.pop();
+        }
+      });
       patioHotel.set(h, l);
     }
     return patioHotel.get(h);
@@ -1287,6 +1319,26 @@
   let nomeOnline="Motorista",tempoMapa=0;
   function eventoRede(m){
     if(!rede)return;
+    if(m.t==="evento"){
+      if(m.acao==="negado"){pedido=null;avisar("Veículo indisponível.","erro");return;}
+      if(m.acao==="roubo"){
+        if(typeof m.alvo==="string")retirados.add(m.alvo);
+        const o=[...M.estacionados,...trafego.carros,...Array.from(patioHotel.values()).flat()].find(p=>chaveCivil(p)===m.alvo);
+        if(o)retirarCivil(o);
+        if(m.id===rede.meuId && pedido?.alvo===m.alvo){
+          const pend=pedido;pedido=null;
+          if(ape && !ape.carona && Math.hypot(ape.x-pend.o.x,ape.z-pend.o.z)<6)assumirCivil(pend.o,pend.modelo);
+        }
+        return;
+      }
+      const ref=ape||carro;
+      if(m.id===rede.meuId || Math.hypot(ref.x-m.x,ref.z-m.z)>110)return;
+      if(m.acao==="disparo"){
+        Som.disparo();if(m.alvo)cena.mancha(m.x,m.z);
+      }
+      if(m.acao==="batida" || m.acao==="queda")Som.batida(m.impacto||4);
+      return;
+    }
     if(m.t==="lotado" && ape?.carona){desembarcar();avisar("Carro lotado ou indisponível.","erro");}
     if(m.t==="radio")avisar("📻 Nova música na Rádio Rodovia","ok");
     if(m.t==="chat"){
@@ -1375,9 +1427,56 @@
   function noBox(){
     if(ape || manobra)return null;
     if(Fisica.pontoNaCaixa(carro.x,carro.z,M.dismarlub.box))return M.dismarlub;
+    for(const c of M.cidades){
+      const loja=M.comercios["giro_"+c.id];
+      if(Fisica.pontoNaCaixa(carro.x,carro.z,loja.box)||loja.baias.some(b=>Fisica.pontoNaCaixa(carro.x,carro.z,b)))return loja;
+    }
     const ws=M.comercios.ws;
     return ws.baias.some(b=>Fisica.pontoNaCaixa(carro.x,carro.z,b))?ws:null;
   }
+  const acabamento=()=>manobra?{}:J.vida.custom[carro.modeloId]||{};
+  function abrirCustom(){
+    const loja=noBox();
+    if(loja?.cat!=="custom" || carro.motorLigado || Math.abs(carro.v)>.1)
+      return avisar(T("Pare e desligue o motor ({ignicao})."),"erro");
+    const id=carro.modeloId,op=acabamento(),cor=corDoVeiculo(id);
+    const botao=(k,t)=>'<button class="botao sec" data-acao="custom" data-x="'+k+'">'+t+'</button>';
+    const cores=(k,valor)=>'<input type="color" id="'+k+'" value="'+valor+'">';
+    const pecas=Object.entries(Vida.catalogo).map(([k,[nome,valor,efeito]])=>
+      '<div class="item"><div class="txt"><b>'+nome+'</b><br><small>'+efeito+'</small></div>'+
+      (J.vida.pecas[id]?.[k]?"✓ Instalado":botao(k,reais(valor)))+'</div>').join("");
+    abrirPainel(loja.nome,'<div class="customLoja"><b>'+Fisica.ficha(carro).nome+'</b> · '+reais(J.dinheiro)+
+      '<p>Visual grátis · As alterações ficam salvas neste veículo.</p><div class="customCores">'+
+      '<label>Pintura '+cores("corCustom",cor)+'</label><label>Faróis '+cores("farolCustom",op.farol||"#fff4e0")+'</label>'+
+      '<label>LED '+cores("ledCustom",op.led||"#16e8b2")+'</label></div>'+
+      botao("cores","Aplicar cores")+botao("suspensao",baixo()?"Altura original":"Rebaixar")+
+      botao("neon",op.neon?"Remover neon":"Instalar neon")+botao("som",op.som?"Remover caixas":"Instalar paredão")+
+      botao("rodas",op.rodas?"Aros originais":"Aros com LED")+
+      '<p>Com o paredão instalado, abra Som do carro e escolha uma música. O grave acompanha a batida.</p>'+
+      '<h3>Desempenho</h3>'+pecas+'</div>');
+  }
+  ACOES_PAINEL.custom=k=>{
+    if(noBox()?.cat!=="custom" || carro.motorLigado || Math.abs(carro.v)>.1)return;
+    const id=carro.modeloId,op=J.vida.custom[id]??={};
+    if(k==="cores"){
+      const cor=$("corCustom").value;
+      (J.garagem[id]??={}).cor=cor;
+      op.farol=$("farolCustom").value;op.led=$("ledCustom").value;
+      cena.trocarVeiculo(id,cor);
+    }else if(k==="suspensao")J.vida.rebaixados[id]=!baixo();
+    else if(["neon","som","rodas"].includes(k))op[k]=!op[k];
+    else if(Object.hasOwn(Vida.catalogo,k)){
+      try{Vida.equipar(J,id,k);}catch(e){$("painelTitulo").textContent=e.message;return;}
+    }else return;
+    salvarJogo(true);abrirCustom();
+  };
+  const podeBaixar=()=>!manobra;
+  const baixo=()=>podeBaixar() && !!J.vida.rebaixados[carro.modeloId];
+  ACOES_PAINEL.altura=()=>{
+    if(!noBox() || carro.motorLigado || Math.abs(carro.v)>.1 || !podeBaixar())return;
+    J.vida.rebaixados[carro.modeloId]=!baixo();
+    salvarJogo(true);abrirOleo();
+  };
   function precoOleo(){
     const moto=Fisica.ehMoto(carro.modeloId), pesado=Fisica.ficha(carro).capacidade;
     if(noBox()===M.comercios.ws)return moto?49:pesado?405:149;
@@ -1388,6 +1487,7 @@
     const restante=Math.ceil(((J.vida.oleo?.[carro.modeloId]||0)-carro.odometro)*M.ESCALA/1000);
     abrirPainel(noBox().nome,'<h2>'+Fisica.ficha(carro).nome+'</h2><p>Óleo e filtro · 5% de economia de combustível por 5.000 km no jogo.</p>'+
       '<button class="botao sec" data-acao="garagemOleo">🚗 Garagem · Escolher veículo</button>'+
+      (podeBaixar()?'<button class="botao" data-acao="altura">'+(baixo()?"Voltar à altura original":"Rebaixar veículo")+'</button>':'')+
       (restante>0?'<p>Troca em dia. Restam '+restante+' km.</p>':'<button class="botao" data-acao="trocarOleo">Trocar por '+reais(precoOleo())+'</button>'));
   }
   ACOES_PAINEL.garagemOleo=()=>{
@@ -1406,7 +1506,7 @@
     fecharPainel(); salvarJogo(true); avisar(noBox().nome+" · Óleo e filtro trocados!","ok");
   };
   function interagir() {
-    if(noBox())return abrirOleo();
+    if(noBox())return noBox().cat==="custom"?abrirCustom():abrirOleo();
     const onde = M.ondeEsta(carro.x, carro.z);
     if (onde.tipo === "posto") {
       if (Math.abs(carro.v) > 0.3) return avisar("Pare o carro para usar o posto", "erro");
@@ -1433,7 +1533,7 @@
     desenharMapa();
   }
   function escalaMapa(cv) { return Math.min(cv.width / (M.limites.x1 - M.limites.x0), cv.height / (M.limites.z1 - M.limites.z0)) * zoomMapa; }
-  const ICONE_EMP = { prefeitura:"🏛️", oleo:"🛢️", delegacia: "🚓", mercado: "🛒", lanche: "🍔", banco: "🏦", farmacia: "💊", loja: "🛍️", padaria: "🥖", pecas: "🔧", academia: "🏋️", ceramica: "🏭", usina: "🏭", refinaria: "🏭", shopping: "🏬", flores: "🌷", fabrica: "🏭" };
+  const ICONE_EMP = { custom:"🔊", prefeitura:"🏛️", oleo:"🛢️", delegacia: "🚓", mercado: "🛒", lanche: "🍔", banco: "🏦", farmacia: "💊", loja: "🛍️", padaria: "🥖", pecas: "🔧", academia: "🏋️", ceramica: "🏭", usina: "🏭", refinaria: "🏭", shopping: "🏬", flores: "🌷", fabrica: "🏭" };
   function desenharMapa() {
     const cv = $("mapaGrande"), g = cv.getContext("2d"), W = cv.width, H = cv.height, e = escalaMapa(cv);
     const tr = (x, z) => [W / 2 + (x - centroMapa.x) * e, H / 2 + (z - centroMapa.z) * e];
@@ -1642,7 +1742,7 @@
         }
         if(telaAberta()==="telaMapa" && agora>tempoMapa){desenharMapa();tempoMapa=agora+300;}
         if(ape?.carona && (pausado||telaAberta()))seguirCarona(rede.lista());
-        rede.enviar(carro,{nome:nomeOnline,cor:corDoVeiculo(carro.modeloId),aPe:!!ape,px:ape?.x,pz:ape?.z,carona:ape?.carona?.id});
+        rede.enviar(carro,{custom:acabamento(),baixo:baixo(),policia:busca.viaturas.map(({x,z,ang,v})=>({x,z,ang,v})),nome:nomeOnline,cor:corDoVeiculo(carro.modeloId),aPe:!!ape,px:ape?.x,pz:ape?.z,carona:ape?.carona?.id});
       }
       if(interior){interior.quadro(dt,seg,teclas);agendar(quadro);return;}
       if (emGaragem && garagem3d) {
@@ -1704,9 +1804,10 @@
         }
         // trânsito, online e colisões
         const quantos = trafego.carga(Math.floor(J.minutos / 60) % 24);
-        trafego.atualizar(dt, ape ? { x: ape.x, z: ape.z, ang: ape.ang, v: ape.v, comp: 0.7, larg: 0.7 } : { x: c.x, z: c.z, ang: c.ang, v: c.v, comp: Fisica.ficha(c).comp, larg: Fisica.ficha(c).larg, partes:Fisica.ficha(c).articulacao?Fisica.corpos(c):null }, modoTeste && params.has("semTrafego") ? 0 : quantos);
+        if(rede?.compartilhado)rede.aplicarMundo(trafego,gente);
+        else trafego.atualizar(dt, ape ? { x: ape.x, z: ape.z, ang: ape.ang, v: ape.v, comp: 0.7, larg: 0.7 } : { x: c.x, z: c.z, ang: c.ang, v: c.v, comp: Fisica.ficha(c).comp, larg: Fisica.ficha(c).larg, partes:Fisica.ficha(c).articulacao?Fisica.corpos(c):null }, modoTeste && params.has("semTrafego") ? 0 : quantos);
         const remotos = rede ? rede.lista() : [];
-        gente.atualizar(dt, ape || c, (J.minutos / 60) % 24, trafego.estado.tempo);
+        if(!rede?.compartilhado)gente.atualizar(dt, ape || c, (J.minutos / 60) % 24, trafego.estado.tempo);
         if(ape?.carona) seguirCarona(remotos);
         else if (ape) {
           // o mouse gira a câmera; as setas também (←/→ giram, ↑/↓ andam) para quem joga só no teclado
@@ -1728,7 +1829,7 @@
         const evs = noclip&&!ape ? [] : Fisica.colisoes(c, colisor, trafego.carros.concat(remotos.flatMap(r=>r.modelo==="gigante"?Fisica.corpos(r).map(b=>({...b,id:r.id})):r), estacionadosHotel(), gente.lista.filter((p) => !p.caido)), relogio, ultimaBatida);
         // atropelou alguém?
         for (const p of gente.lista) if (p.batido === relogio && !p.caido && vAntes > 1.2) {
-          gente.derrubar(p);
+          rede?.mundo("queda",p.id);gente.derrubar(p);
           J.stats.atropelamentos = (J.stats.atropelamentos || 0) + 1;
           multar({ valor: Economia.MULTA.gravissima * 3, texto: "Atropelamento de " + (p.tipo === "bike" ? "ciclista" : "pedestre"), pontos: 7 }, "a " + Math.round(vAntes * 3.6) + " km/h");
           avisar("🚑 Você atropelou " + (p.tipo === "bike" ? "um ciclista" : "um pedestre") + "! A ambulância já foi chamada.", "multa", "atropelou", 1500);
@@ -1746,7 +1847,10 @@
           }
           diag.eventos.push("batida:" + e.em);
         }
-        for (const t of trafego.carros) if (t.batido === relogio) t.batido = trafego.estado.tempo;
+        for (const t of trafego.carros) if (t.batido === relogio){
+          t.batido=trafego.estado.tempo;
+          rede?.mundo("batida",t.id,{vbx:t.vbx,vbz:t.vbz,giroBat:t.giroBat,impacto:vAntes});
+        }
         if (c.dano >= 100 && c.motorLigado) { c.motorLigado = false; avisar("O carro ficou muito danificado. Chame o guincho (Esc).", "erro"); }
         // seta desliga sozinha depois da curva
         if (c.luzes.seta) { if (Math.abs(c.direcao) > 0.12) setaVirou = true; else if (setaVirou && Math.abs(c.direcao) < 0.03) { c.luzes.seta = 0; setaVirou = false; } }
@@ -1762,7 +1866,7 @@
         sentirPassageiro(dt, kmh, limite, evs.length > 0);
         atualizarAbastecimento(dt);
         const oficina=noBox();
-        if(oficina)mostrarInteracao(T(c.motorLigado || Math.abs(c.v)>.1?oficina.nome+" · Pare e desligue o motor ({ignicao})":"{interagir} — "+oficina.nome+" · Óleo e garagem"));
+        if(oficina)mostrarInteracao(T(c.motorLigado || Math.abs(c.v)>.1?oficina.nome+" · Pare e desligue o motor ({ignicao})":"{interagir} — "+oficina.nome+(oficina.cat==="custom"?" · Personalizar":" · Óleo e garagem")));
         if (onde0.tipo === "posto" && !abastecendo) mostrarInteracao(Math.abs(c.v) < 0.3 && !c.motorLigado ? T("{interagir} — abastecer / oficina") : T("Posto: pare e desligue o motor ({ignicao}) para abastecer"));
         atualizarTrabalho(dt);
         atualizarManobra(dt, kmh);
@@ -1792,7 +1896,7 @@
         const t=J.trabalho;
         cena.jogador.cargaVisual(t?.toneladas && t.etapa==="entregar" ? (t.item.includes("cana-de-açúcar")?"cana":"caixas") : null);
       }
-      cena.atualizar({ ape, relogio, meuId:rede?.meuId, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
+      cena.atualizar({ ape, custom:acabamento(),pulso:celular.pulso(!!acabamento().som||remotos.some(o=>o.custom?.som && Math.hypot(o.x-(ape||c).x,o.z-(ape||c).z)<22)),baixo:baixo(), relogio, meuId:rede?.meuId, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
       tGps -= dt;
       if (tGps <= 0 && (cena.cockpit.moto || cena.cockpit.multimidia)) { tGps = 0.25; GPS.desenharTela(cena.cockpit.cvGps, M, c, rota, progresso, { instrucao: destino && progresso ? GPS.instrucao(progresso, destino.nome).curta : "", estrada: est.onde.e ? (est.onde.e.sigla || est.onde.e.nome) : est.onde.cidade ? est.onde.cidade.nome : "", limite: est.limite, eta: etaSeg() }); cena.cockpit.texGps.needsUpdate = true; }
       const desenhar = !pularQuadros || diag.quadros % pularQuadros === 0 || diag.quadros < 3;

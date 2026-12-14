@@ -203,3 +203,9 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
 #historico p{background:#203940;color:white;padding:9px;border-radius:12px;max-width:90%;overflow-wrap:anywhere}
 #historico p.eu{background:#09564c;margin-left:auto}
 #historico strong,#historico a{display:block;color:#a4ffce;font-size:12px}
+.customLoja{background:linear-gradient(135deg,#0a2529,#0f1725);padding:16px;border-top:4px solid #43f2be;border-radius:12px}
+.customLoja>b{color:#43f2be}
+.customCores{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
+.customCores label{display:grid;gap:6px;flex:1;min-width:74px}
+.customCores input{width:100%;height:40px;border:none;background:transparent;cursor:pointer}
+.customLoja button{margin:3px}

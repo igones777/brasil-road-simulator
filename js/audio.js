@@ -225,5 +225,23 @@
       n(a,.23,.03,i%2?"triangle":"sine");
     }
   }
-  global.Som = { radio,jazz, disparo(){estalo(.46,3600,.08);estalo(.34,500,.27);tom(88,.16,.22,"triangle",0);}, iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, alternarMudo, definirVolume, VOZES };
+  let analisador,filtroGrave,espectro;
+  function conectarSom(audios){
+    iniciar();
+    if(!ctx || analisador)return;
+    filtroGrave=ctx.createBiquadFilter();filtroGrave.type="lowshelf";filtroGrave.frequency.value=140;
+    analisador=ctx.createAnalyser();analisador.fftSize=512;analisador.smoothingTimeConstant=.5;
+    espectro=new Uint8Array(analisador.frequencyBinCount);
+    const compressor=ctx.createDynamicsCompressor();
+    compressor.threshold.value=-9;
+    filtroGrave.connect(analisador);analisador.connect(compressor);compressor.connect(geral);
+    for(const audio of audios)ctx.createMediaElementSource(audio).connect(filtroGrave);
+  }
+  function pulso(grave){
+    if(!analisador)return 0;
+    filtroGrave.gain.setTargetAtTime(grave?8:0,ctx.currentTime,.08);
+    analisador.getByteFrequencyData(espectro);
+    return Math.max(0,(espectro[1]+espectro[2]-170)/340);
+  }
+  global.Som = { conectarSom,pulso,radio,jazz, disparo(){estalo(.46,3600,.08);estalo(.34,500,.27);tom(88,.16,.22,"triangle",0);}, iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, alternarMudo, definirVolume, VOZES };
 })(window);

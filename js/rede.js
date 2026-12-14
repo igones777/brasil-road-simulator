@@ -15,6 +15,42 @@
     const avisar = () => aoMudar && aoMudar(status, erro);
 
     const chat=[];
+    let compartilhado=false,quadro=null;
+    function receberMundo(m){
+      if(m.t==="bemvindo" && m.mundo){
+        compartilhado=true;
+        for(const alvo of m.retirados)evento({t:"evento",acao:"roubo",alvo});
+      }
+      if(m.t==="evento"){
+        if(m.acao==="disparo" && remotos.has(m.id))remotos.get(m.id).efeitoAte=performance.now()+850;
+        evento(m);return true;
+      }
+      if(m.t!=="mundo")return false;
+      for(const tipo of ["carros","gente"]){
+        const antigos=new Map(quadro?.[tipo].map(p=>[p.id,p]));
+        for(const p of m[tipo]){
+          const q=antigos.get(p.id);
+          if(q && Math.hypot(p.x-q.x,p.z-q.z)<15)p.de={x:q.x,z:q.z,ang:q.ang};
+        }
+      }
+      quadro=m;quadro.inicio=performance.now();return true;
+    }
+    function aplicarMundo(trafego,gente){
+      if(!compartilhado || !quadro)return;
+      const k=Math.min(1,(performance.now()-quadro.inicio)/100);
+      for(const [tipo,lista] of [["carros",trafego.carros],["gente",gente.lista]]){
+        lista.length=0;
+        for(const p of quadro[tipo]){
+          const q=p.de;
+          if(!q){lista.push({...p});continue;}
+          const da=p.ang-q.ang;
+          lista.push({...p,x:q.x+(p.x-q.x)*k,z:q.z+(p.z-q.z)*k,ang:q.ang+Math.atan2(Math.sin(da),Math.cos(da))*k});
+        }
+      }
+    }
+    function mundo(acao,alvo,dados={}){
+      return compartilhado && mandar({t:"evento",acao,alvo,...dados});
+    }
     let legado=false;
     let ajuste=0,faixas=[],faixa=0,inicio=0,pronto=false;
     const agora=()=>Date.now()+ajuste;
@@ -36,6 +72,7 @@
       return pronto && mandar(m);
     }
     function receber(msg) {
+      if(msg && receberMundo(msg))return;
       if(msg?.t==="chat"){
         if(msg.para && msg.para!==meuId && msg.id!==meuId)return;
         chat.push(msg);if(chat.length>80)chat.shift();
@@ -50,7 +87,10 @@
         if(msg.t==="bemvindo")mandar({t:"hora",eco:Date.now()});
         if(msg.t==="radio")evento(msg);
       }
-      if(msg?.t==="bemvindo" && !Number.isFinite(msg.agora))legado=true;
+      if(msg?.t==="bemvindo" && !msg.mundo){
+        legado=!Number.isFinite(msg.agora);
+        erro="Servidor antigo · mundo local";avisar();
+      }
       if (!msg || msg.id === meuId) return;
       if (msg.t === "estado") {
         // O servidor antigo só repassa o modelo. O sufixo distingue a moto
@@ -67,7 +107,7 @@
         r.cor = /^#[0-9a-f]{6}$/i.test(msg.cor) ? msg.cor : "#888888";
         if(r.modelo!==msg.modelo){r.amostras.length=0;r.visual=null;}
         r.modelo = typeof Fisica !== "undefined" && Object.hasOwn(Fisica.CARROS,msg.modelo) ? msg.modelo : "hatch";
-        r.px=msg.px;r.pz=msg.pz;r.aPe=!!msg.aPe; r.carona=msg.carona || "";
+        r.px=msg.px;r.pz=msg.pz;r.custom=msg.custom;r.baixo=!!msg.baixo;r.aPe=!!msg.aPe; r.carona=msg.carona || "";
         const instante=performance.now(),ultima=r.amostras.at(-1);
         if(ultima && (instante-ultima.t>600 || Math.hypot(ultima.x-msg.x,ultima.z-msg.z)>35)){
           r.amostras.length=0;r.visual=null;
@@ -95,7 +135,7 @@
     } else {
       try {
         ws = new WebSocket(endereco);
-        ws.onopen = () => { status = "online"; ws.send(JSON.stringify({ t: "oi", id: meuId, nome: perfil.nome, cor: perfil.cor })); avisar(); };
+        ws.onopen = () => { status = "online"; ws.send(JSON.stringify({ t: "oi", mundo:1, id: meuId, nome: perfil.nome, cor: perfil.cor })); avisar(); };
         ws.onmessage = (e) => { try { receber(JSON.parse(e.data)); } catch (x) { /* mensagem inválida */ } };
         ws.onclose = () => { pronto=false; remotos.clear(); status = "desconectado"; avisar(); };
         ws.onerror = () => { status = "erro"; erro = "Não foi possível conectar em " + endereco; avisar(); };
@@ -110,7 +150,7 @@
       if(ws && ws.bufferedAmount>8192)return;
       anterior=chave;
       ultimoEnvio = agora;
-      const msg = { t: "estado", id: meuId, nome: perfil2.nome, cor: perfil2.cor, modelo: c.modeloId, px:perfil2.px,pz:perfil2.pz,aPe:perfil2.aPe, carona:perfil2.carona, x: +c.x.toFixed(2), z: +c.z.toFixed(2), ang: +c.ang.toFixed(3), dobra:c.dobra, v: +c.v.toFixed(2), direcao: +c.direcao.toFixed(3), freando: c.freando, seta: c.luzes.seta, alerta: c.luzes.alerta, farol: c.luzes.farol > 0 };
+      const msg = { t: "estado", custom:perfil2.custom,baixo:perfil2.baixo,policia:perfil2.policia, id: meuId, nome: perfil2.nome, cor: perfil2.cor, modelo: c.modeloId, px:perfil2.px,pz:perfil2.pz,aPe:perfil2.aPe, carona:perfil2.carona, x: +c.x.toFixed(2), z: +c.z.toFixed(2), ang: +c.ang.toFixed(3), dobra:c.dobra, v: +c.v.toFixed(2), direcao: +c.direcao.toFixed(3), freando: c.freando, seta: c.luzes.seta, alerta: c.luzes.alerta, farol: c.luzes.farol > 0 };
       if(legado && msg.aPe){
         const prefixo="pe_"+(msg.carona||"0")+"_";
         msg.modelo=prefixo+(prefixo.length+msg.modelo.length<=24?msg.modelo:"hatch");
@@ -149,7 +189,7 @@
         o.visual=p;
         o.andou=(o.andou||0)+Math.abs(p.v)*dt;
         const S = Fisica.CARROS[o.modelo] || Fisica.CARROS.hatch;
-        r.push({ id, px:Number.isFinite(p.px)?p.px:o.px,pz:Number.isFinite(p.pz)?p.pz:o.pz,angPe:o.angPe||0,passo:o.passo||0,andando:agora-o.andando<200,aPe:o.aPe, carona:o.carona, modeloId:o.modelo, nome: o.nome, cor: o.cor, modelo: o.modelo || "hatch", comp: S.comp, larg: S.larg, x: p.x, z: p.z, ang: p.ang, dobra:p.dobra, v: p.v, direcao: p.direcao, freando: p.freando, seta: p.seta, alerta: p.alerta, farol: p.farol, andou: o.andou });
+        r.push({ id, custom:o.custom,baixo:o.baixo, efeito:o.efeitoAte>agora, px:Number.isFinite(p.px)?p.px:o.px,pz:Number.isFinite(p.pz)?p.pz:o.pz,angPe:o.angPe||0,passo:o.passo||0,andando:agora-o.andando<200,aPe:o.aPe, carona:o.carona, modeloId:o.modelo, nome: o.nome, cor: o.cor, modelo: o.modelo || "hatch", comp: S.comp, larg: S.larg, x: p.x, z: p.z, ang: p.ang, dobra:p.dobra, v: p.v, direcao: p.direcao, freando: p.freando, seta: p.seta, alerta: p.alerta, farol: p.farol, andou: o.andou });
       }
       return r;
     }
@@ -167,7 +207,7 @@
       if (ws) ws.close();
     }
 
-    return { enviar, lista, fechar, chat,mensagem,sintonizar,sintonia,agora,get pronto(){return pronto;}, get status() { return status; }, get erro() { return erro; }, meuId };
+    return { enviar, lista, fechar, aplicarMundo,mundo,get compartilhado(){return compartilhado;}, chat,mensagem,sintonizar,sintonia,agora,get pronto(){return pronto;}, get status() { return status; }, get erro() { return erro; }, meuId };
   }
 
   // endereço sugerido: se o jogo foi aberto pelo servidor do jogo, usa o mesmo endereço

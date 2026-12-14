@@ -317,7 +317,7 @@
         j.dinheiro+=premio-n; v.rolos=r.join(" "); api.salvar();
         return rodar(r,premio===n?"Aposta devolvida":premio?"Prêmio de "+grana(premio):"Perdeu "+grana(n));
       }
-      if(op==="equipar"||op==="guardar"){
+      if((op==="equipar" && pagina==="armas")||op==="guardar"){
         const i=Number(id);
         if(op==="equipar"&&!v.itens.includes(i)){
           const custo=api.itens[i][1]; Vida.exigir(j.dinheiro>=custo,"Saldo insuficiente.");
@@ -384,7 +384,11 @@
     };
     $("celVoltar").onclick=()=>abrir();
     $("celSair").onclick=api.fechar;
-    return {abrir,atualizar,historico,fechar(){pagina="inicio";trilha(false);},pararRadio(){player.pause();fm.pause();}};
+    function pulsoSom(grave){
+      if(player.paused && fm.paused)return 0;
+      Som.conectarSom([player,fm]);return Som.pulso(grave);
+    }
+    return {abrir,pulso:pulsoSom,atualizar,historico,fechar(){pagina="inicio";trilha(false);},pararRadio(){player.pause();fm.pause();}};
   }
   global.Celular={criar};
 })(globalThis);

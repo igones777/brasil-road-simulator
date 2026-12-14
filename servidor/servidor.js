@@ -47,7 +47,7 @@ const servidor = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server: servidor, path: "/ws", maxPayload: 4096 });
+const wss = new WebSocketServer({ server: servidor, path: "/ws", maxPayload: 4096, perMessageDeflate:{threshold:1500,serverNoContextTakeover:true,clientNoContextTakeover:true,zlibDeflateOptions:{level:2}} });
 const faixas=require("./radio.json").slice(0,10);
 const duracao=i=>faixas[i]?.segundos||64;
 let faixa=0,inicio=Date.now(),troca=0;
@@ -61,6 +61,17 @@ function radio(){
 }
 const jogadores = new Map();   // ws -> {id, nome}
 
+let mundo,quadro=0,ultimo=Date.now();
+setInterval(()=>{
+  const agora=Date.now(),dt=Math.min(.15,(agora-ultimo)/1000);ultimo=agora;
+  if(!mundo || !jogadores.size)return;
+  const todos=[...jogadores.values()].filter(j=>j.mundo);
+  mundo.passo(todos,dt);
+  if(++quadro%2)return;
+  for(const [s,j] of jogadores)if(j.pos && s.readyState===1 && s.bufferedAmount<65536)
+    s.send(JSON.stringify(mundo.quadro(j,todos)));
+},50).unref();
+
 wss.on("connection", (ws) => {
   ws.on("message", (bruto) => {
     let msg;
@@ -70,7 +81,11 @@ wss.on("connection", (ws) => {
       const id = String(msg.id || "").replace(/[^a-z0-9]/gi, "").slice(0, 12) || Math.random().toString(36).slice(2, 10);
       if(jogadores.has(ws)||[...jogadores.values()].some(p=>p.id===id))return ws.close();
       jogadores.set(ws, { id, nome: String(msg.nome || "Motorista").slice(0, 16) });
-      ws.send(JSON.stringify({ t: "bemvindo", id, online: jogadores.size, faixas, ...radio() }));
+      if(msg.mundo===1){
+        mundo??=require("./mundo").criar();
+        jogadores.get(ws).mundo=true;
+      }
+      ws.send(JSON.stringify({ t: "bemvindo", mundo:msg.mundo===1,retirados:[...(mundo?.retirados||[])], id, online: jogadores.size, faixas, ...radio() }));
       console.log("+ entrou:", jogadores.get(ws).nome, "(" + jogadores.size + " online)");
       return;
     }
@@ -96,7 +111,16 @@ wss.on("connection", (ws) => {
       for(const [s,p] of jogadores)if(s.readyState===1 && (!para || para===p.id || p===j))s.send(dados);
       return;
     }
+    if(msg.t==="evento" && j.mundo){
+      const e=mundo.evento(j,msg);
+      if(e){
+        const json=JSON.stringify(e);
+        for(const [s,p] of jogadores)if(p.mundo&&s.readyState===1)s.send(json);
+      }else if(msg.acao==="roubo")ws.send(JSON.stringify({t:"evento",acao:"negado"}));
+      return;
+    }
     if(msg.t!=="estado")return;
+    if(j.mundo)mundo.posicionar(j,msg);
     const grupo=[...jogadores.values()];
     const motorista=grupo.find(p=>p!==j && p.id===msg.carona && !p.aPe);
     j.aPe=!!msg.aPe;
@@ -106,12 +130,15 @@ wss.on("connection", (ws) => {
       if(usados.length<3)j.carona=motorista.id;
     }
     if(msg.carona && !j.carona && j.aPe)ws.send('{"t":"lotado"}');
+    const op=msg.custom||{};
+    const cor=s=>typeof s==="string" && /^#[0-9a-f]{6}$/i.test(s)?s:undefined;
+    const custom={neon:!!op.neon,som:!!op.som,rodas:!!op.rodas,led:cor(op.led),farol:cor(op.farol)};
     // repassa só os campos esperados
     const saida = JSON.stringify({
       t: "estado", id: j.id, nome: String(msg.nome || j.nome).slice(0, 16), cor: String(msg.cor || "#888888").slice(0, 7),
       x: +msg.x || 0, z: +msg.z || 0, ang: +msg.ang || 0, dobra: Math.max(-1.31, Math.min(1.31, +msg.dobra || 0)), v: +msg.v || 0, direcao: +msg.direcao || 0,
       freando: !!msg.freando, seta: msg.seta | 0, alerta: !!msg.alerta, farol: !!msg.farol,
-      aPe:j.aPe, carona:j.carona, px:Number(msg.px)||0,pz:Number(msg.pz)||0,
+      custom,baixo:!!msg.baixo, aPe:j.aPe, carona:j.carona, px:Number(msg.px)||0,pz:Number(msg.pz)||0,
       modelo: /^[a-zA-Z0-9_]{2,24}$/.test(msg.modelo) ? msg.modelo : "hatch",
     });
     for (const outro of wss.clients) if (outro !== ws && outro.readyState === 1) outro.send(saida);

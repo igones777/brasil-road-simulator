@@ -222,27 +222,30 @@
     }
 
     // jogador = {x, z, ang, v, comp, larg}
-    function atualizar(dt, jogador, quantidade) {
+    function atualizar(dt, jogador, quantidade, todos=[jogador]) {
+      const perto=(c,r)=>Math.hypot(c.x-jogador.x,c.z-jogador.z)<r;
+      for(const j of todos)j.loc=M.localizar(j.x,j.z,1);
       estado.tempo += dt;
-      jogador.loc = M.localizar(jogador.x, jogador.z, 1);
+
       // nasce/some perto do jogador
       for (let i = carros.length - 1; i >= 0; i--) {
         const c = carros[i];
-        if (Math.hypot(c.x - jogador.x, c.z - jogador.z) > 1200) carros.splice(i, 1);
+        if (todos.every(j=>Math.hypot(c.x-j.x,c.z-j.z)>1200)) carros.splice(i, 1);
       }
       let novos = 0;
-      const naVia = carros.filter((c) => c.fase !== "rua" && !(c.cam && c.cam.balao)).length;
+      const naVia = carros.filter((c) => perto(c,1201) && c.fase !== "rua" && !(c.cam && c.cam.balao)).length;
       while (naVia + novos < quantidade && novos < 3) { if (!nascer(jogador, estado.tempo < 1 ? 60 : 450, 1000)) break; novos++; }
       // ruas da cidade: alguns carros subindo e descendo perto do jogador
       if (M.ruas && quantidade > 0) {
         const ruasPerto = M.ruas.filter((r) => Math.hypot(r.x0 - jogador.x, r.z0 - jogador.z) < 420);
-        let nRua = carros.filter((c) => c.fase === "rua" || (c.cam && c.cam.balao)).length;
+        let nRua = carros.filter((c) => perto(c,1201) && (c.fase === "rua" || (c.cam && c.cam.balao))).length;
         const alvo = Math.min(12, Math.round(ruasPerto.length * 1.6 * (quantidade / 28)));
         for (let k = 0; k < 2 && nRua < alvo && ruasPerto.length; k++) if (nascerRua(ruasPerto, jogador)) nRua++;
         for (let i = carros.length - 1; i >= 0; i--) if (carros[i].remover) carros.splice(i, 1);
       }
 
       for (const car of carros) {
+        const jogador=todos.reduce((a,b)=>Math.hypot(a.x-car.x,a.z-car.z)<Math.hypot(b.x-car.x,b.z-car.z)?a:b);
         let vAlvo;
         if (car.fase === "via") {
           vAlvo = (M.limite(car.e, car.s) / 3.6) * car.fator;

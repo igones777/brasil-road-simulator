@@ -706,12 +706,12 @@
     // Distâncias ao início da avenida. A fachada olha para o passeio.
     function filial(cidade,marca,nome,cat,s,lado,fundo){
       const rua=M.ruas.find(r=>r.cidade===cidade && r.acessoRodovia);
-      const id=(cat==="banco" || ["construtor","paguemenos","variedade","crocase","prefeitura"].includes(marca))?marca+"_"+cidade.id:marca;
+      const id=(cat==="banco" || ["construtor","paguemenos","variedade","crocase","prefeitura","giro"].includes(marca))?marca+"_"+cidade.id:marca;
       const ang=Math.atan2(rua.tz,rua.tx)+(lado>0?Math.PI:0);
       const rx=rua.nx*lado, rz=rua.nz*lado;
       const ponto=(d,u=0)=>({x:rua.x0+rua.tx*s+rx*d+Math.cos(ang)*u,
         z:rua.z0+rua.tz*s+rz*d+Math.sin(ang)*u,ang});
-      const ws=marca==="ws",alt=ws?6.2:cat==="banco"?8.2:6.8;
+      const ws=marca==="ws"||marca==="giro",alt=ws?6.2:cat==="banco"?8.2:6.8;
       const predio={...ponto(18),tipo:"empresa",comp:12,larg:9,alt};
       const em={...predio,id,marca,nome,cat,rua,cidade,s,lado,rx,rz,fundo,predio,vitrine:true,
         box:{...ponto(10.45),comp:12,larg:6.1}};
@@ -742,6 +742,7 @@
     for(const cidade of M.cidades){
       const [v,k]={an:[305,363],co:[234,307],pa:[106,232],ca:[194,242],ho:[234,307],ja:[188,232]}[cidade.id];
       filial(cidade,"variedade","Shopping da Variedade","loja",v,-1,"#29345b");
+      filial(cidade,"giro","Giro Baixo Customs · "+cidade.nome,"custom",{an:401,co:502,pa:485,ca:173,ho:431,ja:485}[cidade.id],-1,"#10242c");
       filial(cidade,"prefeitura","Prefeitura de "+cidade.nome,"prefeitura",{an:208,co:109,pa:135,ca:208,ho:109,ja:79}[cidade.id],1,"#155840");
       filial(cidade,"crocase","Crocase · Cases e Acessórios","loja",k,1,"#13161b");
     }

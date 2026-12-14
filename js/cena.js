@@ -56,18 +56,18 @@
       o.position.set(x,y,z);g.add(o);
     }
     if(l.marca){
-      const ws=l.marca==="ws",itau=l.marca==="itau",nu=l.marca==="nubank",cor=parseInt(l.fundo.slice(1),16);
+      const giro=l.marca==="giro",ws=l.marca==="ws"||giro,itau=l.marca==="itau",nu=l.marca==="nubank",cor=parseInt(l.fundo.slice(1),16);
       p(0xaaa7a2,0,.04,3.15,12,.07,15.3);
       for(const x of [-5.7,-2,2,5.7])p(0xffcb18,x,.084,7.6,.08,.015,5.7);
       p(ws?0x252835:cor,0,h-.15,0,12.2,.3,9.3);
       if(ws){
         p(0x30323c,0,5.3,0,12,1.8,9);
-        p(0xb9b1a4,0,2.25,-4.28,12,4.5,.44);
+        p(giro?0x153345:0xb9b1a4,0,2.25,-4.28,12,4.5,.44);
         for(const k of [-1,1]){
           p(0xe4dfcf,k*5.8,2.3,0,.4,4.6,9);
           p(0x303239,k*5.57,.9,0,.09,1.8,9);
           for(const z of [-2,1,3.5])p(luz,k*2.85,4.35,z,2.4,.08,.21);
-          for(const dx of [-.9,.9])p(0xd1212f,k*2.85+dx,.13,0,.32,.1,5.6);
+          for(const dx of [-.9,.9])p(giro?0x24e6b5:0xd1212f,k*2.85+dx,.13,0,.32,.1,5.6);
         }
         for(const x of [-5.72,0,5.72]){
           p(0x212431,x,2.2,4.22,.56,4.4,.61);
@@ -155,7 +155,11 @@
       painel(0,ws?5.16:(h+3.76)/2,ws?4.56:5.07,12,ws?1.45:h-3.76,(c,W,H)=>{
         c.fillStyle=l.fundo;c.fillRect(0,0,W,H);
         function txt(t,x,y,s){c.font="italic 900 "+s+"px Arial";c.textAlign="center";c.fillStyle="white";c.fillText(t,x,y);}
-        if(ws){
+        if(giro){
+          c.fillStyle="#43f2be";c.fillRect(0,H-12,W,12);
+          txt("GIRO BAIXO",453,128,140);
+          c.fillStyle="#43f2be";c.font="italic 900 96px Arial";c.fillText("CUSTOMS",1190,118);
+        }else if(ws){
           txt("WS",242,152,180);txt("Troca de Óleo",777,81,72);txt("e Lubrificantes",777,151,65);
           txt("Nacionais e",1310,81,43);txt("Importados",1310,137,43);
         }else if(l.marca==="prefeitura"){
@@ -649,7 +653,7 @@
     const moinhos = [];
     const agencias=new Map();
     for (const em of M.empresas) {
-      if(em.vitrine && (em.cat==="banco" || ["paguemenos","construtor","variedade","crocase"].includes(em.marca))){
+      if(em.vitrine && (em.cat==="banco" || ["paguemenos","construtor","variedade","crocase","giro"].includes(em.marca))){
         if(!agencias.has(em.marca))agencias.set(em.marca,criarVitrine(em));
         const g=agencias.get(em.marca).clone();g.position.set(em.x,0,em.z);g.rotation.y=-em.ang;mundo.add(g);continue;
       }
@@ -845,7 +849,7 @@
     const giroflexParados = [];
     for (const c of M.estacionados) {
       const v = MD.criarVeiculo(c.modelo, c.cor, { giroflex: c.giroflex }); v.grupo.position.set(c.x, 0, c.z); v.grupo.rotation.y = -c.ang; mundo.add(v.grupo);
-      c.ocultar=()=>{v.grupo.visible=false;};
+      c.ocultar=(oculto=true)=>{v.grupo.visible=!oculto;};
       if (v.giro) giroflexParados.push(v.giro);
     }
 
@@ -1056,11 +1060,74 @@
     // o id do carro da física pode usar outra carroceria (ex.: sedã japonês → "sedan")
     const carroceria = (id) => (Fisica.CARROS[id] && Fisica.CARROS[id].modelo) || id;
     const veiculos = new Map();
+    function descartarKit(o){
+      if(!o.kit)return;
+      o.kit.led.dispose();
+      for(const g of [o.kit.som,o.kit.neon])for(const m of g.children)if(m.geometry.type==="BoxGeometry")m.geometry.dispose();
+    }
     function removerRemoto(o){
+      descartarKit(o);
       scene.remove(o.grupo);
       Object.values(o.mats).forEach(m=>m.dispose());
       for(const sp of o.grupo.children) if(sp.isSprite && sp.userData.rotulo){
         sp.material.map.dispose(); sp.material.dispose();
+      }
+    }
+    // Materiais por veículo, geometrias compartilhadas entre as oficinas e o online.
+    const aroGeo=new T.TorusGeometry(1,.055,6,28), discoGeo=new T.CircleGeometry(1,24);
+    const gabinete=mat("escuro"),cone=mat("borracha");
+    function visual(o,op={},pulso=0){
+      const p=o.perfil;
+      o.mats.farol.emissive.set(op.farol||"#fff4e0");
+      if(o===jogador)farol.color.set(op.farol||"#fff4e0");
+      if(!o.kit && !(op.neon||op.som||op.rodas))return;
+      if(!o.kit){
+        const led=new T.MeshBasicMaterial(),grupos=[new T.Group(),new T.Group(),new T.Group()];
+        const [neon,som,rodas]=grupos;
+        o.grupo.add(...grupos);
+        const moto=o.moto,larg=moto ? .54:p.W*.81,comp=moto?p.eixo:p.L;
+        const caixa=(g,x,y,z,w,h,d,m)=>{
+          const obj=new T.Mesh(new T.BoxGeometry(w,h,d),m);obj.position.set(x,y,z);g.add(obj);
+        };
+        for(const l of [-1,1])caixa(neon,0,.23,l*larg*.55,comp*.46,.042,.055,led);
+        for(const r of o.rodas){
+          const eixo=moto?r:r.parent;
+          const z=moto?0:eixo.position.z;
+          for(const lado of (moto?[-1,1]:[Math.sign(z)])){
+            const aro=new T.Mesh(aroGeo,led);aro.scale.setScalar(p.r*.69);
+            aro.position.set(eixo.position.x+(moto && r===o.rodas[0]?p.xh:0),p.r,z+lado*(moto ? .094:p.W/2-Math.abs(z)+.012));
+            rodas.add(aro);
+          }
+        }
+        const d=moto ? .18:.31,n=moto?2:4,diam=larg/n*.86;
+        som.position.set(moto?-p.eixo*.45:-comp/2-.11,moto ? .94:p.carga?1.25:.76,0);
+        caixa(som,0,0,0,d,diam*1.34,larg, gabinete);
+        caixa(som,-d/2-.005,diam*.59,0,.022,.026,larg,led);
+        const falantes=[];
+        for(let i=0;i<n;i++){
+          const z=(i-(n-1)/2)*larg/n;
+          for(const [geo,m,tam,x] of [[aroGeo,led,.48,.02],[discoGeo,cone,.44,.023],[discoGeo,led,.16,.03]]){
+            const obj=new T.Mesh(geo,m);obj.position.set(-d/2-x,0,z);obj.rotation.y=-PI/2;
+            obj.scale.setScalar(diam*tam);som.add(obj);
+            if(tam===.16)falantes.push(obj);
+          }
+        }
+        o.kit={led,neon,som,rodas,falantes};
+      }
+      const k=o.kit;k.led.color.set(op.led||"#16e8b2");
+      k.neon.visible=!!op.neon;k.som.visible=!!op.som;k.rodas.visible=!!op.rodas;
+      k.rodas.position.y=o.queda||0;
+      if(k.som.visible)for(const obj of k.falantes)obj.scale.setScalar((o.moto ? .037:p.W*.028)*(1+.48*pulso));
+    }
+    function suspensao(o,baixo){
+      const queda=baixo ? (o.moto ? .045 : o.perfil.carga ? .135 : .095) : 0;
+      o.grupo.position.y=-queda;
+      if(o.queda===queda)return;
+      o.queda=queda;
+      for(const roda of o.rodas){
+        const p=o.moto?roda:roda.parent;
+        p.userData.alturaOriginal??=p.position.y;
+        p.position.y=p.userData.alturaOriginal+queda;
       }
     }
     function sincronizar(lista, prefixo) {
@@ -1083,6 +1150,7 @@
         if(o.rotulo)o.rotulo.visible=!m.aPe;
         if(o.piloto)o.piloto.visible=!m.aPe;
         o.grupo.position.set(m.x, 0, m.z);
+        if(prefixo==="r"){suspensao(o,m.baixo);visual(o,m.custom,m.pulso);}
         o.grupo.rotation.y = -m.ang;
         if(o.engate)o.engate.rotation.y=-(m.dobra||0);
         o.rodas.forEach((r) => (r.rotation.z = -(m.andou || 0) / 0.33));
@@ -1281,6 +1349,9 @@
           o = p.tipo === "bike" ? MD.criarBicicleta(p.corBike, p.cor) : MD.criarPessoa(p.cor);
           if(p.tipo==="online"){
             const sp=new T.Sprite(new T.SpriteMaterial({map:texTexto(p.nome,"#ffffff","rgba(0,0,0,0.6)",256,64,34),depthTest:false}));
+            o.item=acessorio.clone();
+            o.item.position.y=-.55;o.item.rotation.z=-PI/2;
+            o.bracos[0].add(o.item);
             sp.scale.set(2.5,.625,1);sp.position.y=2.2;o.grupo.add(sp);o.rotulo=sp;
           }
           o.tipo = p.tipo; scene.add(o.grupo); gente.set(p.id, o);
@@ -1296,7 +1367,8 @@
         } else {
           const balanco = p.fase === "esperando" ? 0 : Math.sin(fase) * 0.5;
           o.pernas[0].rotation.z = balanco; o.pernas[1].rotation.z = -balanco;
-          o.bracos[0].rotation.z = -balanco * 0.8; o.bracos[1].rotation.z = balanco * 0.8;
+          if(o.item)o.item.visible=!!p.efeito;
+          o.bracos[0].rotation.z = p.efeito?PI/2:-balanco*.8; o.bracos[1].rotation.z = balanco * 0.8;
         }
       }
       for (const [id, o] of gente) if (!vistos.has(id)) { if(o.rotulo){o.rotulo.material.map.dispose();o.rotulo.material.dispose();} scene.remove(o.grupo); gente.delete(id); }
@@ -1308,6 +1380,7 @@
     const camInterna = nova(70), camCapo = nova(68), camPara = nova(72);
     function trocarVeiculo(modelo, cor) {
       if (jogador) {
+        descartarKit(jogador);
         scene.remove(jogador.grupo);
         cockpit.descartar();
         Object.values(jogador.mats).forEach((m) => m.dispose());   // materiais de luz só deste veículo
@@ -1395,6 +1468,7 @@
       atualizarPorta(dt || 0);
       // carro do jogador
       jogador.grupo.position.set(c.x, 0, c.z);
+      suspensao(jogador,estado.baixo);visual(jogador,estado.custom,estado.pulso);
       jogador.grupo.rotation.order = "YZX";          // vira (y), depois arfagem (z) e rolagem (x) no próprio eixo do carro
       jogador.grupo.rotation.y = -c.ang;
       if(jogador.engate) jogador.engate.rotation.y=-c.dobra;
@@ -1433,12 +1507,13 @@
 
       // trânsito e online
       sincronizar(trafego, "t");
+      for(const r of remotos||[])r.pulso=estado.pulso;
       sincronizar(remotos || [], "r");
       sincronizarBancos(remotos||[],estado);
       sincronizar(estado.estacionados || [], "h");     // carros parados no hotel (manobrista)
       const amigos=(remotos||[]).filter(r=>r.aPe && !r.carona && Number.isFinite(r.px) && Number.isFinite(r.pz));
       sincronizarGente((estado.gente||[]).concat(amigos.map(r=>({
-        id:"online-"+r.id,tipo:"online",nome:r.nome,cor:r.cor,x:r.px,z:r.pz,ang:r.angPe,
+        id:"online-"+r.id,tipo:"online",efeito:r.efeito,nome:r.nome,cor:r.cor,x:r.px,z:r.pz,ang:r.angPe,
         andou:r.passo,fase:r.andando?"andando":"esperando"
       }))));
       for (const [, o] of veiculos) {

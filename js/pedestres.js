@@ -83,16 +83,17 @@
     // sinal vermelho para os carros = verde para quem atravessa
     function vermelhoParaCarros(sm, tempo) { return Mapa.estadoSemaforo(sm, tempo) === "vermelho"; }
 
-    function atualizar(dt, jogador, hora, tempoSemaforo) {
+    function atualizar(dt, jogador, hora, tempoSemaforo,todos=[jogador]) {
       const dia = hora > 6 && hora < 20;
       const alvoPed = Math.round((dia ? 18 : 6) * (opcoes.densidade === undefined ? 1 : opcoes.densidade));
       const alvoBike = Math.round((dia ? 7 : 2) * (opcoes.densidade === undefined ? 1 : opcoes.densidade));
       // some quem ficou longe; nasce gente nova fora da vista
       for (let i = lista.length - 1; i >= 0; i--) {
         const p = lista[i];
-        if (Math.hypot(p.x - jogador.x, p.z - jogador.z) > 380 || (p.caido && p.caido > 8)) lista.splice(i, 1);
+        if (todos.every(j=>Math.hypot(p.x-j.x,p.z-j.z)>380) || (p.caido && p.caido > 8)) lista.splice(i, 1);
       }
-      let nPed = lista.filter((p) => p.tipo === "pedestre").length, nBike = lista.length - nPed;
+      const locais=lista.filter(p=>Math.hypot(p.x-jogador.x,p.z-jogador.z)<=380);
+      let nPed=locais.filter(p=>p.tipo==="pedestre").length,nBike=locais.length-nPed;
       for (let k = 0; k < 3 && nPed < alvoPed; k++) if (nascer("pedestre", jogador, 90, 330)) nPed++;
       for (let k = 0; k < 2 && nBike < alvoBike; k++) if (nascer("bike", jogador, 120, 340)) nBike++;
 
