@@ -899,6 +899,159 @@
       }
     }
 
+    // Um lote de instâncias por material e setor. Somente os portões próximos se movem.
+    const atualizarBairros=(()=>{
+      const cubo=new T.BoxGeometry(), cilindro=new T.CylinderGeometry(.5,.45,1,10);
+      const simples=new T.MeshLambertMaterial();
+      function padrao(tipo){
+        const mapa=texturaCanvas(256,128,g=>{
+          g.fillStyle="#fff";g.fillRect(0,0,256,128);
+          if(tipo==="ferro"||tipo==="chapa"){
+            g.fillStyle=tipo==="ferro"?"#383838":"#b0b0b0";
+            for(let i=0;i<256;i+=12)g.fillRect(i,0,tipo==="ferro"?6:2,128);
+            for(const y of [0,26,99,124])g.fillRect(0,y,256,4);
+          }else{
+            const w=tipo==="bloco"?40:24,h=w/2;
+            g.fillStyle="#bfbfbf";
+            for(let y=0;y<128;y+=h){
+              g.fillRect(0,y,256,1.6);
+              for(let x=(y/h%2)*w/2;x<256;x+=w)g.fillRect(x,y,1.5,h);
+            }
+          }
+        });
+        return new T.MeshLambertMaterial({map:mapa});
+      }
+      const tijolo=padrao("tijolo"),bloco=padrao("bloco"),ferro=padrao("ferro"),chapa=padrao("chapa");
+      const cores=[0xcf7044,0xa49d90,0xe7c681,0x76b6b0,0xe6d9c6,0xe99480,0xa7bf88,0x8ca8c7];
+      const setores=[],aux=new T.Object3D(),tinta=new T.Color();
+      function setor(x,z,ang,raio){
+        const grupo=new T.Group(),portoes=[],lotes=new Map();
+        grupo.position.set(x,0,z);grupo.rotation.y=-ang;mundo.add(grupo);
+        setores.push({x,z,raio,grupo,portoes});
+        function por(u,y,v,w,h,d,cor,material=simples,a=0,automatico=false){
+          if(!lotes.has(material))lotes.set(material,[]);
+          const lista=lotes.get(material);
+          aux.position.set(u,y,v);aux.rotation.set(0,-a,0);aux.scale.set(w,h,d);aux.updateMatrix();
+          lista.push({matriz:aux.matrix.clone(),cor,automatico});
+          return aux;
+        }
+        function terminar(){
+          for(const [material,lista] of lotes){
+            const inst=new T.InstancedMesh(material===agua?cilindro:cubo,material,lista.length);
+            lista.forEach(({matriz,cor,automatico},i)=>{
+              inst.setMatrixAt(i,matriz);inst.setColorAt(i,tinta.setHex(cor));
+              if(automatico)portoes.push({inst,i,x:x+matriz.elements[12],z:z+matriz.elements[14],y:matriz.elements[13]});
+            });
+            inst.receiveShadow=true;grupo.add(inst);
+          }
+        }
+        return {grupo,por,terminar};
+      }
+      const agua=new T.MeshLambertMaterial(),quadras=new Map();
+      for(const {b,i,lado,h,partes} of M.muros){
+        const x=160*Math.floor(b.x/160)+80,z=160*Math.floor(b.z/160)+80,key=x+","+z;
+        if(!quadras.has(key))quadras.set(key,setor(x,z,0,q==="baixo"?245:365));
+        const {por}=quadras.get(key),t=i*13%cores.length;
+        for(const p of partes)por(p.x-x,h/2,p.z-z,p.comp,h,p.larg,cores[t],t===0?tijolo:t===1?bloco:simples,b.ang);
+        for(const u of [0,2.98*lado]){
+          const alt=u?2.08:1.92;
+          por(b.x-x+u*Math.cos(b.ang)-7.94*Math.sin(b.ang),alt/2,b.z-z+u*Math.sin(b.ang)+7.94*Math.cos(b.ang),
+            u?3.8:1.6,alt,.09,[0x455259,0xe6dfce,0x754332,0x536966,0x313438][i%5],i%3?chapa:ferro,b.ang,true);
+        }
+      }
+      for(const s of quadras.values())s.terminar();
+      for(const m of M.morros){
+        const {grupo,por,terminar}=setor(m.box.x,m.box.z,m.ang,670);
+        const verts=[],tons=[];
+        function faixa(a,b,l,r,cor,offset=0){
+          tinta.setHex(cor);
+          for(const [u,v] of [[a,l],[a,r],[b,r],[a,l],[b,r],[b,l]]){
+            verts.push(u,m.altura(u,v)+offset,v);tons.push(tinta.r,tinta.g,tinta.b);
+          }
+        }
+        const cortes=[0,32,56,68,92,104,128,140,164,184,232];
+        for(let i=1;i<cortes.length;i++){
+          const a=cortes[i-1],b=cortes[i];
+          for(const [l,r] of [[-66,-46],[-46,46],[46,66]])faixa(a,b,l,r,l===-46?0xba9268:0x818d4c,.018);
+          if(a>=32&&a<164&&b-a===24){
+            for(const k of [-1,1])for(let j=0;j<24;j+=.5){
+              const y=m.nivel(a+j+.5);
+              por(a+j+.25,y-.07,k*16.7,.5,.2,2.4,0xccc1ae);
+            }
+          }
+        }
+        for(const r of m.vias){
+          const cor=r.terra?0xa96b40:0xaba9a1;
+          if(r.u===r.a)faixa(r.u-r.hw,r.u+r.hw,r.v,r.b,cor,.065);
+          else for(let i=1;i<cortes.length;i++){
+            const a=Math.max(cortes[i-1],r.u),b=Math.min(cortes[i],r.a);
+            if(a<b)faixa(a,b,r.v-r.hw,r.v+r.hw,cor,.05);
+          }
+        }
+        const geo=new T.BufferGeometry();
+        geo.setAttribute("position",new T.Float32BufferAttribute(verts,3));
+        geo.setAttribute("color",new T.Float32BufferAttribute(tons,3));geo.computeVertexNormals();
+        grupo.add(new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true})));
+        function placa(txt,u,y,v,w,h,rot){
+          const map=texTexto(txt,"#fffada",txt==="BAR DA LAJE"?"#a43927":"#116359",512,96,Math.min(58,785/txt.length));
+          const p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
+          p.position.set(u,y,v);p.rotation.y=rot;grupo.add(p);
+        }
+        for(const b of m.casas){
+          const {u,v,comp:w,larg:d,seed:s,frente:k,loja}=b;
+          const y=m.nivel(u),h=b.alt,top=y+h,f=v+k*(d/2+.06),t=s%8;
+          por(u,y+h/2-.45,v,w,h+.9,d,cores[t],t<1||s%7===0?tijolo:t===1?bloco:simples);
+          por(u,top,v,w+.38,.22,d+.42,0xbeb5a1,s%3===1?chapa:simples);
+          // Marquise de entrada e soleira nivelada no aclive.
+          por(u-1.5,y+2.29,f+k*.31,loja?3.4:1.65,.12,.81,loja?0xe5a72d:0xc6bca7);
+          por(u-1.5,y-.28,f+k*.28,loja?3.1:1.5,.44,.68,0x908574);
+          por(u-1.5,y+1,f,loja?2.9:1.22,2.28,.13,0x604032,loja?ferro:chapa);
+          for(const j of h>5?[0,2.9]:[0]){
+            por(u+1.35,y+1.6+j,f,2,1.36,.18,0xe9e3ca);
+            por(u+1.35,y+1.6+j,f+k*.1,1.8,1.16,.09,0x345263,ferro);
+          }
+          if(loja)placa(loja,u,y+2.9,f+k*.13,w-.2,.88,k>0?0:PI);
+          if(s%3!==1){
+            por(u+1,top+.64,v-.8,1.7,1.14,1.7,0x22558b,agua);
+            por(u+1,top+1.26,v-.8,1.85,.14,1.85,0x17395a,agua);
+          }
+          if(s%5===0)for(const a of [-1,1])por(u+a*2.7,top+.65,v, .19,1.4,.19,0x81776a);
+          if(!loja&&s%2)por(u+1.45,y+.36,f+k*.22,3.2,1.15,.18,0xa8947e,bloco);
+        }
+        const fios=[];
+        for(const k of [-1,1])for(let u=32;u<=176;u+=36){
+          const v=k*5.35,y=m.nivel(u);
+          por(u,y+4,v,.22,8,.22,0x76685b);por(u,y+7.6,v,.16,.14,2,0x473f35);
+          if(u<170)for(const l of [-.7,0,.7])for(let j=0;j<4;j++)for(const t of [j/4,(j+1)/4])
+            fios.push(u+36*t,y+7.7+m.subida*t-3*t*(1-t),v+l);
+        }
+        const linhas=new T.BufferGeometry();linhas.setAttribute("position",new T.Float32BufferAttribute(fios,3));
+        grupo.add(new T.LineSegments(linhas,new T.LineBasicMaterial({color:0x222222})));
+        placa(m.nome,18,5.7,0,8,1.35,-PI/2);
+        for(const v of [-4.7,4.7])por(18,3.25,v,.16,6.5,.16,0x595a54);
+        por(18,6.44,0,.18,.18,9.6,0x595a54);
+        terminar();
+      }
+      return (c,pe,remotos,dt)=>{
+        const foco=pe||c;
+        for(const s of setores){
+          const d=(s.x-foco.x)**2+(s.z-foco.z)**2;
+          s.grupo.visible=d<s.raio*s.raio;
+          if(d>150*150)continue;
+          for(const p of s.portoes){
+            if(!p.aberto && (Math.abs(p.x-foco.x)>26||Math.abs(p.z-foco.z)>26))continue;
+            const perto=o=>Math.abs(o.x-p.x)<6&&Math.abs(o.z-p.z)<6;
+            const alvo=perto(c)||pe&&perto(pe)||remotos.some(perto)?-p.y-.1:p.y;
+            const a=p.inst.instanceMatrix,idx=p.i*16+13;
+            if(Math.abs(a.array[idx]-alvo)<.001)continue;
+            a.array[idx]+=Math.sign(alvo-a.array[idx])*Math.min(Math.abs(alvo-a.array[idx]),dt*12);
+            p.aberto=Math.abs(a.array[idx]-p.y)>.001;
+            a.needsUpdate=true;
+          }
+        }
+      };
+    })();
+
     // ---------- hotéis: prédio, letreiro, marquise e placas pintadas no chão ----------
     const matHotel = new T.MeshStandardMaterial({ map: texFachada(4, false).map, emissiveMap: texFachada(4, true).emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.6, color: 0xf3e6cf });
     matsPredio.push(matHotel);
@@ -930,6 +1083,10 @@
     // ---------- campos ----------
     const canaLados = [], canaTopo = [], pastos = [], terras = [];
     for (const f of M.campos) {
+      if(f.tipo==="cana" && M.morros.some(m=>{
+        const p=m.ponto(126,0);
+        return Math.abs(f.x-p.x)<f.comp/2+128 && Math.abs(f.z-p.z)<f.larg/2+108;
+      }))continue;
       if (f.tipo === "cana") { canaLados.push(uvMundo(caixaGeo(f.comp, 2.4, f.larg, f.x, 1.2, f.z), 8)); canaTopo.push(uvMundo(plano(f.comp, f.larg, f.x, 2.41, f.z), 16)); }
       else if (f.tipo === "pasto" || f.tipo === "laranja") pastos.push(uvMundo(plano(f.comp, f.larg, f.x, 0.01, f.z), 20));
       else terras.push(uvMundo(plano(f.comp, f.larg, f.x, 0.01, f.z), 20));
@@ -1151,7 +1308,7 @@
         if(o.piloto)o.piloto.visible=!m.aPe;
         o.grupo.position.set(m.x, 0, m.z);
         if(prefixo==="r"){suspensao(o,m.baixo);visual(o,m.custom,m.pulso);}
-        o.grupo.rotation.y = -m.ang;
+        o.grupo.rotation.set(0,-m.ang,0,"YZX");
         if(o.engate)o.engate.rotation.y=-(m.dobra||0);
         o.rodas.forEach((r) => (r.rotation.z = -(m.andou || 0) / 0.33));
         if (o.pivos) o.pivos.forEach((pv) => (pv.rotation.y = -(m.direcao || 0)));
@@ -1161,6 +1318,7 @@
           o.inc = (o.inc || 0) + (alvo - (o.inc || 0)) * 0.15;
           o.grupo.rotation.x = o.inc;
         }
+        assentar(o,m);
         o.estado = m;
       }
       for (const [k, o] of veiculos) if (k.startsWith(prefixo) && !vistos.has(k)) { if(prefixo==="r") removerRemoto(o); else scene.remove(o.grupo); veiculos.delete(k); }
@@ -1223,17 +1381,18 @@
       const rel = Math.max(-1.2, Math.min(1.2, normAng((pe.camAng !== undefined ? pe.camAng : pe.ang) - pe.ang)));
       P.cabeca.rotation.y = pe.cam === 1 ? 0 : -rel; P.cabeca.rotation.z = Math.max(-0.5, Math.min(0.5, olhar.pitch || 0));
       if (pe.caido) { g.rotation.z = -PI / 2; g.position.y = 0.15; }
+      const piso=M.altura(pe.x,pe.z);g.position.y+=piso;
       // câmeras
       const yaw = pe.camAng !== undefined ? pe.camAng : pe.ang - (olhar.yaw || 0), pit = olhar.pitch || 0;
       const fx = Math.cos(yaw), fz = Math.sin(yaw), y0 = pe.y || 0;
       if(pe.carona){
         const d=Math.max(6,pe.carona.comp*.72+4);
-        camPe.position.set(pe.x-fx*d,Math.max(1.5,d*.52-pit*3),pe.z-fz*d);
-        camPe.lookAt(pe.x,1.15,pe.z);
+        camPe.position.set(pe.x-fx*d,piso+Math.max(1.5,d*.52-pit*3),pe.z-fz*d);
+        camPe.lookAt(pe.x,piso+1.15,pe.z);
         return;
       }
       if (pe.cam === 0) {
-        camPe.position.set(pe.x + Math.cos(pe.ang) * 0.12, (pe.caido ? 0.35 : 1.68) + y0 + P.corpo.position.y, pe.z + Math.sin(pe.ang) * 0.12);
+        camPe.position.set(pe.x + Math.cos(pe.ang) * 0.12, piso + (pe.caido ? 0.35 : 1.68) + y0 + P.corpo.position.y, pe.z + Math.sin(pe.ang) * 0.12);
         camPe.lookAt(camPe.position.x + fx * Math.cos(pit), camPe.position.y + Math.sin(pit), camPe.position.z + fz * Math.cos(pit));
         if(exibindo){
           if(!visaoMao.children.length){
@@ -1248,12 +1407,12 @@
           visaoMao.rotateX(.16*Math.max(0,1-idade/.19)**2);
         }
       } else if (pe.cam === 1) {
-        camPe.position.set(pe.x + fx * 3.2, 1.7 - pit * 2 + y0 * 0.5, pe.z + fz * 3.2);
-        camPe.lookAt(pe.x, 1.25 + y0, pe.z);
+        camPe.position.set(pe.x + fx * 3.2, piso + 1.7 - pit * 2 + y0 * 0.5, pe.z + fz * 3.2);
+        camPe.lookAt(pe.x, piso + 1.25 + y0, pe.z);
       } else {
         const dist = 3.8, alt = Math.max(0.5, 2.1 - pit * 3);
-        camPe.position.set(pe.x - fx * dist, alt + y0 * 0.6, pe.z - fz * dist);
-        camPe.lookAt(pe.x + fx * 1.5, 1.35 + y0 * 0.6, pe.z + fz * 1.5);
+        camPe.position.set(pe.x - fx * dist, piso + alt + y0 * 0.6, pe.z - fz * dist);
+        camPe.lookAt(pe.x + fx * 1.5, piso + 1.35 + y0 * 0.6, pe.z + fz * 1.5);
       }
     }
     const normAng = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -1356,7 +1515,7 @@
           }
           o.tipo = p.tipo; scene.add(o.grupo); gente.set(p.id, o);
         }
-        o.grupo.position.set(p.x, 0, p.z);
+        o.grupo.position.set(p.x, M.altura(p.x,p.z), p.z);
         o.grupo.rotation.set(0, -p.ang, 0);
         const fase = p.andou * (p.tipo === "bike" ? 1.6 : 3.2);
         if (p.caido) {                       // atropelado: deitado no chão
@@ -1450,6 +1609,15 @@
     // ---------- atualizar tudo ----------
     let tremor = 0, iniciouFora = false, cinemaPonto = null;
     const alvo = new T.Vector3(), tmpV = new T.Vector3();
+    // A inclinação é visual. A simulação continua no plano x,z.
+    function assentar(o,c){
+      const x=c.x,z=c.z,h=M.altura(x,z);
+      o.grupo.position.y+=h;
+      if(!h)return;
+      const a=c.ang||0,dx=Math.cos(a)*1.5,dz=Math.sin(a)*1.5;
+      o.grupo.rotation.z+=Math.atan((M.altura(x+dx,z+dz)-M.altura(x-dx,z-dz))/3);
+      o.grupo.rotation.x-=Math.atan((M.altura(x-dz,z+dx)-M.altura(x+dz,z-dx))/3);
+    }
     function atualizar(estado) {
       for(const o of manchas){
         const t=o.ate-relogioCena;
@@ -1464,6 +1632,8 @@
       const tPisca = performance.now() / 1000;
       for (const g of giroflexParados) { const lig = Math.floor(tPisca * 3) % 2 === 0; g.mA.emissiveIntensity = lig ? 2.5 : 0.1; g.mB.emissiveIntensity = lig ? 0.1 : 2.5; }
       relogioCena += dt || 0;
+      const solo=M.altura(c.x,c.z);
+      atualizarBairros(c,estado.ape,remotos||[],dt||0);
       atualizarApe(estado.ape, estado.corPessoa, olhar || {}, dt,estado.relogio);
       atualizarPorta(dt || 0);
       // carro do jogador
@@ -1490,6 +1660,7 @@
           jogador.grupo.position.y = eixo.y - deslocamento.y;
         }
       }
+      assentar(jogador,c);
       jogador.pivos.forEach((pv) => (pv.rotation.y = -c.direcao));
       jogador.rodas.forEach((r,i) => (r.rotation.z = jogador.engate && i>=6 ? -c.giroBau : -c.giroRodas));
       const lz = c.luzes, aceso = lz.farol > 0;
@@ -1569,15 +1740,15 @@
         const d=jogador.engate?c.dobra:0;
         const x=c.x+6*(fx-Math.cos(c.ang+d)), z=c.z+6*(fz-Math.sin(c.ang+d));
         const a = c.ang + d*.5 + olhar.yaw + (estado.olharTras ? PI : 0);
-        tmpV.set(x - Math.cos(a) * dist * Math.cos(elev), 1.0 + Math.sin(elev) * dist, z - Math.sin(a) * dist * Math.cos(elev));
+        tmpV.set(x - Math.cos(a) * dist * Math.cos(elev), solo + 1.0 + Math.sin(elev) * dist, z - Math.sin(a) * dist * Math.cos(elev));
         if (!iniciouFora) { cam.position.copy(tmpV); iniciouFora = true; }
         cam.position.lerp(tmpV, 1 - Math.exp(-dt * 7));
-        alvo.set(x + fx * 2, 1.0, z + fz * 2);
+        alvo.set(x + fx * 2, solo + 1.0, z + fz * 2);
         cam.lookAt(alvo);
       } else iniciouFora = false;
       if (modo === "aerea") {
-        camAerea.position.set(c.x - fx * 6, 45, c.z - fz * 6);
-        camAerea.up.set(fx, 0, fz); camAerea.lookAt(c.x + fx * 4, 0, c.z + fz * 4);
+        camAerea.position.set(c.x - fx * 6, solo + 45, c.z - fz * 6);
+        camAerea.up.set(fx, 0, fz); camAerea.lookAt(c.x + fx * 4, solo, c.z + fz * 4);
       }
       if (modo === "cinema") {
         // câmera parada na beira da estrada; quando o carro se afasta, pula para frente
@@ -1586,8 +1757,8 @@
           const lado = Math.random() < 0.5 ? 1 : -1;
           cinemaPonto = { x: c.x + fx * v * 3 - fz * 9 * lado, z: c.z + fz * v * 3 + fx * 9 * lado };
         }
-        camCinema.position.set(cinemaPonto.x, 1.6, cinemaPonto.z);
-        camCinema.lookAt(c.x, 0.9, c.z);
+        camCinema.position.set(cinemaPonto.x, M.altura(cinemaPonto.x,cinemaPonto.z)+1.6, cinemaPonto.z);
+        camCinema.lookAt(c.x, solo + 0.9, c.z);
       }
       jogador.grupo.visible = true;
       if (jogador.moto) jogador.cabeca.visible = modo !== "interna";

@@ -659,15 +659,16 @@
   }
 
   // ---------- destino / GPS ----------
+  const destinosLocais={...M.comercios,...Object.fromEntries(M.morros.map(m=>[m.id,m]))};
   const salvarDestino = (d) => !d ? null : d.comercio ? {comercio:d.comercio} : d.cidade ? { cidade: d.cidade.id } : d.hotel ? { hotel: M.hoteis.indexOf(d.hotel) } : d.posto ? { posto: M.postos.indexOf(d.posto) } : d.vaga ? { vaga: M.vagas.indexOf(d.vaga) } : null;
-  const lerDestino = (s) => !s ? null : s.dismarlub ? {comercio:"dismarlub"} : s.comercio && M.comercios[s.comercio] ? {comercio:s.comercio} : s.cidade ? { cidade: M.porId[s.cidade] } : s.hotel !== undefined ? (M.hoteis[s.hotel] ? { hotel: M.hoteis[s.hotel] } : null) : s.posto !== undefined ? (M.postos[s.posto] ? { posto: M.postos[s.posto] } : null) : M.vagas[s.vaga] ? { vaga: M.vagas[s.vaga] } : null;
+  const lerDestino = (s) => !s ? null : s.dismarlub ? {comercio:"dismarlub"} : s.comercio && destinosLocais[s.comercio] ? {comercio:s.comercio} : s.cidade ? { cidade: M.porId[s.cidade] } : s.hotel !== undefined ? (M.hoteis[s.hotel] ? { hotel: M.hoteis[s.hotel] } : null) : s.posto !== undefined ? (M.postos[s.posto] ? { posto: M.postos[s.posto] } : null) : M.vagas[s.vaga] ? { vaga: M.vagas[s.vaga] } : null;
   let destino = null, rota = null, progresso = null, tRota = 0, ultimaFala = "", marcoFala = null, avisoFala = 0;
   function definirDestino(d, silencioso) {
     destino = d;
     if (!d) { rota = null; progresso = null; return; }
     if(d.dismarlub)d.comercio="dismarlub";
     if(d.comercio){
-      const l=M.comercios[d.comercio];
+      const l=destinosLocais[d.comercio];
       Object.assign(d,{nome:l.nome,x:l.box.x,z:l.box.z,e:l.rua,s:l.s});
       rota=null;
     }
@@ -682,7 +683,7 @@
     if (!destino || !carro) return;
     const pos = GPS.posicaoNaRede(M, carro.x, carro.z, carro.ang);
     if(destino.comercio){
-      const l=M.comercios[destino.comercio], r=l.rua;
+      const l=destinosLocais[destino.comercio], r=l.rua;
       const {lx,lz}=Fisica.paraLocal(carro.x,carro.z,{x:r.x0,z:r.z0,ang:Math.atan2(r.tz,r.tx)});
       if(pos?.cidade===l.cidade || (lx>=-8 && lx<=r.L+15 && Math.abs(lz)<32)){
         const dist=Math.abs(l.s-lx)+Math.abs(lz-((l.box.x-r.x0)*r.nx+(l.box.z-r.z0)*r.nz));
@@ -692,7 +693,7 @@
       }
     }
     const nova = GPS.calcular(M, pos, destino.cidade ? { cidade: destino.cidade } : { e: destino.e, s: destino.s });
-    if(nova && destino.comercio) nova.pontos.push(M.comercios[destino.comercio].box);
+    if(nova && destino.comercio) nova.pontos.push(destinosLocais[destino.comercio].box);
     if (nova) rota = nova;
     progresso = GPS.progresso(M, rota, pos);
     if (progresso && progresso.foraDaRota && !forcar) {
@@ -702,8 +703,8 @@
   function atualizarGps(dt) {
     if (!destino) { progresso = null; return; }
     if(destino.comercio){
-      const l=M.comercios[destino.comercio];
-      if(Fisica.pontoNaCaixa(carro.x,carro.z,l.box)){
+      const l=destinosLocais[destino.comercio];
+      if(l.vias ? Math.hypot(carro.x-l.box.x,carro.z-l.box.z)<12 : Fisica.pontoNaCaixa(carro.x,carro.z,l.box)){
         avisar("Você chegou · "+l.nome,"ok"); definirDestino(null); return;
       }
       if((tRota-=dt)<=0){tRota=.4; recalcular(true);}
@@ -745,6 +746,7 @@
     abrirPainel("GPS — escolher destino", (destino ? '<div class="item"><div class="txt">Destino atual: <b>' + destino.nome + '</b></div><button class="botao sec" data-acao="limparGps">Cancelar rota</button></div>' : "") +
       '<div class="item"><div class="txt"><b>🛢️ Dismarlub · Troca de óleo</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irOleo">Ir</button></div>'+
       [M.comercios.farmalar,M.comercios.bras].map(l=>'<div class="item"><div class="txt"><b>'+(l.id==="bras"?"👕 ":"💊 ")+l.nome+'</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irLoja" data-x="'+l.id+'">Ir</button></div>').join("")+
+      '<details><summary class="botao sec">Comunidades · entrada das ladeiras</summary>'+M.morros.map(itemLocal).join("")+'</details>'+
       '<details><summary class="botao sec">Giro Baixo Customs · Personalização</summary>'+locais.filter(l=>l.cat==="custom").map(itemLocal).join("")+'</details>'+
       '<details><summary class="botao sec">Prefeituras</summary>'+locais.filter(l=>l.cat==="prefeitura").map(itemLocal).join("")+'</details>'+
       '<details><summary class="botao sec">Marson, Cine Mania e Veiling Holambra</summary>'+locais.filter(l=>["marson_co","marson_an","cinemania","veiling"].includes(l.marca)).map(itemLocal).join("")+'</details>'+
@@ -1569,7 +1571,7 @@
     for (const l of M.lotes) { const [x, y] = tr(l.x, l.z); g.font = "14px Arial"; g.fillText("📦", x, y); }
     for (const h of M.hoteis) { const [x, y] = tr(h.x, h.z); g.font = "14px Arial"; g.fillText("🏨", x, y); }
     g.strokeStyle = "#bfc6cc"; g.lineWidth = 2;
-    for (const r of M.ruas) { const [x0, y0] = tr(r.x0, r.z0), [x1, y1] = tr(r.balao.x, r.balao.z); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+    for (const r of M.ruas.concat(M.viasMorro)) { const [x0, y0] = tr(r.x0, r.z0), [x1, y1] = tr(r.balao.x, r.balao.z); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
     for (const pr of M.pracas) {
       const [x,y] = tr(pr.x,pr.z);
       g.fillStyle="#4fb56e"; g.beginPath(); g.arc(x,y,Math.max(2,18*e),0,2*PI); g.fill();
@@ -1615,7 +1617,7 @@
       }
       g.stroke();
     }
-    for (const r of M.ruas) {
+    for (const r of M.ruas.concat(M.viasMorro)) {
 
       const [x0, y0] = tr(r.x0, r.z0), [x1, y1] = tr(r.x0 + r.tx * r.L, r.z0 + r.tz * r.L);
       g.strokeStyle = "#b9c1c9"; g.lineWidth = Math.max(2.5, r.hw * 2 * esc); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();

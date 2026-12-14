@@ -750,9 +750,84 @@
     filial(M.porId.an,"marson_an","Marson · Casa & Construção","loja",475,-1,"#782632");
     filial(M.porId.co,"cinemania","Cine Mania","loja",208,1,"#f58a32");
     filial(M.porId.ho,"veiling","Veiling Holambra","loja",194,-1,"#c6b599");
+    // A frente das casas é o eixo +Z local. Mesmos lotes vazios de Interiores.
+    M.muros=[];
+    const vazios=new Set(M.cidades.map(c=>M.casas.filter(b=>b.cidade===c.id)
+      .sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z))[1]));
+    for(const [i,b] of M.casas.entries()){
+      if(vazios.has(b))continue;
+      const lado=(i*17%7<3?-1:1),h=[1,1.45,2.1,1.8,1.2][i*7%5];
+      const lote={b,i,lado,h,partes:[]};
+      const p=(u,v,comp,larg)=>{
+        const o={tipo:"muro",x:b.x+u*Math.cos(b.ang)-v*Math.sin(b.ang),
+          z:b.z+u*Math.sin(b.ang)+v*Math.cos(b.ang),ang:b.ang,comp,larg,alt:h};
+        lote.partes.push(caixa(o));
+      };
+      // Entrada central de 1,6 m e vão de 3,8 m, dentro do recuo de 4 m.
+      p(-lado*2.89,7.94,4.18,.16);
+      p(lado*.94,7.94,.28,.16);
+      p(lado*4.93,7.94,.1,.16);
+      for(const k of [-1,1])p(k*4.9,1.68,.16,12.36);
+      M.muros.push(lote);
+    }
+
+    // Coordenadas u (subida), v (transversal). Patamares planos a cada 36 m.
+    M.morros=[]; M.viasMorro=[];
+    for(const [id,nome,subida] of [["r43","Morro do Ipê",3.6],["r15","Vila do Sol",4.2],["r65","Alto das Andorinhas",4.8]]){
+      const rua=M.ruas.find(r=>r.id===id);
+      const {tx,tz,nx,nz,cidade,balao}=rua,ang=Math.atan2(tz,tx);
+      const ponto=(u,v)=>({x:balao.x+u*tx+v*nx,z:balao.z+u*tz+v*nz});
+      const local=(x,z)=>[(x-balao.x)*tx+(z-balao.z)*tz,(x-balao.x)*nx+(z-balao.z)*nz];
+      const nivel=u=>{
+        const s=Math.max(0,Math.min(144,u-32));
+        return subida*(Math.floor(s/36)+Math.min(1,s%36/24))*Math.max(0,Math.min(1,(232-u)/48));
+      };
+      const altura=(u,v)=>nivel(u)*Math.max(0,Math.min(1,(66-Math.abs(v))/20));
+      const m={nome,rua,cidade,ang,ponto,local,nivel,altura,subida,casas:[],vias:[],id:"morro_"+cidade.id,s:rua.L,box:ponto(0,0)};
+      M.morros.push(m);
+      function trecho(u,v,a,b,hw,terra=false){
+        const inicio=ponto(u,v),fim=ponto(a,b),L=Math.hypot(a-u,b-v);
+        const r={nome,cidade,vel:30,x0:inicio.x,z0:inicio.z,balao:fim,L,tx:(fim.x-inicio.x)/L,tz:(fim.z-inicio.z)/L,hw,terra,u,v,a,b};
+        m.vias.push(r);M.viasMorro.push(r);
+      }
+      for(const k of [-1,1]){
+        M.circulos.push({...ponto(18,4.7*k),r:.1,tipo:"poste"});
+        for(let u=32;u<=176;u+=36)M.circulos.push({...ponto(u,k*5.35),r:.12,tipo:"poste"});
+      }
+      trecho(0,0,180,0,4.4);
+      for(const k of [-1,1])trecho(26,k*32,170,k*32,2.9,k<0);
+      for(let i=0;i<=4;i++)trecho(26+36*i,-36,26+36*i,36,3.5,i===2);
+      for(let j=0;j<4;j++)for(const k of [-1,1])for(const faixa of [10.5,23,41])for(let n=0;n<3;n++){
+        const u=36+j*36+n*8,v=faixa*k,frente=faixa===23?k:-k;
+        const seed=(m.casas.length*137+subida*100)|0;
+        const comp=6.25+seed%11*.1,larg=7.4+seed%9*.12;
+        const loja=faixa===10.5 && n===1 && (j===0&&k===1 || j===2&&k===-1);
+        const b=caixa({...ponto(u,v),ang,comp,larg,alt:loja?3.5:3+seed%5*.12+(seed%3===0?2.9:0),tipo:"predio",
+          u,v,frente,seed,loja:loja?(j?"BAR DA LAJE":"MERCADINHO"):null});
+        m.casas.push(b);
+      }
+    }
+    M.morroEm=(x,z)=>M.morros.find(m=>Math.abs(x-m.box.x)<250&&Math.abs(z-m.box.z)<250);
+    M.altura=(x,z)=>{
+      const m=M.morroEm(x,z);
+      if(!m)return 0;
+      const [u,v]=m.local(x,z);
+      if(Math.abs(Math.abs(v)-16.7)<1.2&&u>=32&&u<176&&(u-32)%36<24)
+        return m.nivel(32+(Math.floor((u-32)*2)+1)/2);
+      return m.altura(u,v);
+    };
     const estacionamentos=Object.values(M.comercios).filter(l=>l.vitrine);
     // ---------- pontos para saber onde o carro está ----------
     M.ondeEsta = function (x, z) {
+      const morro=M.morroEm(x,z);
+      if(morro){
+        const [u,v]=morro.local(x,z);
+        if(u>morro.rua.hw+3.4 && u<=185 && Math.abs(v)<46){
+          for(const r of morro.vias)if(u>=r.u-r.hw&&u<=r.a+r.hw&&v>=r.v-r.hw&&v<=r.b+r.hw)
+            return {tipo:"rua",rua:r,cidade:r.cidade,asfalto:!r.terra};
+          return {tipo:"terra",cidade:morro.cidade,asfalto:false};
+        }
+      }
       for(const em of estacionamentos){
         if(em.baias?.some(b=>Fisica.pontoNaCaixa(x,z,b)))return {tipo:"loja",nome:em.nome,cidade:em.cidade,asfalto:true};
         if(Fisica.pontoNaCaixa(x,z,em.box))return {tipo:"loja",nome:em.nome,cidade:em.cidade,asfalto:true};

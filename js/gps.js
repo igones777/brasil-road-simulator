@@ -11,6 +11,11 @@
 
   // Onde o carro está na rede: {cidade} (rotatória) ou {e, s, dir}
   function posicaoNaRede(M, x, z, ang) {
+    const m=M.morroEm?.(x,z);
+    if(m){
+      const [u,v]=m.local(x,z);
+      if(u>=-10 && u<=190 && Math.abs(v)<=48)return {e:m.rua,s:m.rua.L,dir:-1,x,z,lat:v};
+    }
     const c = M.cidadeEm(x, z, M.R_ROT + 3);
     if (c) return { cidade: c, x, z };
     const l = M.localizar(x, z, 3);
