@@ -439,7 +439,7 @@
     const malha = (geos, material, sombra, recebe, pai) => {
       if (!geos.length) return null;
       const m = new T.Mesh(fundir(geos), material);
-      m.castShadow = !!sombra && alta; m.receiveShadow = recebe !== false;
+      m.castShadow = !!sombra && q !== "baixo"; m.receiveShadow = recebe !== false;
       (pai || mundo).add(m);
       return m;
     };
@@ -925,7 +925,7 @@
             bloco.setMatrixAt(i,new T.Matrix4().makeRotationY(-b.ang).setPosition(b.x,0,b.z));
             if (partes===paredes) bloco.setColorAt(i,paleta[b.cor]);
           });
-          bloco.castShadow = alta && (partes===paredes || partes===telhas);
+          bloco.castShadow = q !== "baixo" && (partes===paredes || partes===telhas);
           bloco.receiveShadow = true;
           mundo.add(bloco);
         }
@@ -1161,7 +1161,7 @@
         tr.setMatrixAt(i, dummy.matrix); cp.setMatrixAt(i, dummy.matrix);
         cp.setColorAt(i,new T.Color().setRGB(.73+i%5*.065,.8+i%4*.065,.7+i%6*.05));
       });
-      for (const im of [tr, cp]) { im.castShadow = alta; im.computeBoundingSphere && im.computeBoundingSphere(); mundo.add(im); }
+      for (const im of [tr, cp]) { im.castShadow = q !== "baixo"; im.computeBoundingSphere && im.computeBoundingSphere(); mundo.add(im); }
     }
 
     // ---------- palmeiras urbanas (avenidas e calçadas) ----------
@@ -1200,7 +1200,7 @@
             d.scale.set(1,1,1);d.updateMatrix();folhas.setMatrixAt(i*7+k,d.matrix);
           }
         });
-        tronco.castShadow=folhas.castShadow=alta;tronco.receiveShadow=folhas.receiveShadow=true;
+        tronco.castShadow=folhas.castShadow=q!=="baixo";tronco.receiveShadow=folhas.receiveShadow=true;
         mundo.add(tronco,folhas);
       }
     }
@@ -1983,6 +1983,30 @@
     }
     window.addEventListener("resize", redimensionar);
 
+    // ---------- bandos de passaros no ceu ----------
+    // Silhuetas leves, sem sombras e sem fisica: acompanham a regiao do jogador.
+    const bandos=[];
+    {
+      const forma=new T.Shape();
+      forma.moveTo(0,0);forma.lineTo(.95,.2);forma.lineTo(.42,.13);forma.lineTo(.12,.28);forma.closePath();
+      const asaGeo=new T.ShapeGeometry(forma);
+      const asaMat=new T.MeshBasicMaterial({color:0x202a32,side:T.DoubleSide,fog:false,depthWrite:false});
+      for(let b=0;b<2;b++){
+        const bando=new T.Group();
+        for(let i=0;i<7;i++){
+          const ave=new T.Group();
+          const esq=new T.Group(),dir=new T.Group();
+          const a1=new T.Mesh(asaGeo,asaMat),a2=new T.Mesh(asaGeo,asaMat);
+          esq.add(a1);dir.add(a2);esq.position.x=-.05;dir.position.x=.05;
+          a2.scale.x=-1;
+          ave.add(esq,dir);
+          ave.position.set((i-3)*2.1,Math.sin(i*2.4)*.65,-Math.abs(i-3)*1.25);
+          ave.scale.setScalar(.72+(i%3)*.1);
+          bando.add(ave);bandos.push({ave,esq,dir,indice:i+b*7,grupo:bando});
+        }
+        scene.add(bando);
+      }
+    }
     // ---------- dia e noite ----------
     let noite = 0;
     const corDia = new T.Color(0xa9cbee), corNoite = new T.Color(0x070b18), corPor = new T.Color(0xf0a060), tmp = new T.Color();
@@ -2048,6 +2072,18 @@
       for (const g of giroflexParados) { const lig = Math.floor(tPisca * 3) % 2 === 0; g.mA.emissiveIntensity = lig ? 2.5 : 0.1; g.mB.emissiveIntensity = lig ? 0.1 : 2.5; }
       relogioCena += dt || 0;
       const solo=M.altura(c.x,c.z);
+      const direcao=c.ang||0;
+      for(let b=0;b<2;b++){
+        const ang=direcao+(b===0?-.48:.62)+Math.sin(relogioCena*.11+b)*.12;
+        const cx=c.x+Math.cos(ang)*48,cz=c.z+Math.sin(ang)*48;
+        const grupo=bandos[b*7].grupo;
+        grupo.position.set(cx,solo+31+b*8+Math.sin(relogioCena*1.7+b)*1.8,cz);
+        grupo.rotation.y=-ang+Math.PI/2;
+      }
+      for(const p of bandos){
+        const flap=Math.sin(relogioCena*8+p.indice*.9)*.48;
+        p.esq.rotation.z=flap;p.dir.rotation.z=-flap;
+      }
       atualizarBairros(c,estado.ape,remotos||[],dt||0);
       atualizarApe(estado.ape, estado.corPessoa, olhar || {}, dt,estado.relogio);
       atualizarPorta(dt || 0);
