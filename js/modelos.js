@@ -616,7 +616,8 @@
   function aroModelo(id,p){
     const n=estiloVisual(id)[3],duplo=p.novo&&!p.cacamba,retro=p.cromadoParachoque||p.fuscaParalama;
     const raio=p.carga||p.cacamba?36:duplo?49:retro?35:41;
-    const chave=n+"/"+raio;
+    // Cada modelo recebe desenho de roda próprio, sem compartilhar uma roda genérica.
+    const chave=id+"/"+n+"/"+raio;
     if(arosPorTipo.has(chave))return arosPorTipo.get(chave);
     const map=texturaCanvas(256,256,g=>{
       g.scale(2,2);g.translate(64,64);
@@ -624,17 +625,27 @@
       circulo(94,"#111319");circulo(61,"#202228");circulo(58,"#15171b");
       const brilho=g.createLinearGradient(-26,-48,27,48);
       ["#767e8b","#fdfefe","#848b96","#d6dce5"].forEach((c,i)=>brilho.addColorStop(i/3,c));
-      circulo(raio,brilho);circulo(raio-2,"#12151d");circulo(raio*.72,"#4c5055");
-      circulo(raio*.62,"#373c40");
-      if(duplo){g.fillStyle="#ac2322";g.fillRect(-raio*.73,-11,10,22)}
+      // Disco de freio ventilado, furações e aro usinado.
+      circulo(raio+5,"#080a0d");circulo(raio,brilho);circulo(raio-2,"#151922");
+      circulo(raio*.78,"#777f89");circulo(raio*.73,"#252a31");
+      circulo(raio*.65,"#343a43");
+      g.strokeStyle="rgba(225,232,240,.72)";g.lineWidth=1.4;
+      g.beginPath();g.arc(0,0,raio*.76,0,2*PI);g.stroke();
+      for(let j=0;j<16;j++){const a=j*2*PI/16;g.fillStyle="#171b21";g.beginPath();g.arc(Math.cos(a)*raio*.70,Math.sin(a)*raio*.70,1.35,0,2*PI);g.fill();}
+      if(duplo){g.fillStyle="#b5282c";g.fillRect(-raio*.73,-11,10,22)}
       for(let i=0;i<n;i++){
-        g.rotate(2*PI/n);
-        g.fillStyle=brilho;g.beginPath();g.moveTo(-4,6);g.lineTo(-2,raio-1);
-        g.lineTo(4,raio-1);g.lineTo(6,7);g.fill();
-        if(duplo){g.beginPath();g.moveTo(1,10);g.lineTo(10,raio-2);g.lineTo(14,raio-3);g.lineTo(4,10);g.fill()}
+        g.save();g.rotate(2*PI*i/n);
+        const largura=duplo?3.8:5.2;
+        const grad=g.createLinearGradient(-largura,10,largura,raio-2);
+        grad.addColorStop(0,"#555d68");grad.addColorStop(.42,"#f2f4f7");grad.addColorStop(1,"#777f89");
+        g.fillStyle=grad;g.beginPath();g.moveTo(-largura,8);g.lineTo(-2,raio-2);
+        g.lineTo(4,raio-2);g.lineTo(largura+2,8);g.closePath();g.fill();
+        g.strokeStyle="rgba(20,24,30,.8)";g.lineWidth=1;g.stroke();
+        if(duplo){g.fillStyle=grad;g.beginPath();g.moveTo(1,12);g.lineTo(10,raio-3);g.lineTo(14,raio-4);g.lineTo(5,11);g.fill();}
+        g.restore();
       }
-      circulo(retro?18:11,brilho);circulo(6,"#282d35");
-      for(let i=0;i<5;i++){g.rotate(2*PI/5);g.fillStyle="#25272b";g.fillRect(-1,7,2,2)}
+      circulo(retro?18:12,brilho);circulo(7,"#242a32");
+      for(let i=0;i<5;i++){const a=i*2*PI/5;g.fillStyle="#d7dce2";g.beginPath();g.arc(Math.cos(a)*9,Math.sin(a)*9,1.65,0,2*PI);g.fill();}
     });
     const m=new T.MeshStandardMaterial({map,metalness:.26,roughness:.38});
     reflexoEm(m,.75);arosPorTipo.set(chave,m);return m;
@@ -867,6 +878,28 @@
       } else {
         const cromado = estilo==="cromo";
         (cromado?listaCromo:listaEscuro).push(caixaGeo(L-0.36,cromado?0.035:0.075,0.028,0,Math.max(rc+ra+0.04,p.nariz),z));
+      }
+    }
+    // Acabamento externo comum, dimensionado pelo perfil de cada veículo.
+    // Retrovisores com base, capa pintada e espelho; maçanetas e repetidores laterais.
+    for(const lado of [-1,1]){
+      const z=lado*(W/2+.018);
+      const xEsp=Math.max(p.xVT+.24,Math.min(p.xPB-.22,(p.xPB+p.xVT)*.5+.08));
+      const yEsp=p.capo+(p.yVT-p.capo)*(p.xPB-xEsp)/(p.xPB-p.xVT);
+      listaEscuro.push(caixaGeo(.13,.045,.055,p.xPB-.07,p.capo+.075,lado*(W/2+.055)));
+      listaPintura.push(caixaGeo(.19,.105,.16,p.xPB-.075,p.capo+.115,lado*(W/2+.105),-.12));
+      listaCromo.push(caixaGeo(.105,.052,.018,p.xPB-.075,p.capo+.118,lado*(W/2+.19)));
+      listaEscuro.push(caixaGeo(.105,.022,.026,xEsp,yEsp+.035,z));
+      listaCromo.push(caixaGeo(.115,.027,.025,xEsp,yEsp+.055,z+lado*.006));
+      const xPisca=xf-ra-.12;
+      const yPisca=p.capo+(p.yVT-p.capo)*(p.xPB-xPisca)/(p.xPB-p.xVT);
+      listaEscuro.push(caixaGeo(.095,.035,.022,xPisca,yPisca+.018,z));
+      listaPintura.push(caixaGeo(.061,.019,.012,xPisca,yPisca+.021,z+lado*.014));
+      if(!p.doisLugares&&!p.cacamba){
+        const xTraseiro=Math.max(p.xVT+.16,xEsp-.68);
+        const yTraseiro=p.capo+(p.yVT-p.capo)*(p.xPB-xTraseiro)/(p.xPB-p.xVT);
+        listaEscuro.push(caixaGeo(.105,.022,.026,xTraseiro,yTraseiro+.035,z));
+        listaCromo.push(caixaGeo(.115,.027,.025,xTraseiro,yTraseiro+.055,z+lado*.006));
       }
     }
     const faroisLista = [];
