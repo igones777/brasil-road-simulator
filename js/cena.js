@@ -1497,15 +1497,44 @@
     const boca=new T.RingGeometry(.72,1,16).rotateY(-PI/2);
     const fundoEscape=new T.CircleGeometry(.76,16).rotateY(-PI/2);
     const metais=[0,0xe0e7f0,0x50545c,0x598eff,0xf0b864].map(color=>new T.MeshStandardMaterial({color,metalness:.45,roughness:.28,side:T.DoubleSide}));
+    const jato=new T.ConeGeometry(1,1,9).rotateZ(PI/2).translate(-.5,0,0);
+    const fogo=[0xff540a,0xffed94].map(color=>new T.MeshBasicMaterial({
+      color,transparent:true,opacity:.85,depthWrite:false,blending:T.AdditiveBlending
+    }));
+    function labaredas(o,corte){
+      if(!corte&&!o.chamas)return;
+      if(!o.chamas){
+        o.chamas=[];
+        for(const ponta of o.saida.children){
+          const chama=new T.Group();
+          fogo.forEach((mat,i)=>{
+            const malha=new T.Mesh(jato,mat);
+            malha.scale.set(i ? .62:1,i ? .048:.085,i ? .048:.085);
+            chama.add(malha);
+          });
+          ponta.add(chama);o.chamas.push(chama);
+        }
+      }
+      const fase=(performance.now()/(o.moto?84:112))%1;
+      for(const chama of o.chamas){
+        chama.visible=!!corte&&fase<.61;
+        if(chama.visible){
+          const pulso=Math.sin(PI*fase/.61);
+          chama.scale.set((o.moto ? .48:.78)*pulso,.45+pulso,.45+pulso);
+          chama.rotation.z=-.08* Math.random();
+        }
+      }
+    }
     function ponteiras(o,id){
       if(o.escapeId===id)return;
       o.escapeId=id;
       if(o.saida)o.grupo.remove(o.saida);
-      if(!metais[id]||!id)return;
-      const p=o.perfil,n=[0,1,2,1,4][id],m=o.moto;
+      o.chamas=null;
+      if(!metais[id])id=0;
+      const p=o.perfil,n=[1,1,2,1,4][id],m=o.moto;
       const g=o.saida=new T.Group();o.grupo.add(g);
       for(let i=0;i<n;i++){
-        const r=(id===3 ? .103:.078)*(m ? .72:1);
+        const r=(id===0 ? .046:id===3 ? .103:.078)*(m ? .72:1);
         const z=(i<n/2?1:-1)*((m ? .21:p.W*.36)-(n===4?i%2*r*2.2:0));
         const a=new T.Group();a.position.set(m?-p.eixo*.53:-p.L/2-.12,m ? .42:p.carga ? .54:.265,z);
         if(m)a.rotation.z=-.32;
@@ -1515,8 +1544,9 @@
         g.add(a);
       }
     }
-    function visual(o,op={},pulso=0){
+    function visual(o,op={},pulso=0,corte=false){
       ponteiras(o,op.escape||0);
+      labaredas(o,corte);
       const p=o.perfil;
       o.mats.farol.emissive.set(op.farol||"#fff4e0");
       if(o===jogador)farol.color.set(op.farol||"#fff4e0");
@@ -1535,8 +1565,9 @@
           const z=moto?0:eixo.position.z;
           for(const lado of (moto?[-1,1]:[Math.sign(z)])){
             const aro=new T.Mesh(aroGeo,led);aro.scale.setScalar(p.r*.69);
-            aro.position.set(eixo.position.x+(moto && r===o.rodas[0]?p.xh:0),p.r,z+lado*(moto ? .094:p.W/2-Math.abs(z)+.012));
-            rodas.add(aro);
+            const largura=moto?(r===o.rodas[0]?p.lrF:p.lrT):r.geometry.parameters?.height;
+            aro.position.z=lado*((largura||.18)/2+.006);
+            r.add(aro);
           }
         }
         const d=moto ? .18:.31,n=moto?2:4,diam=larg/n*.86;
@@ -1560,8 +1591,7 @@
         o.kit={led,neon,som,rodas,falantes};
       }
       const k=o.kit;k.led.color.set(op.led||"#16e8b2");
-      k.neon.visible=!!op.neon;k.som.visible=!!op.som;k.rodas.visible=!!op.rodas;
-      k.rodas.position.y=o.queda||0;
+      k.neon.visible=!!op.neon;k.som.visible=!!op.som;for(const r of o.rodas)for(const filho of r.children)if(filho.geometry===aroGeo)filho.visible=!!op.rodas;
       if(k.som.visible)for(const obj of k.falantes)obj.scale.setScalar((o.moto ? .037:p.W*.028)*(1+.48*pulso));
     }
     function suspensao(o,baixo){
@@ -1595,7 +1625,7 @@
         if(o.rotulo)o.rotulo.visible=!m.aPe;
         if(o.piloto)o.piloto.visible=!m.aPe;
         o.grupo.position.set(m.x, 0, m.z);
-        if(prefixo==="r"){suspensao(o,m.baixo);visual(o,m.custom,m.fm?pulsoFM:0);}
+        if(prefixo==="r"){suspensao(o,m.baixo);visual(o,m.custom,m.fm?pulsoFM:0,m.cortando&&!m.aPe);}
         o.grupo.rotation.set(0,-m.ang,0,"YZX");
         if(o.engate)o.engate.rotation.y=-(m.dobra||0);
         o.rodas.forEach((r) => (r.rotation.z = -(m.andou || 0) / 0.33));
@@ -1939,7 +1969,7 @@
       atualizarPorta(dt || 0);
       // carro do jogador
       jogador.grupo.position.set(c.x, 0, c.z);
-      suspensao(jogador,estado.baixo);visual(jogador,estado.custom,estado.pulso);
+      suspensao(jogador,estado.baixo);visual(jogador,estado.custom,estado.pulso,c.cortando&&c.rpm>S.corte*.87);
       jogador.grupo.rotation.order = "YZX";          // vira (y), depois arfagem (z) e rolagem (x) no próprio eixo do carro
       jogador.grupo.rotation.y = -c.ang;
       if(jogador.engate) jogador.engate.rotation.y=-c.dobra;

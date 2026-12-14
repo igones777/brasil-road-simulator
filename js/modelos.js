@@ -471,7 +471,7 @@
     ]);
     const listaEscuro = [
       caixaGeo(0.06, 0.14, W * 0.45, L / 2 - 0.01, p.nariz - 0.2, 0),
-      caixaGeo(p.L - 1.6, 0.08, W + 0.005, 0, B + 0.06, 0),                                         // saia lateral
+      caixaGeo(p.eixo-2*ra, 0.08, W + 0.005, 0, B + 0.06, 0),                                         // saia lateral
     ];
     const listaPintura = [], listaCromo = [];
     if (p.cromadoParachoque) {
@@ -487,13 +487,13 @@
     }
     if (p.saiaPreta) {
       // borrachões laterais, molduras e saia inferior esportiva
-      listaEscuro.push(caixaGeo(L - 0.3, 0.12, W + 0.025, 0, B + 0.09, 0));
-      for (const xR of [xr, xf]) for (const z of [-1, 1]) listaEscuro.push(caixaGeo(ra * 2.15, 0.14, 0.04, xR, rc + ra * 0.55, z * (W / 2 + 0.01)));
+      listaEscuro.push(caixaGeo(p.eixo-2*ra, 0.12, W + 0.025, 0, B + 0.09, 0));
+      for (const xR of [xr, xf]) for (const z of [-1, 1]) listaEscuro.push(new T.TorusGeometry(ra+.015,.024,5,18,PI).translate(xR,rc,z*W/2));
     }
     if (p.fuscaParalama) {
       // para-lamas salientes e estribo lateral do Fusca
-      for (const xR of [xr, xf]) for (const z of [-1, 1]) listaPintura.push(caixaGeo(0.86, 0.34, 0.14, xR, rc + 0.16, z * (W / 2 - 0.02)));
-      listaEscuro.push(caixaGeo(xf - xr - 0.65, 0.06, W + 0.12, 0, B + 0.03, 0));
+      for (const xR of [xr, xf]) for (const z of [-1, 1]) listaPintura.push(new T.TorusGeometry(ra+.042,.068,7,20,PI).translate(xR,rc,z*(W/2-.014)));
+      listaEscuro.push(caixaGeo(p.eixo-2*ra, 0.06, W + 0.12, 0, B + 0.03, 0));
     }
     if (p.cacamba) {
       // Saveiro: caçamba escura atrás da cabine e santantônio

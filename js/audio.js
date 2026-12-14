@@ -133,7 +133,7 @@
     const corte=ligado&&c.cortando&&c.rpm>Fisica.ficha(c).corte*.87;
     const motorVizinho=amb.ronco||0;
     if(!amb.pausado&&(corte||motorVizinho)&&t>proximoCorte){
-      const nivel=corte?1:motorVizinho*.68;
+      const nivel=corte?1.8:motorVizinho*.93;
       proximoCorte=t+(Fisica.ehMoto(c.modeloId) ? .084:.112);
       tom(escape===2?72:94,.09,.105*nivel,"triangle",0);
       estalo(.1*nivel,480+escape*130,.045);
@@ -145,7 +145,7 @@
     if (gB) gB.gain.setTargetAtTime(0.15 + voz.aspereza * 0.6, t, 0.2);
     filtro.frequency.setTargetAtTime((250 + giro * 180 + acel * 600) * voz.brilho * forca, t, 0.06);
     const abafado = amb.interna ? 0.75 : 1, longe = amb.ape ? Math.max(0,1-(amb.distancia||0)/28)*.8 : 1;
-    const vol = ligado ? (0.045 + acel * 0.05 + giro * 0.004) * abafado * longe * forca * (corte && proximoCorte-t>.064 ? .18:1) : 0;
+    const vol = ligado ? (0.045 + acel * 0.05 + giro * 0.004) * abafado * longe * forca * (corte ? (proximoCorte-t>.064 ? .32:1.65):1) : 0;
     gMotor.gain.setTargetAtTime(vol, t, corte ? .009:.08);
     ronco.frequency.setTargetAtTime(giro * 4 * (voz.cil || 1), t, 0.05);
     gRonco.gain.setTargetAtTime(vol * voz.ronco * 0.6, t, 0.1);
