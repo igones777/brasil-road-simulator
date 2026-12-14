@@ -1544,6 +1544,14 @@
         g.add(a);
       }
     }
+    const vermelhoSom=new T.MeshStandardMaterial({color:0xf42528,emissive:0x600508});
+    const faceSom=new T.MeshBasicMaterial({map:texturaCanvas(256,256,g=>{
+      const grad=g.createRadialGradient(117,112,0,128,128,128);
+      for(const [r,c] of [[0,"#818691"],[.22,"#333843"],[.25,"#090a0d"],[.72,"#404854"],[.77,"#0b0c11"],[.86,"#393c42"],[.91,"#090c12"],[.97,"#464952"],[1,"#101114"]])grad.addColorStop(r,c);
+      g.fillStyle=grad;g.fillRect(0,0,256,256);
+      g.fillStyle="#aaa";
+      for(let i=0;i<8;i++){g.beginPath();g.arc(128+119*Math.cos(i*PI/4),128+119*Math.sin(i*PI/4),2,0,2*PI);g.fill();}
+    })});
     function visual(o,op={},pulso=0,corte=false){
       ponteiras(o,op.escape||0);
       labaredas(o,corte);
@@ -1570,29 +1578,64 @@
             r.add(aro);
           }
         }
-        const d=moto ? .18:.31,n=moto?2:4,diam=larg/n*.86;
-        som.position.set(moto?-p.eixo*.45:-comp/2-.11,moto ? .94:p.carga?1.25:.76,0);
-        caixa(som,0,0,0,d,diam*1.34,larg, gabinete);
-        caixa(som,-d/2-.005,diam*.59,0,.022,.026,larg,led);
         const falantes=[];
-        for(let i=0;i<n;i++){
-          const z=(i-(n-1)/2)*larg/n;
-          for(const [geo,m,tam,x] of [[aroGeo,led,.48,.02],[discoGeo,cone,.44,.023],[discoGeo,led,.16,.03]]){
-            const obj=new T.Mesh(geo,m);obj.position.set(-d/2-x,0,z);obj.rotation.y=-PI/2;
-            obj.scale.setScalar(diam*tam);som.add(obj);
-            if(tam===.16)falantes.push(obj);
+        const picape=!!p.cacamba;
+        const normal=!picape&&!moto&&!p.carga&&Number.isFinite(p.mala);
+        const w=picape?p.W-.22:normal?p.W*.68:larg;
+        const passo=w/(picape?4:normal?3:moto?2:4);
+        const h=picape?4*passo:normal?Math.min(.54,passo*1.37):passo;
+        const d=picape? .54:normal? .16:.24;
+        const base=picape?p.mala+.12:normal?p.mala-h+.08:moto? .83:1;
+        som.position.set(picape?-comp/2+.28:moto?-p.eixo*.45:-comp/2-.055,base,0);
+        som.name=picape?"Paredão de caçamba":normal?"Som no porta-malas":"Som compacto";
+        const frente=-d/2;
+        caixa(som,0,h/2,0,d,h,w,gabinete);
+        const bordas=[],cones=[];
+        const moldura=(y,z,altura,largura)=>bordas.push(caixaGeo(.032,altura,largura,frente-.014,y,z));
+        function alto(y,z,r){
+          cones.push(new T.CircleGeometry(r,28).rotateY(-PI/2).translate(frente-.036,y,z));
+          if(r<.1)return;
+          const miolo=new T.Mesh(discoGeo,led);
+          miolo.position.set(frente-.04,y,z);miolo.rotation.y=-PI/2;
+          miolo.userData.raio=r*.135;som.add(miolo);falantes.push(miolo);
+        }
+        if(picape){
+          for(let i=0;i<=4;i++){
+            moldura(i*passo,0,.022,w);
+            moldura(h/2,(i-2)*passo,h,.022);
+          }
+          for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+            const y=(i+.5)*passo,z=(j-1.5)*passo;
+            if(i===3&&(j===0||j===3)){
+              for(const a of [-1,1])for(const b of [-1,1])alto(y+a*passo*.23,z+b*passo*.23,passo*(a>0? .14:.21));
+            }else alto(y,z,passo*.46);
+          }
+          // Tampa abaixada e piso estriado.
+          caixa(som,-.56,-.105,0,.6,.07,w,o.pinturaMat);
+          for(let i=-5;i<=5;i++)caixa(som,-.56,-.062,i*w/12,.56,.02,.055,cone);
+        }else{
+          for(const y of [0,h])moldura(y,0,.022,w);
+          for(let i=0,n=normal?3:moto?2:4;i<n;i++)alto(h*.5,(i-(n-1)/2)*passo,Math.min(h,passo)*.46);
+          if(normal){
+            // A tampa gira em torno da borda superior do vão.
+            const tampa=new T.Group();tampa.position.set(.12,h-.04,0);
+            tampa.rotation.z=-1.02;som.add(tampa);
+            const comprimento=Math.max(.56,Math.min(.92,p.xVT+comp/2));
+            caixa(tampa,-comprimento/2,0,0,comprimento,.065,w+.11,o.pinturaMat);
+            caixa(tampa,-comprimento/2,-.039,0,comprimento*.86,.023,w-.03,gabinete);
+            caixa(tampa,-comprimento,.035,0,.065,.15,w+.11,o.pinturaMat);
+            for(const lado of [-1,1]){
+              caixa(som,0,h/2,lado*w/2,d,.99*h,.035,gabinete);
+              som.add(new T.Mesh(MD.barraGeo(.08,h-.19,-.14,h+.37,lado*w*.46,.022),mat("cromado")));
+            }
           }
         }
-        if(p.cacamba){
-          som.position.set(p.xVT-.34,p.mala+.42,0);
-          const linha=som.clone();linha.position.set(0,diam*1.32,0);som.add(linha);
-          for(const parte of linha.children)if(parte.geometry===discoGeo&&parte.material===led)falantes.push(parte);
-        }
+        som.add(new T.Mesh(fundir(bordas),picape?vermelhoSom:led),new T.Mesh(fundir(cones),faceSom));
         o.kit={led,neon,som,rodas,falantes};
       }
       const k=o.kit;k.led.color.set(op.led||"#16e8b2");
       k.neon.visible=!!op.neon;k.som.visible=!!op.som;for(const r of o.rodas)for(const filho of r.children)if(filho.geometry===aroGeo)filho.visible=!!op.rodas;
-      if(k.som.visible)for(const obj of k.falantes)obj.scale.setScalar((o.moto ? .037:p.W*.028)*(1+.48*pulso));
+      if(k.som.visible)for(const obj of k.falantes)obj.scale.setScalar(obj.userData.raio*(1+.48*pulso));
     }
     function suspensao(o,baixo){
       const queda=baixo ? (o.moto ? .045 : o.perfil.carga ? .135 : .095) : 0;
@@ -1811,7 +1854,7 @@
         const y=f.capo-(f.carga?.28:0);
         const escala=Math.max(.35,Math.min(.82,(f.teto-y-.06)/.9));
         corpo.scale.setScalar(escala);
-        corpo.position.set(k?Math.max(f.xTT+.15,-1.3)-.1:f.xPB-1.42,y-.88*escala,k===1?-.37:.37);
+        corpo.position.set(k?Math.max(f.xTT+.15,-1.3)-.1:f.cacamba?f.xTT+.34:f.xPB-1.42,y-.88*escala,k===1?-.37:.37);
       }
       for(const [id,g] of sentados)if(!vistos.has(id)){
         g.parent?.remove(g);g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});sentados.delete(id);

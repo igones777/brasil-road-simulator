@@ -358,7 +358,7 @@
                 aero: [-2.15, 1.16, "pintura", 0.04], escap: 2, splitter: true },
     hothatch: { L: 4.25, W: 1.8,  eixo: 2.62, r: 0.32, B: 0.24, lr: 0.24, nariz: 0.66, capo: 0.88, xPB: 0.75, xTF: 0.05, xTT: -1.45, xVT: -1.98, yVT: 1.0,  mala: 1.0,  teto: 1.44, escap: 2, splitter: true },
     mini:     { L: 3.55, W: 1.63, eixo: 2.3,  r: 0.29, nariz: 0.72, capo: 0.9,  xPB: 0.72, xTF: 0.22, xTT: -1.22, xVT: -1.6,  yVT: 1.0,  mala: 1.0,  teto: 1.5 },
-    picape: { L: 5.3, W: 1.95, eixo: 3.1,  r: 0.38, nariz: 0.88, capo: 1.1,  xPB: 1.15, xTF: 0.55, xTT: -0.6,  xVT: -0.75, yVT: 1.12, mala: 1.12, teto: 1.8 },
+    picape: { cacamba:true, L: 5.3, W: 1.95, eixo: 3.1,  r: 0.38, nariz: 0.88, capo: 1.1,  xPB: 1.15, xTF: 0.55, xTT: -0.6,  xVT: -0.75, yVT: 1.12, mala: 1.12, teto: 1.8 },
     // esportivos: B = altura da lataria do chão, lr = largura dos pneus, aero = aerofólio [x, altura, cor], escap = nº de ponteiras
     cupe:   { L: 4.4, W: 1.85, eixo: 2.6,  r: 0.33, B: 0.2,  lr: 0.27, nariz: 0.56, capo: 0.8,  xPB: 0.55, xTF: -0.12, xTT: -0.9,  xVT: -1.72, yVT: 0.93, mala: 0.92, teto: 1.32,
               aero: [-2.02, 1.02, "pintura"], escap: 2, splitter: true },
@@ -373,7 +373,7 @@
                     saiaPreta: true, farolAux: true, aero: [-1.74, 1.24, "escuro", 0.04], escap: 1, splitter: true },
     parati_gls_1994: { L: 4.08, W: 1.62, eixo: 2.36, r: 0.30, B: 0.27, lr: 0.20, nariz: 0.68, capo: 0.88, xPB: 0.82, xTF: 0.28, xTT: -1.72, xVT: -1.96, yVT: 0.98, mala: 0.96, teto: 1.42,
                        saiaPreta: true, farolAux: true, escap: 1 },
-    saveiro_summer_1997: { L: 4.17, W: 1.63, eixo: 2.47, r: 0.31, B: 0.28, lr: 0.21, nariz: 0.69, capo: 0.90, xPB: 0.84, xTF: 0.32, xTT: -0.26, xVT: -0.34, yVT: 0.98, mala: 0.96, teto: 1.44,
+    saveiro_summer_1997: { L: 4.17, W: 1.63, eixo: 2.47, r: 0.31, B: 0.28, lr: 0.21, nariz: 0.69, capo: 0.90, xPB: 0.84, xTF: 0.32, xTT: -0.84, xVT: -0.93, yVT: 0.98, mala: 0.96, teto: 1.44,
                            cacamba: true, saiaPreta: true, farolAux: true, escap: 1 },
     santana_gls_1991: { L: 4.54, W: 1.70, eixo: 2.55, r: 0.31, B: 0.26, lr: 0.21, nariz: 0.66, capo: 0.90, xPB: 0.88, xTF: 0.16, xTT: -1.04, xVT: -1.62, yVT: 0.96, mala: 0.94, teto: 1.40,
                         farolAux: true, escap: 1 },

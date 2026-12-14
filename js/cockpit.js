@@ -82,7 +82,7 @@
     veiculo.grupo.add(g);
     // cabine avançada (perua): motorista sentado lá na frente, em cima da roda
     const dx = p.xPB - 0.86;
-    const olho = new T.Vector3(-0.40 + dx, Math.min(p.teto - 0.155, p.capo + (p.carga ? .42 : .335)), -0.37);
+    const olho = new T.Vector3(p.cacamba ? p.xTT+.52 : -0.40 + dx, Math.min(p.teto - 0.155, p.capo + (p.carga ? .42 : .335)), -0.37);
     const EST = p.carga ? {...ESTILOS.sedan,volante:"onibus",painel:0x27333c,friso:0xb8bcc2} : ESTILOS[veiculo.modelo] || ESTILOS.hatch;
     const pintura = veiculo.grupo.children[0].material;
     const corDe = (c) => (c === "pintura" ? pintura.color.getHex() : c);
@@ -136,6 +136,12 @@
       encostos = [-0.37, 0.37].map((z) => caixaGeo(0.12, 0.62, 0.5, -0.78, p.capo + 0.22, z, -0.2));
       cabecas = EST.antigo ? [] : [-0.37, 0.37].map((z) => caixaGeo(0.1, 0.16, 0.26, -0.86, p.capo + 0.4, z, -0.2));
     }
+    // Limita os assentos ao espaço útil sob o teto, inclusive nas cabines curtas.
+    const bancoX=p.carga?dx:Math.max(dx,p.xTT+1.05);
+    const ajustarBanco=(geo,x)=>{
+      const sy=p.carga?1:Math.min(1,(p.teto-p.capo-.095)/.73);
+      geo.translate(0,-p.capo,0).scale(1,sy,1).translate(x,p.capo-(p.carga ? .28:0),0);
+    };
     const doisLugares = !!(p.doisLugares || p.cacamba);
     const traseiro = doisLugares ? [caixaGeo(0.1, p.teto - p.capo - 0.1, p.W - 0.3, p.xTT + 0.05, (p.teto + p.capo) / 2 - 0.05, 0)] : [];   // parede do motor/cabine
     g.add(new T.Mesh(fundir(acab.concat(traseiro)), mat("couro")));
@@ -145,6 +151,7 @@
       const tras = [caixaGeo(0.5, 0.13, lr, xr, p.capo - 0.08, 0),
         caixaGeo(0.12, 0.56, lr / 2 - 0.01, xr - 0.27, p.capo + 0.18, -lr / 4, -0.15), caixaGeo(0.12, 0.56, lr / 2 - 0.01, xr - 0.27, p.capo + 0.18, lr / 4, -0.15)];
       if (!EST.antigo) for (const z of [-0.42, 0, 0.42]) tras.push(caixaGeo(0.09, 0.13, 0.22, xr - 0.33, p.capo + 0.52, z, -0.15));
+      tras.forEach(q=>ajustarBanco(q,Math.max(0,p.xTT+.44-xr)));
       g.add(new T.Mesh(fundir(tras), matBanco));
       // tampão do porta-malas atrás do banco
       if (p.xVT < xr - 0.45) g.add(new T.Mesh(caixaGeo(Math.min(0.7, xr - 0.4 - p.xVT), 0.02, p.W - 0.3, xr - 0.4 - Math.min(0.7, xr - 0.4 - p.xVT) / 2, p.capo + 0.12, 0), matForro));
@@ -178,9 +185,9 @@
     materiais.push(luzTeto.material); g.add(luzTeto);
     // cintos de segurança (diagonal do ombro até a fivela)
     const cintos = [-0.37, 0.37].map((z) => M.barraGeo(-0.72 + dx, p.capo + 0.6, -0.42 + dx, p.capo + 0.02, z + (z < 0 ? -0.17 : 0.17) * 0.4, 0.05));
-    if(p.carga)cintos.forEach(q=>q.translate(0,-.28,0));
+    cintos.forEach(q=>ajustarBanco(q,bancoX-dx));
     g.add(new T.Mesh(fundir(cintos), mat("borracha")));
-    const assentos = bancos.concat(encostos, cabecas); assentos.forEach((q) => q.translate(dx, p.carga?-.28:0, 0));
+    const assentos = bancos.concat(encostos, cabecas); assentos.forEach(q=>ajustarBanco(q,bancoX));
     g.add(new T.Mesh(fundir(assentos), matBanco));
     g.add(new T.Mesh(caixaGeo(1.6, 0.02, p.W - 0.3, (p.carga?dx:0)-0.3, p.carga?1.21:0.33, 0), mat("borracha")));   // carpete
     // colunas do para-brisa por dentro (plástico), mais finas que a lataria vista de fora

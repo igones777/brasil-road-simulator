@@ -1619,9 +1619,9 @@
       '<label>Pintura '+cores("corCustom",cor)+'</label><label>Faróis '+cores("farolCustom",op.farol||"#fff4e0")+'</label>'+
       '<label>LED '+cores("ledCustom",op.led||"#16e8b2")+'</label></div>'+
       botao("cores","Aplicar cores")+botao("suspensao",baixo()?"Altura original":"Rebaixar")+
-      botao("neon",op.neon?"Remover neon":"Instalar neon")+botao("som",op.som?"Remover caixas":"Instalar paredão")+
+      botao("neon",op.neon?"Remover neon":"Instalar neon")+botao("som",op.som?"Remover caixas":(id==="picapeus"||id==="saveiro_summer_1997")?"Paredão na caçamba":"Instalar caixas de som")+
       botao("rodas",op.rodas?"Aros originais":"Aros com LED")+
-      '<p>Com o paredão instalado, abra Som do carro e escolha uma música. O grave acompanha a batida.</p>'+
+      '<p>Com as caixas instaladas, abra Som do carro e escolha uma música. O grave acompanha a batida.</p>'+
       '<h3>Escapamentos esportivos</h3><div class="escapes">'+catalogoEscape(op)+'</div><h3>Desempenho</h3>'+pecas+'</div>');
   }
   ACOES_PAINEL.custom=k=>{
