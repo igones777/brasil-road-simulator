@@ -80,6 +80,13 @@
     const estilo=f.forma==="picape"?"picape":f.forma==="cupe"?"cupe":f.tipo==="esportivo"?"hothatch":"sedan";
     ESTILOS[id]={...ESTILOS[estilo],quadro:"digital",friso:f.tipo==="esportivo"?0xb72629:0x84919c};
   }
+  // Acabamentos da segunda coleta de referências.
+  Object.assign(ESTILOS.jetta,{banco:["#343940","#20232a","liso"],friso:0x999eaa});
+  Object.assign(ESTILOS.jetta_gli,{banco:["#22252b","#a11c27","listras"],friso:0xc7222e});
+  Object.assign(ESTILOS.ram3500,{banco:["#965935","#613821","gomos"],friso:0x916448});
+  Object.assign(ESTILOS.raptor,{banco:["#292d33","#ef501e","listras"],friso:0xdf4319});
+  Object.assign(ESTILOS.strada,{banco:["#29282a","#484951","liso"],friso:0xbb2730});
+  Object.assign(ESTILOS.civic_g10,{banco:["#25272b","#43464d","liso"],friso:0x8e9196});
   const temMultimidia = modelo => !!Fisica.CARROS[modelo]?.forma || ["gigante","carga34","toco","truck","hatch","sedan","cupe","super","turbojp","hothatch","picape",
       "marea_turbo_1999","tempra_turbo_1995","kadett_gsi_1993","gol_gti_1993"].includes(modelo);
   function criar(veiculo, qualidade) {
@@ -104,12 +111,12 @@
 
     // ---------- painel, console, forros, bancos ----------
     g.add(new T.Mesh(fundir([
-      caixaGeo(0.5, 0.26, p.W - 0.16, p.xPB - 0.2, p.capo - 0.06, 0),
-      caixaGeo(0.24, 0.09, 0.48, p.xPB - 0.3, p.capo + 0.11, -0.37),              // capa do quadro
+      caixaGeo(0.34, 0.24, p.W - 0.29, p.xPB - 0.28, p.capo - 0.084, 0),
+      caixaGeo(0.24, 0.09, 0.46, p.xPB - 0.355, p.capo + 0.083, -0.37),              // capa do quadro
       caixaGeo(0.4, 0.34, 0.26, p.xPB - 0.5, p.capo - 0.32, 0),                   // console central
       caixaGeo(0.9, 0.18, 0.22, (p.carga?dx:0)-0.2, p.capo - 0.35, 0),                         // túnel entre os bancos
       caixaGeo(0.06, 0.05, 0.2, p.xPB - 0.33, p.capo + 0.05, 0.42),               // saídas de ar
-      caixaGeo(0.06, 0.05, 0.2, p.xPB - 0.33, p.capo + 0.05, -0.75),
+      caixaGeo(0.06, 0.05, 0.2, p.xPB - 0.33, p.capo + 0.025, -Math.min(.65,p.W/2-.18)),
     ]), matPainel));
     // friso no painel (madeira, alumínio, carbono ou a cor do carro)
     if (EST.friso) {
@@ -148,11 +155,11 @@
       geo.translate(0,-p.capo,0).scale(1,sy,1).translate(x,p.capo-(p.carga ? .28:0),0);
     };
     const doisLugares = !!(p.doisLugares || (p.cacamba&&!p.dupla));
-    const traseiro = doisLugares ? [caixaGeo(0.1, p.teto - p.capo - 0.1, p.W - 0.3, p.xTT + 0.05, (p.teto + p.capo) / 2 - 0.05, 0)] : [];   // parede do motor/cabine
+    const traseiro = doisLugares ? [caixaGeo(0.1, p.teto - p.capo - 0.1, p.W - 0.3 - (p.recuo||0)*1.45, p.xTT + 0.05, (p.teto + p.capo) / 2 - 0.05, 0)] : [];   // parede do motor/cabine
     g.add(new T.Mesh(fundir(acab.concat(traseiro)), mat("couro")));
     // banco de trás: mesmo tecido da frente, encosto bipartido; apoios de cabeça nos carros novos
     if (!doisLugares) {
-      const xr = p.novo?Math.max(p.xVT+.40,p.xTT+.06):Math.max(p.xTT + 0.15, -1.3), lr = p.W - 0.36;
+      const xr = p.novo?Math.max(p.xVT+.40,p.xTT+.06):Math.max(p.xTT + 0.15, -1.3), lr = p.W - 0.36 - (p.recuo||0)*.9;
       const tras = [caixaGeo(0.5, 0.13, lr, xr, p.capo - 0.08, 0),
         caixaGeo(0.12, 0.56, lr / 2 - 0.01, xr - 0.27, p.capo + 0.18, -lr / 4, -0.15), caixaGeo(0.12, 0.56, lr / 2 - 0.01, xr - 0.27, p.capo + 0.18, lr / 4, -0.15)];
       if (!EST.antigo) for (const z of [-0.42, 0, 0.42]) tras.push(caixaGeo(0.09, 0.13, 0.22, xr - 0.33, p.capo + 0.52, z, -0.15));
@@ -212,7 +219,8 @@
     g.add(new T.Mesh(caixaGeo(1.6, 0.02, p.W - 0.3, (p.carga?dx:0)-0.3, p.carga?1.21:0.33, 0), mat("borracha")));   // carpete
     // colunas do para-brisa por dentro (plástico), mais finas que a lataria vista de fora
     const zc = (p.W - 0.2) / 2 - 0.04;
-    g.add(new T.Mesh(fundir([M.barraGeo(p.xPB - 0.03, p.capo + 0.02, p.xTF - 0.02, p.teto - 0.03, zc, 0.06), M.barraGeo(p.xPB - 0.03, p.capo + 0.02, p.xTF - 0.02, p.teto - 0.03, -zc, 0.06)]), mat("painelInterno")));
+    const topoZ=zc-(p.recuo||0)*zc;
+    g.add(new T.Mesh(fundir([-1,1].map(l=>M.barra3([p.xPB-.03,p.capo+.02,l*zc],[p.xTF-.02,p.teto-.045,l*topoZ],.049))),mat("painelInterno")));
 
     // ---------- quadro de instrumentos ----------
     const cvQuadro = document.createElement("canvas");
