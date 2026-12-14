@@ -442,6 +442,7 @@
     golf_gti:[1.03,.28,-1.55,-1.99,.92,1.01,.74],
     corolla_cross:[1.07,.34,-1.52,-2.06,1.05,1.11,.88],
     civic_g10:[1.12,.17,-.93,-1.9,.89,1,.71],
+    clio_2004:[.89,.24,-1.36,-1.75,.86,.93,.704],
     polo_gts:[.96,.27,-1.48,-1.88,.91,.98,.72]
   };
   for(const [id,[xPB,xTF,xTT,xVT,capo,mala,nariz]] of Object.entries(linhas)){
@@ -452,6 +453,8 @@
       doisLugares:f.forma==="cupe",splitter:sport,capoEntradas:id==="raptor",tetoSolar:id==="jetta_gli"};
     ACABAMENTOS[id]=[cacamba?"vertical":id==="civic_g10"?"tripla":id==="jetta"||id==="polo_gts"?"barra":"fina",0,cacamba?"estribo":suv?"rack":"saia"];
   }
+  ACABAMENTOS.clio_2004=["vertical",2,"preto"];
+  PERFIS.clio_2004.lr=.175;
   const GEO_CARRO = {};
 
   Object.assign(PERFIS.besouro,{fuscaParalama:true,farolRedondo:2,cromadoParachoque:true});
@@ -464,6 +467,7 @@
     jetta:[.115,.035,.043,10],jetta_gli:[.115,.038,.051,5],
     m2:[.14,.046,.012,8],m3:[.115,.041,.056,10],m4:[.15,.046,.061,10],m5:[.11,.038,.035,7],
     civic_g10:[.135,.045,.079,5],corolla_cross:[.083,.034,.056,9],
+    clio_2004:[.12,.063,.071,5],
     golf_gti:[.095,.039,.048,5],polo_gts:[.089,.033,.035,6],
     ram3500:[.055,.022,.004,8],raptor:[.068,.032,.008,6],amarokv6:[.066,.029,.022,7],
     strada:[.087,.035,.053,5],saveiro_extreme:[.075,.031,.031,6],
@@ -522,7 +526,14 @@
         }
         metal.push(caixaGeo(.16,.03,.027,centro+.115,capo-.085,l*W*.502));
       }
-      if(!redondo){
+      if(id==="clio_2004"){
+        const lado=l*W*.339;
+        lentes.push(elipse(.064,.112,.183,x+.008,y+.018,lado),
+          elipse(.039,.049,.049,x+.016,p.B+.118,l*.588));
+        metal.push(barra3([x+.069,y+.115,0],[x+.069,y,l*.072],.026),
+          barra3([x+.069,y,l*.072],[x+.069,y-.115,0],.026));
+        preto.push(caixaGeo(.044,.205,.177,x+.035,y,0));
+      }else if(!redondo){
         const zi=l*W*.239,zo=l*W*largura;
         const linha=(lista,xx,h,esp,parte=1)=>lista.push(barra3([xx,y+h,zi],[xx,y+h+inclinacao*parte,zi+(zo-zi)*parte],esp));
         linha(preto,x-.008,0,.135);
@@ -844,7 +855,9 @@
     const luzes = [];
     for (const lado of [-1,1]) {
       const x=-L/2, y=p.mala-0.15, z=lado*(W/2-0.22);
-      if(p.novo&&!p.cacamba){
+      if(modelo==="clio_2004"){
+        luzes.push(elipse(.055,.156,.094,x-.008,y+.015,lado*W*.394));
+      }else if(p.novo&&!p.cacamba){
         const h=y+.015;
         luzes.push(barra3([x-.04,h,lado*W*.21],[x-.04,h+.026,lado*W*.445],.038),
           barra3([x-.041,h+.026,lado*W*.445],[x-.041,h-.05,lado*W*.41],.041),

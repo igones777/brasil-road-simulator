@@ -414,18 +414,23 @@
     ["golf_gti","Volkswagen","Golf GTI","hatch",4.29,1.79,1.46,2.63,.323,1430,265,250,"#fafafa","dianteira"],
     ["corolla_cross","Toyota","Corolla Cross","suv",4.46,1.83,1.62,2.64,.352,1450,175,195,"#49606e","dianteira"],
     ["civic_g10","Honda","Civic G10","seda",4.64,1.80,1.43,2.70,.32,1320,173,210,"#555e6a","dianteira"],
+    ["clio_2004","Renault","Clio 2004","hatch",3.81,1.64,1.42,2.47,.288,930,70,155,"#103959","dianteira"],
     ["polo_gts","Volkswagen","Polo GTS","hatch",4.08,1.75,1.47,2.56,.312,1210,150,206,"#214899","dianteira"]
   ];
   for(const [id,marca,modeloNome,forma,comp,larg,altura,entreEixos,raioRoda,peso,cv,vmax,corPadrao,tracao] of modernos){
     const moto=["trail","street"].includes(forma),picape=forma==="picape",alto=picape||forma==="suv";
-    const sport=["cupe","esporte","hatch"].includes(forma),diesel=id==="ram3500"||id==="amarokv6";
-    const grupo=moto?"motos":marca==="BMW"||marca==="Volkswagen"?"alemaes":marca==="RAM"||marca==="Ford"?"americanos":marca==="Fiat"?"brasileiros":"japoneses";
+    const sport=id!=="clio_2004"&&["cupe","esporte","hatch"].includes(forma),diesel=id==="ram3500"||id==="amarokv6";
+    const grupo=moto?"motos":marca==="BMW"||marca==="Volkswagen"?"alemaes":marca==="RAM"||marca==="Ford"?"americanos":(marca==="Fiat"||marca==="Renault")?"brasileiros":"japoneses";
     const forca=Math.min(13,3.3+cv/peso*(moto?16:31)),corte=moto?9900:diesel?4400:sport?7250:6600;
     const relacoes=montarRelacoes(vmax,forca,5,moto?6:28);
     [.2,.36,.53,.69,.85,1].forEach((v,i)=>relacoes[i+1]={vmax:vmax*v/3.6,forca:forca*[1,.77,.6,.49,.41,.36][i]});
+    if(id==="clio_2004"){
+      delete relacoes[6];
+      [.25,.46,.68,.86,1].forEach((v,i)=>relacoes[i+1].vmax=v*vmax/3.6);
+    }
     CARROS[id]={modelo:id,nome:marca+" "+modeloNome,marca,modeloNome,grupo,forma,altura,comp,larg,entreEixos,raioRoda,peso,corPadrao,tracao,
       tipo:moto?"moto":sport?"esportivo":"carro",potencia:cv+" cv",desc:cv+" cv · "+tracao+" · máxima simulada de "+vmax+" km/h",
-      naGaragem:true,relacoes,marchas:6,corte,rpmMax:corte-480,marchaLenta:moto?1300:800,direcaoMax:moto? .72:alto? .59:.56,
+      naGaragem:true,relacoes,marchas:id==="clio_2004"?5:6,corte,rpmMax:corte-480,marchaLenta:moto?1300:800,direcaoMax:moto? .72:alto? .59:.56,
       grip:sport?1.17:1,terra:forma==="trail"? .36:alto? .68:1.13,arrasto:alto?1.08:.78,freio:sport?1.16:1,
       suspensao:alto?1.18:sport? .79:1,tanque:moto?17:alto?78:54,consumo:moto? .48:peso/1190,somGrave:cv>240,diesel};
   }

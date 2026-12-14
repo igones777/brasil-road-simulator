@@ -211,7 +211,7 @@ ok(sobre <= 1, "carros não se atravessam (" + sobre + " sobreposições)");
   ok(brs.length === 20, "20 clássicos brasileiros na garagem (" + brs.length + ")");
   ok(motos.length === 6 && motos.filter(m=>!m.forma).length===3, "3 motos originais e 3 novas na garagem (" + motos.length + ")");
   const novos=Object.values(Fisica.CARROS).filter(c=>c.forma);
-  ok(novos.length===18 && novos.filter(c=>c.forma==="picape").length===5,"18 veículos novos com 5 picapes");
+  ok(novos.length===19 && Fisica.CARROS.clio_2004.marchas===5 && novos.filter(c=>c.forma==="picape").length===5,"19 veículos novos incluindo Clio de 5 marchas e 5 picapes");
   for(const f of novos){
     const k=Fisica.criarCarro({modelo:f.modelo,automatico:true,freioMao:false,motorLigado:true});
     Fisica.subirMarcha(k);
