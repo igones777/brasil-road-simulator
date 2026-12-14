@@ -1076,10 +1076,12 @@
           o = MD.criarVeiculo(carroceria(m.modelo), m.cor, { proprios: true, giroflex: m.giroflex });
           if (m.nome) {
             const sp = new T.Sprite(new T.SpriteMaterial({ map: texTexto(m.nome, "#ffffff", "rgba(0,0,0,0.55)", 256, 64, 34), depthTest: false }));
-            sp.userData.rotulo=true; sp.scale.set(3, 0.75, 1); sp.position.y = 2.6; o.grupo.add(sp);
+            o.rotulo=sp; sp.userData.rotulo=true; sp.scale.set(3, 0.75, 1); sp.position.y = 2.6; o.grupo.add(sp);
           }
           scene.add(o.grupo); veiculos.set(k, o);
         }
+        if(o.rotulo)o.rotulo.visible=!m.aPe;
+        if(o.piloto)o.piloto.visible=!m.aPe;
         o.grupo.position.set(m.x, 0, m.z);
         o.grupo.rotation.y = -m.ang;
         if(o.engate)o.engate.rotation.y=-(m.dobra||0);
@@ -1099,7 +1101,18 @@
     // ---------- o jogador a pé: boneco e câmera de 1ª, 2ª e 3ª pessoa ----------
     let pessoa = null, corPessoa = null;
     const camPe = new T.PerspectiveCamera(72, container.clientWidth / container.clientHeight, 0.05, VISTA * 1.3);
-    function atualizarApe(pe, cor, olhar, dt) {
+    // Acessório de arcade reutilizado entre as câmeras.
+    const acessorio=new T.Group(),visaoMao=new T.Group();
+    acessorio.name="acessorio-arcade";
+    const esmalte=new T.MeshStandardMaterial({color:0x303951,metalness:.25,roughness:.45});
+    const detalhe=new T.MeshBasicMaterial({color:0x6dffe4});
+    acessorio.add(new T.Mesh(fundir([
+      caixaGeo(.28,.079,.075,.082,.087,0),caixaGeo(.078,.14,.064,-.011,.01,0,-.18)
+    ]),esmalte));
+    acessorio.add(new T.Mesh(caixaGeo(.039,.083,.079,.154,.088,0),detalhe));
+    scene.add(visaoMao);
+    function atualizarApe(pe, cor, olhar, dt, agora) {
+      acessorio.visible=false;visaoMao.visible=false;
       if (!pe) { if (pessoa) pessoa.grupo.visible = false; if (jogador && jogador.piloto) jogador.piloto.visible = true; return; }
       if (!pessoa || corPessoa !== cor) { if (pessoa) scene.remove(pessoa.grupo); pessoa = MD.criarPessoa(cor || "#c0392b", { detalhe: true }); corPessoa = cor; scene.add(pessoa.grupo); }
       if (jogador && jogador.piloto) jogador.piloto.visible = false;          // desceu da moto
@@ -1121,6 +1134,20 @@
         P.bracos[i].rotation.x = noAr ? sg * 0.5 : sg * 0.06;
         suave(P.antebracos[i], (correndo ? 1.35 : 0.25 + 0.2 * anda) + (noAr ? 0.4 : 0));
       }
+      const idade=agora-(pe.disparo?.tempo??-10);
+      const exibindo=idade>=0 && idade<.9 && !pe.caido && !pe.carona;
+      if(exibindo){
+        const impulso=Math.max(0,1-idade/.19)**2;
+        acessorio.visible=true;
+        esmalte.color.setHex([0x384460,0x9499a3,0xf4b729][pe.disparo.estilo]||0x384460);
+        if(pe.cam!==0){
+          if(acessorio.parent!==P.maos[0])P.maos[0].add(acessorio);
+          acessorio.rotation.set(0,0,-PI/2);
+          g.rotation.y=-(pe.camAng??pe.ang)-(pe.cam===1?PI:0);
+          P.bracos[0].rotation.z=1.24+impulso*.14;
+          P.antebracos[0].rotation.z=.33;
+        }
+      }
       // tronco: inclina para a frente correndo, sobe e desce com os passos, respira parado
       P.corpo.rotation.z += ((correndo ? -0.22 : -0.03 * anda) - P.corpo.rotation.z) * k;
       P.corpo.position.y = anda && !noAr ? Math.abs(cF) * 0.04 * Math.min(1, v / 2) : Math.sin(relogioCena * 1.7) * 0.006;
@@ -1140,6 +1167,18 @@
       if (pe.cam === 0) {
         camPe.position.set(pe.x + Math.cos(pe.ang) * 0.12, (pe.caido ? 0.35 : 1.68) + y0 + P.corpo.position.y, pe.z + Math.sin(pe.ang) * 0.12);
         camPe.lookAt(camPe.position.x + fx * Math.cos(pit), camPe.position.y + Math.sin(pit), camPe.position.z + fz * Math.cos(pit));
+        if(exibindo){
+          if(!visaoMao.children.length){
+            const pele=P.maos[0].material;
+            visaoMao.add(new T.Mesh(fundir([caixaGeo(.1,.098,.09,0,0,0),caixaGeo(.105,.105,.32,.03,-.09,.14,.05)]),pele));
+          }
+          if(acessorio.parent!==visaoMao)visaoMao.add(acessorio);
+          acessorio.rotation.set(0,PI/2,0);
+          visaoMao.visible=true;
+          visaoMao.position.copy(camPe.position);visaoMao.quaternion.copy(camPe.quaternion);
+          visaoMao.translateX(Math.min(.16,camPe.aspect*.19));visaoMao.translateY(-.23);visaoMao.translateZ(-.44);
+          visaoMao.rotateX(.16*Math.max(0,1-idade/.19)**2);
+        }
       } else if (pe.cam === 1) {
         camPe.position.set(pe.x + fx * 3.2, 1.7 - pit * 2 + y0 * 0.5, pe.z + fz * 3.2);
         camPe.lookAt(pe.x, 1.25 + y0, pe.z);
@@ -1202,6 +1241,36 @@
 
     // ---------- pedestres e ciclistas ----------
     const gente = new Map();
+    // Passageiros são filhos do veículo, acompanhando até a rotação da carroceria.
+    const sentados=new Map();
+    function sincronizarBancos(lista,estado){
+      const ocupados=new Map(),vistos=new Set();
+      const passageiros=lista.filter(p=>p.carona);
+      if(estado.ape?.carona)passageiros.push({id:estado.meuId,carona:estado.ape.carona.id,cor:estado.corPessoa});
+      for(const p of passageiros.sort((a,b)=>a.id.localeCompare(b.id))){
+        const auto=p.carona===estado.meuId?jogador:veiculos.get("r"+p.carona);
+        if(!auto || auto.moto)continue;
+        const f=auto.perfil,k=ocupados.get(auto)||0;
+        if(k>=3 || (k && (f.doisLugares||f.cacamba||f.carga)))continue;
+        ocupados.set(auto,k+1);vistos.add(p.id);
+        let corpo=sentados.get(p.id);
+        if(!corpo){
+          const boneco=MD.criarPessoa(p.cor);
+          corpo=boneco.grupo;corpo.name="carona-"+p.id;
+          for(const perna of boneco.pernas)perna.rotation.z=1.45;
+          for(const braco of boneco.bracos)braco.rotation.z=.6;
+          sentados.set(p.id,corpo);
+        }
+        if(corpo.parent!==auto.grupo)auto.grupo.add(corpo);
+        const y=f.capo-(f.carga?.28:0);
+        const escala=Math.max(.35,Math.min(.82,(f.teto-y-.06)/.9));
+        corpo.scale.setScalar(escala);
+        corpo.position.set(k?Math.max(f.xTT+.15,-1.3)-.1:f.xPB-1.42,y-.88*escala,k===1?-.37:.37);
+      }
+      for(const [id,g] of sentados)if(!vistos.has(id)){
+        g.parent?.remove(g);g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});sentados.delete(id);
+      }
+    }
     function sincronizarGente(lista) {
       const vistos = new Set();
       for (const p of lista) {
@@ -1210,6 +1279,10 @@
         if (o && o.tipo !== p.tipo) { scene.remove(o.grupo); o = null; }   // id reaproveitado numa partida nova
         if (!o) {
           o = p.tipo === "bike" ? MD.criarBicicleta(p.corBike, p.cor) : MD.criarPessoa(p.cor);
+          if(p.tipo==="online"){
+            const sp=new T.Sprite(new T.SpriteMaterial({map:texTexto(p.nome,"#ffffff","rgba(0,0,0,0.6)",256,64,34),depthTest:false}));
+            sp.scale.set(2.5,.625,1);sp.position.y=2.2;o.grupo.add(sp);o.rotulo=sp;
+          }
           o.tipo = p.tipo; scene.add(o.grupo); gente.set(p.id, o);
         }
         o.grupo.position.set(p.x, 0, p.z);
@@ -1226,7 +1299,7 @@
           o.bracos[0].rotation.z = -balanco * 0.8; o.bracos[1].rotation.z = balanco * 0.8;
         }
       }
-      for (const [id, o] of gente) if (!vistos.has(id)) { scene.remove(o.grupo); gente.delete(id); }
+      for (const [id, o] of gente) if (!vistos.has(id)) { if(o.rotulo){o.rotulo.material.map.dispose();o.rotulo.material.dispose();} scene.remove(o.grupo); gente.delete(id); }
     }
 
     // ---------- câmeras ----------
@@ -1318,7 +1391,7 @@
       const tPisca = performance.now() / 1000;
       for (const g of giroflexParados) { const lig = Math.floor(tPisca * 3) % 2 === 0; g.mA.emissiveIntensity = lig ? 2.5 : 0.1; g.mB.emissiveIntensity = lig ? 0.1 : 2.5; }
       relogioCena += dt || 0;
-      atualizarApe(estado.ape, estado.corPessoa, olhar || {}, dt);
+      atualizarApe(estado.ape, estado.corPessoa, olhar || {}, dt,estado.relogio);
       atualizarPorta(dt || 0);
       // carro do jogador
       jogador.grupo.position.set(c.x, 0, c.z);
@@ -1361,8 +1434,13 @@
       // trânsito e online
       sincronizar(trafego, "t");
       sincronizar(remotos || [], "r");
+      sincronizarBancos(remotos||[],estado);
       sincronizar(estado.estacionados || [], "h");     // carros parados no hotel (manobrista)
-      sincronizarGente(estado.gente || []);
+      const amigos=(remotos||[]).filter(r=>r.aPe && !r.carona && Number.isFinite(r.px) && Number.isFinite(r.pz));
+      sincronizarGente((estado.gente||[]).concat(amigos.map(r=>({
+        id:"online-"+r.id,tipo:"online",nome:r.nome,cor:r.cor,x:r.px,z:r.pz,ang:r.angPe,
+        andou:r.passo,fase:r.andando?"andando":"esperando"
+      }))));
       for (const [, o] of veiculos) {
         const m = o.estado;
         o.mats.lanterna.emissiveIntensity = m.freando ? 3 : noite > 0.4 ? 1 : 0.15;

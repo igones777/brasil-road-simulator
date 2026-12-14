@@ -341,6 +341,7 @@
   }
   function disparar(){
     if(!ape || ape.carona || ape.caido || J.vida.equipado<0 || relogio-ultimoDisparo<.4)return;
+    ape.disparo={tempo:relogio,estilo:J.vida.equipado};
     ultimoDisparo=relogio; Som.disparo(); busca.alertar("Disparo em via pública");
     $("clarão").style.color=["#fff8bd","#ff9c63","#ffdf29"][J.vida.equipado];
     $("clarão").hidden=false;setTimeout(()=>$("clarão").hidden=true,85);
@@ -364,7 +365,7 @@
     b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>{teclas[b.dataset.tecla]=false;};
   }
   $("roubar").onclick=roubar; $("disparo").onclick=disparar;
-  $("descerLivre").onclick=()=>alternarApe();
+  $("descerLivre").onclick=()=>alternarApe(true);
   const celular=Celular.criar({
     rede:()=>rede,livre,itens,noclip:()=>noclip,
     estado:()=>({j:J,c:carro,m:M,cidade:cidadeAtual()}),
@@ -1226,6 +1227,7 @@
     }
     teclas[e.code] = true;
     if (e.repeat) return;
+    if(ape && a==="sair" && e.shiftKey)return alternarApe(true);
     if(ape && e.code==="KeyX")return roubar();
     if(ape && e.code==="KeyB")return disparar();
     if (!carro.automatico) carro.embreagem = seg("embreagem");   // vale já neste quadro (Q e Y quase juntos)
@@ -1318,9 +1320,12 @@
   }
   function pertoParaCarona(){
     if(!rede || !ape || ape.caido || ape.carona) return null;
-    const dist=r=>Math.hypot(ape.x-r.x,ape.z-r.z);
-    return rede.lista().filter(r=>!r.aPe && !Fisica.ehMoto(r.modelo) && Math.abs(r.v)<.5 &&
-      dist(r)<4 && Ape.pertoDoVeiculo(ape,r)).sort((a,b)=>dist(a)-dist(b))[0];
+    const dist=r=>{
+      const frente=Fisica.CARROS[r.modelo].capacidade?r.comp/2-1.2:0;
+      return Math.hypot(ape.x-r.x-frente*Math.cos(r.ang),ape.z-r.z-frente*Math.sin(r.ang));
+    };
+    return rede.lista().filter(r=>!r.aPe && !Fisica.ehMoto(r.modelo) && Math.abs(r.v)<.85 &&
+      dist(r)<=5.5).sort((a,b)=>dist(a)-dist(b))[0];
   }
   function desembarcar(){
     const r=ape.carona;
@@ -1336,22 +1341,21 @@
   }
   $("hAcaoOnline").onclick=()=>{
     if(!rodando || pausado || telaAberta()) return;
-    if(ape) alternarApe(true); else abrirGaragem();
+    if(ape) alternarApe(); else abrirGaragem();
   };
-  function alternarApe(preferirAmigo=false) {
+  function alternarApe(proprio=false) {
     if (!cena.aoFecharPortaDefinido) { cena.aoFecharPorta = () => Som.porta(false); cena.aoFecharPortaDefinido = true; }
     const c = carro;
     if (ape) {
       if (ape.caido) return;
       if(ape.carona){
-        if(Math.abs(ape.carona.v)>=.5){ avisar("Espere o motorista parar para descer.","erro"); return; }
+        if(Math.abs(ape.carona.v)>=.85){ avisar("Espere o motorista parar para descer.","erro"); return; }
         desembarcar(); return;
       }
-      const r=pertoParaCarona();
+      const r=proprio?null:pertoParaCarona();
       if(r && rede.lista().filter(o=>o.carona===r.id).length>=3){avisar("Carro lotado.","erro");return;}
-      if(r && (preferirAmigo || !Ape.pertoDoVeiculo(ape,c) ||
-        Math.hypot(ape.x-r.x,ape.z-r.z)<Math.hypot(ape.x-c.x,ape.z-c.z))){
-        ape.carona=r; ape.cam=2; olhar.yaw=olhar.pitch=0;
+      if(r){
+        ape.carona=r; seguirCarona([r]); ape.cam=2; olhar.yaw=olhar.pitch=0;
         Som.porta(true); avisar("Carona com "+r.nome,"ok"); return;
       }
       if (!Ape.pertoDoVeiculo(ape, c)) { avisar("Chegue perto do seu veículo para entrar (" + K("sair") + ")", "erro", "ape", 600); return; }
@@ -1529,7 +1533,7 @@
     const c = carro, S = Fisica.ficha(c);
     $("fantasma").hidden=!noclip;
     $("descerLivre").hidden=false;
-    const acaoPe=ape?.carona?"Descer":ape?"Entrar":"Sair";
+    const acaoPe=ape?.carona?"Descer":ape?"Meu carro":"Sair";
     if($("descerLivre").textContent!==acaoPe) $("descerLivre").textContent=acaoPe;
     $("roubar").hidden=!civilPerto();
     $("disparo").hidden=!ape || !!ape.carona || J.vida.equipado<0;
@@ -1634,7 +1638,7 @@
           const t=rede.agora()/1000;
           J.minutos=t%1440;
           trafego.estado.tempo=t%86400-dt;
-          $("celHora").textContent=hora();
+          if($("celHora").textContent!==hora())$("celHora").textContent=hora();
         }
         if(telaAberta()==="telaMapa" && agora>tempoMapa){desenharMapa();tempoMapa=agora+300;}
         if(ape?.carona && (pausado||telaAberta()))seguirCarona(rede.lista());
@@ -1768,9 +1772,10 @@
 
           const perto=pertoParaCarona(), passageiros=remotos.filter(r=>r.carona===rede.meuId);
           const btn=$("hAcaoOnline");
-          const texto=ape?.carona ? "Descer" : perto ? "Carona · "+perto.nome : ape ? "Entrar" : "Garagem";
+          const texto=ape?.carona ? "Descer" : perto ? "Pegar carona · "+perto.nome : ape ? "Entrar" : "Garagem";
           if(btn.textContent!==texto) btn.textContent=texto;
           if(ape?.carona) mostrarInteracao("Carona com "+ape.carona.nome+" · "+K("sair")+" para descer ao parar");
+          else if(perto) mostrarInteracao(K("sair")+" · Pegar carona com "+perto.nome+(Ape.pertoDoVeiculo(ape,c)?" · Shift + "+K("sair")+" · seu carro":""));
           else if(passageiros.length) mostrarInteracao("Carona "+passageiros.length+"/3 · "+passageiros.map(p=>p.nome).join(", "));
         }
         // câmera volta para trás do carro
@@ -1787,7 +1792,7 @@
         const t=J.trabalho;
         cena.jogador.cargaVisual(t?.toneladas && t.etapa==="entregar" ? (t.item.includes("cana-de-açúcar")?"cana":"caixas") : null);
       }
-      cena.atualizar({ ape, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
+      cena.atualizar({ ape, relogio, meuId:rede?.meuId, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
       tGps -= dt;
       if (tGps <= 0 && (cena.cockpit.moto || cena.cockpit.multimidia)) { tGps = 0.25; GPS.desenharTela(cena.cockpit.cvGps, M, c, rota, progresso, { instrucao: destino && progresso ? GPS.instrucao(progresso, destino.nome).curta : "", estrada: est.onde.e ? (est.onde.e.sigla || est.onde.e.nome) : est.onde.cidade ? est.onde.cidade.nome : "", limite: est.limite, eta: etaSeg() }); cena.cockpit.texGps.needsUpdate = true; }
       const desenhar = !pularQuadros || diag.quadros % pularQuadros === 0 || diag.quadros < 3;
