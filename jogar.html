@@ -6175,7 +6175,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     // ---------- painel, console, forros, bancos ----------
     g.add(new T.Mesh(fundir([
       caixaGeo(0.34, 0.24, p.W - 0.29, p.xPB - 0.28, p.capo - 0.084, 0),
-      caixaGeo(0.24, 0.09, 0.46, p.xPB - 0.355, p.capo + 0.083, -0.37),              // capa do quadro
       caixaGeo(0.4, 0.34, 0.26, p.xPB - 0.5, p.capo - 0.32, 0),                   // console central
       caixaGeo(0.9, 0.18, 0.22, (p.carga?dx:0)-0.2, p.capo - 0.35, 0),                         // túnel entre os bancos
       caixaGeo(0.06, 0.05, 0.2, p.xPB - 0.33, p.capo + 0.05, 0.42),               // saídas de ar
@@ -6291,13 +6290,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const texQuadro = new T.CanvasTexture(cvQuadro);
     texQuadro.colorSpace = T.SRGBColorSpace;
     const quadro = new T.Mesh(new T.PlaneGeometry(0.44, 0.165), new T.MeshBasicMaterial({ map: texQuadro, toneMapped: false }));
-    quadro.position.set(p.xPB - 0.46, p.capo + (EST.quadro === "digital" ? 0.1 : 0.075), -0.37);
+    quadro.position.set(p.xPB - 0.495, p.capo + (EST.quadro === "digital" ? 0.115 : 0.105), -0.37);
     quadro.lookAt(olho);
+    // A moldura acompanha a inclinação da tela e fica inteiramente atrás dela.
+    quadro.add(new T.Mesh(caixaGeo(.456,.181,.065,0,0,-.034),matPainel));
     g.add(quadro);
 
     // ---------- volante ----------
     const montagem = new T.Group();
-    montagem.position.set(p.xPB - 0.64, p.capo - 0.085, -0.37);
+    montagem.position.set(p.xPB - 0.64, p.capo - 0.145, -0.37);
     montagem.rotation.z = EST.volante === "onibus" ? -0.95 : EST.volante === "fino" ? -0.3 : -0.42;   // na perua o volante é quase deitado
     const eixo = new T.Group(); eixo.rotation.y = PI / 2; montagem.add(eixo);
     const giro = new T.Group(); eixo.add(giro);
