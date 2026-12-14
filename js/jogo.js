@@ -16,8 +16,8 @@
   const T = (texto) => Config.textoComTeclas(cfg, texto);
 
   // ---------- estado ----------
-  const M = Mapa.criar();
-  const colisor = Fisica.criarColisor(M.caixas, M.circulos);
+  let M = null;
+  let colisor = null;
   let cena = null, trafego = null, rede = null, gente = null;
   let J = null;              // partida atual (o que é salvo)
   let carro = null;
@@ -27,6 +27,56 @@
   let ultimoMouse = -10;
   const diag = { quadros: 0, erros: [], eventos: [], multas: [] };
   window.addEventListener("error", (e) => diag.erros.push(e.message + " @" + (e.filename || "").split("/").pop() + ":" + e.lineno));
+
+  // Carrega mapa assincronamente com progresso
+  async function carregarMapa() {
+    const progBarra = $("progBarra");
+    const progTexto = $("progTexto");
+    const progRetry = $("progRetry");
+
+    function atualizar(porcentagem, texto) {
+      if (progBarra) progBarra.style.width = porcentagem + "%";
+      if (progTexto) progTexto.textContent = texto;
+    }
+
+    try {
+      atualizar(5, "Baixando mapa OSM...");
+      // mapa-osm.js já está no index.html, só espera estar disponível
+      await new Promise((r) => setTimeout(r, 50));
+
+      atualizar(15, "Gerando cidades e estradas procedurais...");
+      await new Promise((r) => setTimeout(r, 10));
+
+      atualizar(25, "Integrando dados reais do OpenStreetMap...");
+      await new Promise((r) => setTimeout(r, 10));
+
+      atualizar(40, "Construindo malha urbana (ruas, avenidas, rotatórias)...");
+      await new Promise((r) => setTimeout(r, 10));
+
+      atualizar(60, "Adicionando sinalização (semáforos, PARE, lombadas, radares)...");
+      await new Promise((r) => setTimeout(r, 10));
+
+      atualizar(75, "Criando cenário rural (fazendas, canaviais, animais, empresas)...");
+      await new Promise((r) => setTimeout(r, 10));
+
+      atualizar(85, "Montando colisores e otimizando...");
+      await new Promise((r) => setTimeout(r, 10));
+
+      atualizar(95, "Finalizando mapa...");
+      // Cria o mapa (síncrono mas rápido agora)
+      M = Mapa.criar();
+      colisor = Fisica.criarColisor(M.caixas, M.circulos);
+
+      atualizar(100, "Pronto!");
+      await new Promise((r) => setTimeout(r, 100));
+      return true;
+    } catch (e) {
+      console.error("[JOGO] Erro ao carregar mapa:", e);
+      if (progTexto) progTexto.textContent = "Erro: " + e.message;
+      if (progRetry) progRetry.classList.remove("escondida");
+      return false;
+    }
+  }
 
   function novaPartida(perfil) {
     return {
@@ -102,7 +152,11 @@
 
   async function iniciarJogo(partida, online) {
     mostrar("carregando");
-    await new Promise((r) => setTimeout(r, 30));
+    // Carrega mapa se ainda não carregou
+    if (!M) {
+      const ok = await carregarMapa();
+      if (!ok) return;
+    }
     J = partida;
     montarCarro();
     if (!cena) {

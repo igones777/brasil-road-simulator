@@ -19,13 +19,12 @@ const BBOX = [-47.3, -23.0, -46.8, -22.6];  // Campinas, Paulínia, Cosmópolis,
 // Escala do jogo: 1 metro real = 1/6 unidade do jogo (escala 1:6)
 const ESCALA = 1 / 6;
 
-// Hierarquia de vias que nos interessam
+// Hierarquia de vias que nos interessam (OTIMIZADO: sem tertiary, menos props)
 const HIERARQUIA = {
-  motorway:      { faixas: 3, limite: 110, tipo: "estrada", cor: "#ffd27a", minSurface: true },
-  trunk:         { faixas: 2, limite: 100, tipo: "estrada", cor: "#ffd27a", minSurface: true },
-  primary:       { faixas: 2, limite: 60,  tipo: "rua",    cor: "#e8e8e8", minSurface: true },
-  secondary:     { faixas: 1, limite: 50,  tipo: "rua",    cor: "#e8e8e8", minSurface: false },
-  tertiary:      { faixas: 1, limite: 40,  tipo: "rua",    cor: "#d8d8d8", minSurface: false },
+  motorway:      { f: 3, lim: 110, t: "e", c: "#ffd27a", ms: true },
+  trunk:         { f: 2, lim: 100, t: "e", c: "#ffd27a", ms: true },
+  primary:       { f: 2, lim: 60,  t: "r", c: "#e8e8e8", ms: true },
+  secondary:     { f: 1, lim: 50,  t: "r", c: "#e8e8e8", ms: false },
 };
 
 // Query Overpass API - filtra só vias pavimentadas e exclui service/track/driveway
@@ -106,8 +105,8 @@ function simplificar(pontos, tolerancia = 2) {
   return recursiva(0, pontos.length - 1);
 }
 
-// Gera Catmull-Rom spline suave
-function catmullRom(pontos, tensao = 0.5, segmentosPorCurva = 8) {
+// Gera Catmull-Rom spline suave (OTIMIZADO: menos segmentos)
+function catmullRom(pontos, tensao = 0.5, segmentosPorCurva = 4) {
   if (pontos.length < 2) return pontos;
   const res = [pontos[0]];
   for (let i = 0; i < pontos.length - 1; i++) {
@@ -164,10 +163,10 @@ async function main() {
     const hier = HIERARQUIA[highway];
     if (!hier) continue;
 
-    // Filtro de superfície: secondary/tertiary só se pavimentado explícito
+    // Filtro de superfície: secondary só se pavimentado explícito
     const surface = el.tags.surface;
     const isPaved = surface && ["asphalt", "concrete", "paved", "paving_stones", "sett", "cobblestone", "compacted", "fine_gravel"].includes(surface);
-    if (!hier.minSurface && !isPaved) continue; // secondary/tertiary sem surface pavimentada = ignora
+    if (!hier.ms && !isPaved) continue; // secondary sem surface pavimentada = ignora
 
     // Converte nodes → pontos
     const pts = [];
@@ -177,48 +176,48 @@ async function main() {
     }
     if (pts.length < 2) continue;
 
-    // Simplifica e suaviza
-    const simples = simplificar(pts, 3);
-    const suaves = catmullRom(simples, 0.5, 6);
+    // Simplifica e suaviza (tolerância maior = menos pontos)
+    const simples = simplificar(pts, 4);
+    const suaves = catmullRom(simples, 0.5, 4);
 
     // Nome da via
     const nome = el.tags.name || el.tags.ref || (highway === "motorway" ? "Rodovia" : "Avenida");
     const sigla = el.tags.ref || null;
 
     const objeto = {
-      nome,
-      sigla,
-      tipo: hier.tipo,
-      highway,
-      faixas: hier.faixas,
-      limite: hier.limite,
-      cor: hier.cor,
-      pts: suaves,
-      oneway: el.tags.oneway === "yes" || el.tags.oneway === "1" || el.tags.oneway === "true",
-      ponte: el.tags.bridge === "yes",
-      tunel: el.tags.tunnel === "yes",
-      surface: surface || "unknown",
+      n: nome,
+      s: sigla,
+      t: hier.t,
+      h: highway,
+      f: hier.f,
+      l: hier.lim,
+      c: hier.c,
+      p: suaves,
+      o: el.tags.oneway === "yes" || el.tags.oneway === "1" || el.tags.oneway === "true",
+      b: el.tags.bridge === "yes",
+      u: el.tags.tunnel === "yes",
     };
 
-    if (hier.tipo === "estrada") estradas.push(objeto);
+    if (hier.t === "e") estradas.push(objeto);
     else ruas.push(objeto);
   }
 
   console.log(`🛣️  Estradas (motorway/trunk): ${estradas.length}`);
   console.log(`🏙️  Ruas/avenidas (primary/secondary/tertiary): ${ruas.length}`);
 
-  // Gera arquivo JS compatível com mapa.js
+  // Gera arquivo JS compatível com mapa.js (JSON COMPACTO)
   const saida = `// =====================================================================
 //  MAPA OSM — Dados reais do OpenStreetMap (região Campinas + interior SP)
 //  Gerado automaticamente por tools/osm-to-mapa.js
 //  NÃO EDITE À MÃO — rode o script para atualizar.
+//  Props curtas: n=nome, s=sigla, t=tipo(e/estrada|r=rua), h=highway, f=faixas, l=limite, c=cor, p=pts, o=oneway, b=ponte, u=tunel
 // =====================================================================
 (function (global) {
   "use strict";
 
   global.MapaOSM = {
-    estradas: ${JSON.stringify(estradas, null, 2)},
-    ruas: ${JSON.stringify(ruas, null, 2)},
+    estradas: ${JSON.stringify(estradas)},
+    ruas: ${JSON.stringify(ruas)},
   };
 })(typeof window !== "undefined" ? window : globalThis);
 `;

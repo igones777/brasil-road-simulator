@@ -28,7 +28,7 @@
   // bancos: normal | concha | inteirico; quadro: normal | classico | esportivo | digital;
   // friso: cor da faixa no painel ("pintura" = cor do carro); antigo: sem tela no painel (GPS de ventosa)
   const ESTILOS = {
-    hatch:    { painel: 0x34373e, forro: 0x3b3e44, banco: ["#3a3d44", "#2b2d33", "listras"], volante: "normal", bancos: "normal", quadro: "normal" },
+    hatch:    { painel: 0x202a35, forro: 0x303943, banco: ["#303943", "#202832", "liso"], volante: "normal", bancos: "normal", quadro: "digital", friso: 0x42a5d8 },
     quadrado: { painel: 0x2d2f33, forro: 0x50545c, banco: ["#4b5a73", "#36415a", "listras"], volante: "normal", bancos: "normal", quadro: "classico", friso: 0x6c7077, antigo: true },
     besouro:  { painel: "pintura", forro: 0xd9d2c0, banco: ["#8a4b2a", "#6e3b20", "gomos"], volante: "fino", corVolante: 0xe8e0c8, bancos: "normal", quadro: "classico", antigo: true, umRelogio: true },
     classico: { painel: 0x2a1a14, forro: 0x5a1e22, banco: ["#7a1f2a", "#5c1520", "gomos"], volante: "fino", corVolante: 0x1c1410, bancos: "inteirico", quadro: "classico", friso: 0x7a4a24, antigo: true },
@@ -412,28 +412,66 @@
     }
 
     // painel digital: barra de giro em arco, velocidade grande e marcha
+    // Painel digital moderno inspirado nos BMW: dois mostradores curvos, leitura clara e detalhes azuis.
     function desenharDigital(gx, c, S, kmh, est, pisca) {
-      const n = 40, f = Math.min(1, c.rpm / (S.corte || S.rpmMax));
-      for (let i = 0; i < n; i++) {
-        const a = PI * 1.08 + (i / (n - 1)) * PI * 0.84, aceso = i / n < f, vermelho = i / n > S.rpmMax / (S.corte || S.rpmMax) - 0.03;
-        gx.strokeStyle = aceso ? (vermelho ? "#ff2a2a" : i / n > 0.7 ? "#ffd02b" : "#29d3ff") : "#17202c";
-        gx.lineWidth = 14; gx.beginPath(); gx.arc(320, 250, 210, a, a + 0.05); gx.stroke();
-      }
-      gx.fillStyle = "#ffffff"; gx.font = "bold 86px Arial"; gx.fillText(Math.round(kmh), 320, 95);
-      gx.fillStyle = "#8fa0b5"; gx.font = "bold 16px Arial"; gx.fillText("km/h", 320, 145);
-      gx.fillStyle = c.marcha === "R" ? "#ff5a5a" : c.marcha === "N" ? "#29d3ff" : "#7dff9a"; gx.font = "bold 54px Arial";
-      gx.fillText(c.automatico && c.marcha !== "N" && c.marcha !== "R" ? "D" + c.marcha : c.marcha, 170, 100);
-      gx.fillStyle = "#9fb0c4"; gx.font = "15px monospace"; gx.fillText(String(Math.floor(c.odometro / 100) / 10) + " km", 520, 175); gx.fillText(est.hora || "", 520, 130);
-      const comb = c.combustivel / S.tanque;
-      for (let i = 0; i < 8; i++) { gx.fillStyle = comb > i / 8 + 0.01 ? (comb < 0.15 ? "#ff3030" : "#cfd8e3") : "#17202c"; gx.fillRect(470 + i * 13, 200, 10, 18); }
-      if (est.limite) { gx.strokeStyle = "#d01818"; gx.lineWidth = 4; gx.fillStyle = "#fff"; gx.beginPath(); gx.arc(120, 213, 17, 0, 7); gx.fill(); gx.stroke(); gx.fillStyle = "#111"; gx.font = "bold 15px Arial"; gx.fillText(est.limite, 120, 214); }
-      const luz = (x, y, txt, cor, acesa) => { if (!acesa) return; gx.fillStyle = cor; gx.font = "bold 16px Arial"; gx.fillText(txt, x, y); };
-      luz(220, 30, "◀", "#2ee66b", (c.luzes.seta < 0 || c.luzes.alerta) && pisca); luz(420, 30, "▶", "#2ee66b", (c.luzes.seta > 0 || c.luzes.alerta) && pisca);
-      luz(120, 60, "(P)", "#ff2b2b", c.freioMao); luz(520, 60, "≡D", c.luzes.alto ? "#3a7bff" : "#2ee66b", c.luzes.farol > 0);
-      luz(120, 90, "🔋", "#ff2b2b", !c.motorLigado); luz(520, 90, "⚠", "#ffb02b", c.danoMotor > 30);
-    }
-
-    // Atualiza peças móveis. est = {pisca, hora, limite, dt}
+      const W = 640, H = 240, rpmMax = Math.max(1, S.corte || S.rpmMax || 7000);
+      const rpm = Math.max(0, c.rpm), f = Math.min(1, rpm / rpmMax);
+      const marcha = c.automatico && c.marcha !== "N" && c.marcha !== "R" ? "D" + c.marcha : c.marcha;
+      const fundo = gx.createLinearGradient(0, 0, 0, H);
+      fundo.addColorStop(0, "#101923"); fundo.addColorStop(1, "#05090f");
+      gx.clearRect(0, 0, W, H); gx.fillStyle = fundo; gx.fillRect(0, 0, W, H);
+      gx.textAlign = "center"; gx.textBaseline = "middle";
+      // moldura interna e brilho discreto
+      gx.strokeStyle = "#263747"; gx.lineWidth = 2; gx.beginPath(); gx.roundRect(8, 8, 624, 224, 18); gx.stroke();
+      const arco = (cx, cy, raio, progresso, cor, maxLabel, passo) => {
+        const ini = Math.PI * 0.78, fim = Math.PI * 2.22;
+        gx.lineWidth = 13; gx.lineCap = "round"; gx.strokeStyle = "#1c2a37";
+        gx.beginPath(); gx.arc(cx, cy, raio, ini, fim); gx.stroke();
+        gx.strokeStyle = cor; gx.shadowColor = cor; gx.shadowBlur = 8;
+        gx.beginPath(); gx.arc(cx, cy, raio, ini, ini + (fim - ini) * Math.max(0, Math.min(1, progresso))); gx.stroke();
+        gx.shadowBlur = 0; gx.lineCap = "butt";
+        gx.fillStyle = "#aebdca"; gx.font = "12px Arial";
+        for (let n = 0; n <= maxLabel; n += passo) {
+          const a = ini + (fim - ini) * (n / maxLabel);
+          gx.fillText(n, cx + Math.cos(a) * (raio - 25), cy + Math.sin(a) * (raio - 25));
+        }
+      };
+      // velocímetro à esquerda
+      arco(158, 132, 91, Math.min(1, kmh / Math.max(1, escalas(S).kmhMax)), "#28a9ff", Math.round(escalas(S).kmhMax / 20) * 20, 40);
+      gx.fillStyle = "#f5f8fc"; gx.font = "bold 66px Arial"; gx.fillText(Math.round(kmh), 158, 119);
+      gx.fillStyle = "#8fa8bb"; gx.font = "bold 14px Arial"; gx.fillText("km/h", 158, 157);
+      gx.fillStyle = "#5bc2ff"; gx.font = "bold 11px Arial"; gx.fillText("VELOCIDADE", 158, 205);
+      // conta-giros à direita
+      arco(482, 132, 91, f, f > 0.88 ? "#ff4c4c" : "#39b8ff", 8, 1);
+      gx.fillStyle = "#f5f8fc"; gx.font = "bold 43px Arial"; gx.fillText((rpm / 1000).toFixed(1), 482, 120);
+      gx.fillStyle = "#8fa8bb"; gx.font = "bold 13px Arial"; gx.fillText("x1000 rpm", 482, 154);
+      gx.fillStyle = "#5bc2ff"; gx.font = "bold 11px Arial"; gx.fillText("ROTAÇÃO", 482, 205);
+      // marcha em destaque no centro
+      gx.fillStyle = "#0b1722"; gx.beginPath(); gx.roundRect(278, 84, 84, 82, 13); gx.fill();
+      gx.strokeStyle = "#28617f"; gx.lineWidth = 1.5; gx.stroke();
+      gx.fillStyle = marcha === "R" ? "#ff6262" : marcha === "N" ? "#44c7ff" : "#f4f8fc";
+      gx.font = "bold 43px Arial"; gx.fillText(marcha, 320, 119);
+      gx.fillStyle = "#8299aa"; gx.font = "10px Arial"; gx.fillText(c.automatico ? "CÂMBIO AUTO" : "CÂMBIO MANUAL", 320, 151);
+      // faixa superior: hora e avisos ativos
+      gx.textAlign = "left"; gx.fillStyle = "#a9bac8"; gx.font = "12px Arial"; gx.fillText(est.hora || "", 26, 27);
+      const avisos = [];
+      if (c.freioMao) avisos.push(["FREIO", "#ff6262"]);
+      if (!c.motorLigado) avisos.push(["MOTOR", "#ff6262"]);
+      if (c.danoMotor > 30) avisos.push(["AVARIA", "#ffb347"]);
+      if (c.temperatura > 110) avisos.push(["TEMP", "#ff6262"]);
+      if (c.luzes.farol > 0) avisos.push([c.luzes.alto ? "FAROL ALTO" : "FAROL", "#6db8ff"]);
+      if ((c.luzes.seta || c.luzes.alerta) && pisca) avisos.push(["SETA", "#56e58b"]);
+      gx.textAlign = "center"; let ax = 320 - ((avisos.length - 1) * 58);
+      avisos.forEach(([txt, cor]) => { gx.fillStyle = cor; gx.font = "bold 10px Arial"; gx.fillText(txt, ax, 27); ax += 116; });
+      // faixa inferior: combustível, temperatura e hodômetro
+      const comb = Math.max(0, Math.min(1, c.combustivel / S.tanque));
+      gx.textAlign = "left"; gx.fillStyle = "#8fa8bb"; gx.font = "10px Arial"; gx.fillText("COMBUSTÍVEL", 28, 222);
+      gx.fillStyle = "#1d2b38"; gx.fillRect(112, 216, 90, 8); gx.fillStyle = comb < 0.15 ? "#ff5555" : "#43c4ff"; gx.fillRect(112, 216, 90 * comb, 8);
+      gx.textAlign = "right"; gx.fillStyle = "#8fa8bb"; gx.fillText("TEMP. " + Math.round(c.temperatura) + "°C", 612, 222);
+      gx.textAlign = "center"; gx.fillStyle = "#9db0bf"; gx.font = "11px monospace";
+      gx.fillText((Math.floor(c.odometro / 100) / 10).toFixed(1) + " km", 320, 204);
+      if (est.limite) { gx.fillStyle = "#fff"; gx.strokeStyle = "#e84a4a"; gx.lineWidth = 3; gx.beginPath(); gx.arc(320, 54, 17, 0, Math.PI * 2); gx.fill(); gx.stroke(); gx.fillStyle = "#101820"; gx.font = "bold 13px Arial"; gx.fillText(est.limite, 320, 55); }
+    }    // Atualiza peças móveis. est = {pisca, hora, limite, dt}
     function atualizar(c, est) {
       const S = Fisica.ficha(c);
       giro.rotation.z = (c.direcao / S.direcaoMax) * Fisica.MOTOR.giroVolanteMax;

@@ -128,6 +128,7 @@
     // ---------- MERGE: estradas reais do OSM (mapa-osm.js) ----------
     // Substitui estradas procedurais por trechos reais onde houver correspondência
     // Também mescla vias paralelas (dual carriageway) e remove duplicatas
+    // Formato compacto: n=nome, s=sigla, t=tipo(e/estrada|r=rua), h=highway, f=faixas, l=limite, c=cor, p=pts, o=oneway, b=ponte, u=tunel
     if (typeof MapaOSM !== "undefined" && MapaOSM.estradas && MapaOSM.estradas.length) {
       console.log("[MAPA] Integrando", MapaOSM.estradas.length, "estradas reais do OSM...");
       const osmEstradas = MapaOSM.estradas;
@@ -135,8 +136,8 @@
       // 1. Agrupa OSM ways por nome/ref para detectar dual carriageways (pistas paralelas)
       const grupos = new Map();
       for (const osm of osmEstradas) {
-        if (!osm.pts || osm.pts.length < 2) continue;
-        const chave = (osm.nome || "") + "|" + (osm.sigla || "") + "|" + osm.highway;
+        if (!osm.p || osm.p.length < 2) continue;
+        const chave = (osm.n || "") + "|" + (osm.s || "") + "|" + osm.h;
         if (!grupos.has(chave)) grupos.set(chave, []);
         grupos.get(chave).push(osm);
       }
@@ -155,17 +156,17 @@
           for (const f of fundidas) {
             // Verifica se w corre paralelo a f (pontos próximos)
             let distMedia = 0, n = 0;
-            for (const p of w.pts) {
-              for (const q of f.pts) {
+            for (const p of w.p) {
+              for (const q of f.p) {
                 const d = Math.hypot(p.x - q.x, p.z - q.z);
                 if (d < 40) { distMedia += d; n++; break; }
               }
             }
-            if (n > w.pts.length * 0.3 && distMedia / n < 30) {
+            if (n > w.p.length * 0.3 && distMedia / n < 30) {
               // Paralelo! Mescla: usa a geometria mais longa, soma faixas se oneway opostos
-              if (w.pts.length > f.pts.length) {
-                f.pts = w.pts;
-                f.faixas = Math.max(f.faixas, w.faixas);
+              if (w.p.length > f.p.length) {
+                f.p = w.p;
+                f.f = Math.max(f.f, w.f);
               }
               fundiu = true;
               break;
@@ -180,8 +181,8 @@
 
       // 3. Para cada estrada OSM mesclada, tenta casar com estrada procedural
       for (const osm of osmMescladas) {
-        if (!osm.pts || osm.pts.length < 2) continue;
-        const ini = osm.pts[0], fim = osm.pts[osm.pts.length - 1];
+        if (!osm.p || osm.p.length < 2) continue;
+        const ini = osm.p[0], fim = osm.p[osm.p.length - 1];
 
         // Encontra cidades mais próximas das extremidades
         let cidA = null, cidB = null, dMinA = Infinity, dMinB = Infinity;
@@ -200,7 +201,7 @@
 
           if (idExistente >= 0) {
             const antiga = M.estradas[idExistente];
-            let pts = osm.pts;
+            let pts = osm.p;
             // Corta dentro das rotatórias
             pts = pts.filter((p) =>
               Math.hypot(p.x - cidA.x, p.z - cidA.z) >= R_ROT &&
@@ -220,7 +221,7 @@
 
             // Determina faixas: se OSM tem oneway em direções opostas, soma faixas
             let faixas = antiga.faixas;
-            if (osm.oneway) faixas = Math.max(faixas, osm.faixas);
+            if (osm.o) faixas = Math.max(faixas, osm.f);
 
             const med = faixas > 1 ? 2 : 0;
             const nova = Object.assign({}, antiga, {
@@ -228,12 +229,12 @@
               faixas,
               hw: faixas * LW + med + ACOST,
               hwPista: faixas * LW + med,
-              nome: osm.nome || antiga.nome,
-              sigla: osm.sigla || antiga.sigla,
-              highway: osm.highway,
-              oneway: osm.oneway,
-              ponte: osm.ponte,
-              tunel: osm.tunel,
+              nome: osm.n || antiga.nome,
+              sigla: osm.s || antiga.sigla,
+              highway: osm.h,
+              oneway: osm.o,
+              ponte: osm.b,
+              tunel: osm.u,
             });
             M.estradas[idExistente] = nova;
             M.porId[nova.id] = nova;
@@ -250,7 +251,7 @@
                 };
               }
             }
-            console.log("[MAPA]  ✓", antiga.nome, "→", osm.nome, "(" + Math.round(s / 1000) + " km real, " + faixas + " faixas)");
+            console.log("[MAPA]  ✓", antiga.nome, "→", osm.n, "(" + Math.round(s / 1000) + " km real, " + faixas + " faixas)");
           }
         }
       }
@@ -514,18 +515,19 @@
     }
 
     // 1. COLETA avenidas OSM (primary/secondary) como espinha dorsal
+    // Formato compacto: n=nome, s=sigla, t=tipo(e/estrada|r=rua), h=highway, f=faixas, l=limite, c=cor, p=pts, o=oneway, b=ponte, u=tunel
     const avenidasOSM = new Map();
     if (typeof MapaOSM !== "undefined" && MapaOSM.ruas) {
       for (const osm of MapaOSM.ruas) {
-        if (!osm.pts || osm.pts.length < 2) continue;
-        if (osm.highway !== "primary" && osm.highway !== "secondary") continue;
-        const ini = osm.pts[0];
+        if (!osm.p || osm.p.length < 2) continue;
+        if (osm.h !== "primary" && osm.h !== "secondary") continue;
+        const ini = osm.p[0];
         const cidade = M.cidades.find((c) => Math.hypot(c.x - ini.x, c.z - ini.z) < c.urbano + 150);
         if (!cidade) continue;
         if (!avenidasOSM.has(cidade.id)) avenidasOSM.set(cidade.id, []);
         avenidasOSM.get(cidade.id).push(osm);
         // Marca grade das avenidas OSM
-        marcarGrade(osm.pts, (osm.faixas || 1) * LW + CALCADA);
+        marcarGrade(osm.p, (osm.f || 1) * LW + CALCADA);
       }
     }
 
@@ -635,7 +637,7 @@
           // Verifica colisão com OSM avenues (amostra 3 pontos)
           let colideOSM = false;
           for (const osm of avs) {
-            const p0 = osm.pts[0], pm = osm.pts[Math.floor(osm.pts.length/2)], p1 = osm.pts[osm.pts.length-1];
+            const p0 = osm.p[0], pm = osm.p[Math.floor(osm.p.length/2)], p1 = osm.p[osm.p.length-1];
             if (Math.hypot(p0.x - x0, p0.z - z0) < 30 || Math.hypot(pm.x - x0, pm.z - z0) < 30 || Math.hypot(p1.x - x0, p1.z - z0) < 30) {
               colideOSM = true; break;
             }
@@ -729,13 +731,14 @@
     console.timeEnd('[MAPA] Ruas urbanas');
 
     // ---------- MERGE: ruas/avenidas reais do OSM (primary/secondary apenas) ----------
+    // Formato compacto: n=nome, s=sigla, t=tipo(e/estrada|r=rua), h=highway, f=faixas, l=limite, c=cor, p=pts, o=oneway, b=ponte, u=tunel
     if (typeof MapaOSM !== "undefined" && MapaOSM.ruas && MapaOSM.ruas.length) {
       console.log("[MAPA] Integrando ruas OSM primary/secondary...");
       let nAdicionadas = 0;
       for (const osm of MapaOSM.ruas) {
-        if (!osm.pts || osm.pts.length < 2) continue;
-        if (osm.highway !== "primary" && osm.highway !== "secondary") continue;
-        const ini = osm.pts[0];
+        if (!osm.p || osm.p.length < 2) continue;
+        if (osm.h !== "primary" && osm.h !== "secondary") continue;
+        const ini = osm.p[0];
         const cidade = M.cidades.find((c) => Math.hypot(c.x - ini.x, c.z - ini.z) < c.urbano + 100);
         if (!cidade) continue;
         // Evita duplicata com grid procedural
@@ -743,14 +746,14 @@
         for (const r of M.ruas) {
           if (r.cidade !== cidade || !r.pts?.length) continue;
           const p0 = r.pts[0], p1 = r.pts[r.pts.length - 1];
-          const oFim = osm.pts[osm.pts.length - 1];
+          const oFim = osm.p[osm.p.length - 1];
           if (Math.hypot(p0.x - ini.x, p0.z - ini.z) < 40 || Math.hypot(p1.x - oFim.x, p1.z - oFim.z) < 40) {
             duplicata = true; break;
           }
         }
         if (duplicata) continue;
         // Converte pontos OSM
-        let pts = osm.pts;
+        let pts = osm.p;
         let s = 0;
         for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i].x - pts[i-1].x, pts[i].z - pts[i-1].z);
         for (let i = 0; i < pts.length; i++) {
@@ -761,18 +764,18 @@
           pts[i].nx = -pts[i].tz; pts[i].nz = pts[i].tx;
         }
         if (pts.length < 2 || s < 30) continue;
-        const faixas = osm.faixas || (osm.highway === "primary" ? 2 : 1);
+        const faixas = osm.f || (osm.h === "primary" ? 2 : 1);
         const hwPista = faixas * LW;
         const hw = hwPista + CALCADA;
         M.ruas.push({
-          id: "osm" + nAdicionadas++, tipo: osm.highway === "primary" ? "avenida" : "rua",
-          nome: osm.nome || (osm.highway === "primary" ? "Avenida" : "Rua"),
-          sigla: osm.sigla || "", cidade, A: cidade, B: cidade, e0: null, s0: 0, lado: 1,
+          id: "osm" + nAdicionadas++, tipo: osm.h === "primary" ? "avenida" : "rua",
+          nome: osm.n || (osm.h === "primary" ? "Avenida" : "Rua"),
+          sigla: osm.s || "", cidade, A: cidade, B: cidade, e0: null, s0: 0, lado: 1,
           x0: pts[0].x, z0: pts[0].z, tx: pts[0].tx, tz: pts[0].tz, nx: pts[0].nx, nz: pts[0].nz,
           pts, L: s, faixas, med: 0, hwPista, hw,
-          vel: osm.limite || (osm.highway === "primary" ? 60 : 50), curva: 0,
+          vel: osm.l || (osm.h === "primary" ? 60 : 50), curva: 0,
           balao: { x: pts[pts.length-1].x, z: pts[pts.length-1].z, r: 9 },
-          highway: osm.highway, oneway: osm.oneway, osm: true,
+          highway: osm.h, oneway: osm.o, osm: true,
         });
         marcarGrade(pts, hw);
       }
