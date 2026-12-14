@@ -206,6 +206,8 @@
   const cambio = () => { estalo(0.3, 900, 0.06); tom(140, 0.06, 0.1, "square"); };
   const erro = () => { tom(220, 0.12, 0.1, "square"); tom(180, 0.15, 0.1, "square", 0.12); };
   const sucesso = () => [523, 659, 784, 1046].forEach((f, i) => tom(f, 0.3, 0.15, "triangle", i * 0.12));
+  // Bip curto e eletrônico de confirmação, sintetizado com Web Audio.
+  const urna = () => { tom(1180, 0.085, 0.18, "square"); tom(1480, 0.055, 0.075, "sine", 0.018); };
   const caixa = () => [880, 1320].forEach((f, i) => tom(f, 0.15, 0.12, "sine", i * 0.1));
   const radar = () => { estalo(0.6, 4000, 0.08); tom(1200, 0.1, 0.1, "square", 0.05); };
   const limpador = () => estalo(0.08, 700, 0.18);
@@ -262,5 +264,5 @@
     analisador.getByteFrequencyData(espectro);
     return Math.max(0,(espectro[1]+espectro[2]-170)/340);
   }
-  global.Som = { raspar(f){estalo(.22*f,1450,.34);estalo(.16*f,4100,.19);tom(185,.21,.032*f,"sawtooth",0);}, buraco(f){tom(66,.15,.16*f,"sine",0);estalo(.13*f,250,.08);}, conectarSom,pulso,radio,jazz, disparo(){estalo(.46,3600,.08);estalo(.34,500,.27);tom(88,.16,.22,"triangle",0);}, iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, alternarMudo, definirVolume, VOZES };
+  global.Som = { raspar(f){estalo(.22*f,1450,.34);estalo(.16*f,4100,.19);tom(185,.21,.032*f,"sawtooth",0);}, buraco(f){tom(66,.15,.16*f,"sine",0);estalo(.13*f,250,.08);}, conectarSom,pulso,radio,jazz, disparo(){estalo(.46,3600,.08);estalo(.34,500,.27);tom(88,.16,.22,"triangle",0);}, iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, urna, alternarMudo, definirVolume, VOZES };
 })(window);

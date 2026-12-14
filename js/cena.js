@@ -1638,7 +1638,8 @@
       if(k.som.visible)for(const obj of k.falantes)obj.scale.setScalar(obj.userData.raio*(1+.48*pulso));
     }
     function suspensao(o,baixo){
-      const queda=baixo ? (o.moto ? .045 : o.perfil.carga ? .135 : .095) : 0;
+      const limite=o.moto?.045:o.perfil.carga?.135:.14;
+      const queda=typeof baixo==="number"?Math.max(-.08,Math.min(limite,baixo)):(baixo?(o.moto?.045:o.perfil.carga?.135:.095):0);
       o.grupo.position.y=-queda;
       if(o.queda===queda)return;
       o.queda=queda;
@@ -1668,7 +1669,7 @@
         if(o.rotulo)o.rotulo.visible=!m.aPe;
         if(o.piloto)o.piloto.visible=!m.aPe;
         o.grupo.position.set(m.x, 0, m.z);
-        if(prefixo==="r"){suspensao(o,m.baixo);visual(o,m.custom,m.fm?pulsoFM:0,m.cortando&&!m.aPe);}
+        if(prefixo==="r"){suspensao(o,m.altura??m.baixo);visual(o,m.custom,m.fm?pulsoFM:0,m.cortando&&!m.aPe);}
         o.grupo.rotation.set(0,-m.ang,0,"YZX");
         if(o.engate)o.engate.rotation.y=-(m.dobra||0);
         o.rodas.forEach((r) => (r.rotation.z = -(m.andou || 0) / 0.33));
@@ -2012,7 +2013,7 @@
       atualizarPorta(dt || 0);
       // carro do jogador
       jogador.grupo.position.set(c.x, 0, c.z);
-      suspensao(jogador,estado.baixo);visual(jogador,estado.custom,estado.pulso,c.cortando&&c.rpm>S.corte*.87);
+      suspensao(jogador,estado.altura??estado.baixo);visual(jogador,estado.custom,estado.pulso,c.cortando&&c.rpm>S.corte*.87);
       jogador.grupo.rotation.order = "YZX";          // vira (y), depois arfagem (z) e rolagem (x) no próprio eixo do carro
       jogador.grupo.rotation.y = -c.ang;
       if(jogador.engate) jogador.engate.rotation.y=-c.dobra;

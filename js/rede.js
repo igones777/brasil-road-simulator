@@ -108,7 +108,7 @@
         if(r.modelo!==msg.modelo||r.carona!==(msg.carona||"")||r.aPe!==!!msg.aPe){r.amostras.length=0;r.visual=null;}
         r.modelo = typeof Fisica !== "undefined" && Object.hasOwn(Fisica.CARROS,msg.modelo) ? msg.modelo : "hatch";
         r.fm=!!msg.fm;r.cortando=!!msg.cortando;
-        r.px=msg.px;r.pz=msg.pz;r.custom=msg.custom;r.baixo=!!msg.baixo;r.aPe=!!msg.aPe; r.carona=msg.carona || "";
+        r.px=msg.px;r.pz=msg.pz;r.custom=msg.custom;r.altura=Number(msg.altura)||0;r.baixo=!!msg.baixo;r.aPe=!!msg.aPe; r.carona=msg.carona || "";
         const instante=performance.now(),ultima=r.amostras.at(-1);
         if(ultima){
           const intervalo=instante-ultima.t;
@@ -155,7 +155,7 @@
       if(ws && ws.bufferedAmount>8192)return;
       anterior=chave;
       ultimoEnvio = agora;
-      const msg = { t: "estado", fm:perfil2.fm,cortando:!!c.cortando, custom:perfil2.custom,baixo:perfil2.baixo,policia:perfil2.policia, id: meuId, nome: perfil2.nome, cor: perfil2.cor, modelo: c.modeloId, px:perfil2.px,pz:perfil2.pz,aPe:perfil2.aPe, carona:perfil2.carona, x: +c.x.toFixed(2), z: +c.z.toFixed(2), ang: +c.ang.toFixed(3), dobra:c.dobra, v: +c.v.toFixed(2), direcao: +c.direcao.toFixed(3), freando: c.freando, seta: c.luzes.seta, alerta: c.luzes.alerta, farol: c.luzes.farol > 0 };
+      const msg = { t: "estado", fm:perfil2.fm,cortando:!!c.cortando, custom:perfil2.custom,altura:perfil2.altura,baixo:perfil2.baixo,policia:perfil2.policia, id: meuId, nome: perfil2.nome, cor: perfil2.cor, modelo: c.modeloId, px:perfil2.px,pz:perfil2.pz,aPe:perfil2.aPe, carona:perfil2.carona, x: +c.x.toFixed(2), z: +c.z.toFixed(2), ang: +c.ang.toFixed(3), dobra:c.dobra, v: +c.v.toFixed(2), direcao: +c.direcao.toFixed(3), freando: c.freando, seta: c.luzes.seta, alerta: c.luzes.alerta, farol: c.luzes.farol > 0 };
       if(legado && msg.aPe){
         const prefixo="pe_"+(msg.carona||"0")+"_";
         msg.modelo=prefixo+(prefixo.length+msg.modelo.length<=24?msg.modelo:"hatch");
@@ -200,7 +200,7 @@
         o.visual=p;
         o.andou=(o.andou||0)+Math.abs(p.v)*dt;
         const S = Fisica.CARROS[o.modelo] || Fisica.CARROS.hatch;
-        r.push({ id,fm:o.fm,cortando:o.cortando, custom:o.custom,baixo:o.baixo, efeito:o.efeitoAte>agora, px:Number.isFinite(p.px)?p.px:o.px,pz:Number.isFinite(p.pz)?p.pz:o.pz,angPe:o.angPe||0,passo:o.passo||0,andando:agora-o.andando<200,aPe:o.aPe, carona:o.carona, modeloId:o.modelo, nome: o.nome, cor: o.cor, modelo: o.modelo || "hatch", comp: S.comp, larg: S.larg, x: p.x, z: p.z, ang: p.ang, dobra:p.dobra, v: p.v, direcao: p.direcao, freando: p.freando, seta: p.seta, alerta: p.alerta, farol: p.farol, andou: o.andou });
+        r.push({ id,fm:o.fm,cortando:o.cortando, custom:o.custom,altura:o.altura,baixo:o.baixo, efeito:o.efeitoAte>agora, px:Number.isFinite(p.px)?p.px:o.px,pz:Number.isFinite(p.pz)?p.pz:o.pz,angPe:o.angPe||0,passo:o.passo||0,andando:agora-o.andando<200,aPe:o.aPe, carona:o.carona, modeloId:o.modelo, nome: o.nome, cor: o.cor, modelo: o.modelo || "hatch", comp: S.comp, larg: S.larg, x: p.x, z: p.z, ang: p.ang, dobra:p.dobra, v: p.v, direcao: p.direcao, freando: p.freando, seta: p.seta, alerta: p.alerta, farol: p.farol, andou: o.andou });
       }
       return r;
     }

@@ -77,7 +77,7 @@
         janela("Confira seu voto","<h3>"+Calendario.nomes[i]+"</h3>"+botoes("Corrigir","voltar")+botoes("Confirmar voto","confirmar"),async cmd=>{
           if(cmd==="voltar")return votar();
           if(cmd!=="confirmar"||!Calendario.confirmar(c,t,i))return msg("O turno mudou ou o voto já foi registrado.");
-          Som.sucesso();diaEleitoral();msg("✓ Você votou no "+t+"º turno. Votação concluída.");
+          Som.urna();diaEleitoral();msg("✓ Você votou no "+t+"º turno. Votação concluída.");
           if(!await salvarJogo(true))avisar("O voto ficou somente nesta sessão.","erro");
         });
       });
@@ -551,6 +551,14 @@
     if (fn) fn(b.dataset.x);
   });
   const ACOES_PAINEL = {};
+  $("painelCorpo").addEventListener("input", e=>{
+    if(e.target.id!=="alturaSuspensao")return;
+    const v=Math.max(-8,Math.min(14,Number(e.target.value)))/100;
+    J.vida.rebaixados[carro.modeloId]=Math.abs(v)<.005?0:v;
+    const txt=$("alturaSuspensaoTxt");
+    if(txt)txt.textContent=(v<-.005?"Elevada ":v>.005?"Rebaixada ":"Original ")+Math.abs(Math.round(v*100))+" cm";
+    salvarJogo(true);
+  });
 
   // ---------- garagem 3D: catálogo, busca, cor, visão 360° e andar a pé ----------
   const GRUPOS_GARAGEM = [
@@ -1622,7 +1630,7 @@
       '<p>Cores e acessórios básicos grátis · As alterações ficam salvas neste veículo.</p><div class="customCores">'+
       '<label>Pintura '+cores("corCustom",cor)+'</label><label>Faróis '+cores("farolCustom",op.farol||"#fff4e0")+'</label>'+
       '<label>LED '+cores("ledCustom",op.led||"#16e8b2")+'</label></div>'+
-      botao("cores","Aplicar cores")+botao("suspensao",baixo()?"Altura original":"Rebaixar")+
+      botao("cores","Aplicar cores")+'<div class="item"><div class="txt"><b>Altura da suspensão</b><br><small id="alturaSuspensaoTxt">'+(altura()<-.005?"Elevada ":altura()>.005?"Rebaixada ":"Original ")+Math.abs(Math.round(altura()*100))+' cm</small></div><input id="alturaSuspensao" type="range" min="-8" max="14" step="1" value="'+Math.round(altura()*100)+'" aria-label="Altura da suspensão"></div>'+
       botao("neon",op.neon?"Remover neon":"Instalar neon")+botao("som",op.som?"Remover caixas":(id==="picapeus"||id==="saveiro_summer_1997"||Fisica.CARROS[id].forma==="picape")?"Paredão na caçamba":"Instalar caixas de som")+
       botao("rodas",op.rodas?"Aros originais":"Aros com LED")+
       '<p>Com as caixas instaladas, abra Som do carro e escolha uma música. O grave acompanha a batida.</p>'+
@@ -1644,7 +1652,7 @@
       (J.garagem[id]??={}).cor=cor;
       op.farol=$("farolCustom").value;op.led=$("ledCustom").value;
       cena.trocarVeiculo(id,cor);
-    }else if(k==="suspensao")J.vida.rebaixados[id]=!baixo();
+    }else if(k==="suspensao")J.vida.rebaixados[id]=baixo()?0:.095;
     else if(["neon","som","rodas"].includes(k))op[k]=!op[k];
     else if(Object.hasOwn(Vida.catalogo,k)){
       try{Vida.equipar(J,id,k);}catch(e){$("painelTitulo").textContent=e.message;return;}
@@ -1652,10 +1660,11 @@
     salvarJogo(true);abrirCustom();
   };
   const podeBaixar=()=>!manobra;
-  const baixo=()=>podeBaixar() && !!J.vida.rebaixados[carro.modeloId];
+  const altura=()=>{const v=J.vida.rebaixados[carro.modeloId];return typeof v==="boolean"?(v?.095:0):Math.max(-.08,Math.min(.14,Number(v)||0));};
+  const baixo=()=>podeBaixar() && altura()>.005;
   ACOES_PAINEL.altura=()=>{
     if(!noBox() || carro.motorLigado || Math.abs(carro.v)>.1 || !podeBaixar())return;
-    J.vida.rebaixados[carro.modeloId]=!baixo();
+    J.vida.rebaixados[carro.modeloId]=baixo()?0:.095;
     salvarJogo(true);abrirOleo();
   };
   function precoOleo(){
@@ -1927,7 +1936,7 @@
         }
         if(telaAberta()==="telaMapa" && agora>tempoMapa){desenharMapa();tempoMapa=agora+300;}
         if(ape?.carona && (pausado||telaAberta()))seguirCarona(rede.lista());
-        rede.enviar(carro,{custom:{...acabamento(),compras:undefined},fm:celular.emitindo(),baixo:baixo(),policia:busca.viaturas.map(({x,z,ang,v})=>({x,z,ang,v})),nome:nomeOnline,cor:corDoVeiculo(carro.modeloId),aPe:!!ape,px:ape?.x,pz:ape?.z,carona:ape?.carona?.id});
+        rede.enviar(carro,{custom:{...acabamento(),compras:undefined},fm:celular.emitindo(),altura:altura(),baixo:baixo(),policia:busca.viaturas.map(({x,z,ang,v})=>({x,z,ang,v})),nome:nomeOnline,cor:corDoVeiculo(carro.modeloId),aPe:!!ape,px:ape?.x,pz:ape?.z,carona:ape?.carona?.id});
       }
       if(!rede?.pronto&&!urna.open&&!dormindo&&(interior||(!emGaragem&&!pausado&&!telaAberta()))){
         const dia=Math.floor(J.minutos/1440);J.minutos+=dt;
@@ -2125,7 +2134,7 @@
         const t=J.trabalho;
         cena.jogador.cargaVisual(t?.toneladas && t.etapa==="entregar" ? (t.item.includes("cana-de-açúcar")?"cana":"caixas") : null);
       }
-      cena.atualizar({ ape, custom:acabamento(),chuva,molhado:pista,pulso,baixo:baixo(), relogio, meuId:rede?.meuId, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
+      cena.atualizar({ ape, custom:acabamento(),chuva,molhado:pista,pulso,altura:altura(),baixo:baixo(), relogio, meuId:rede?.meuId, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
       tGps -= dt;
       if (tGps <= 0 && (cena.cockpit.moto || cena.cockpit.multimidia)) { tGps = 0.25; GPS.desenharTela(cena.cockpit.cvGps, M, c, rota, progresso, { instrucao: destino && progresso ? GPS.instrucao(progresso, destino.nome).curta : "", estrada: est.onde.e ? (est.onde.e.sigla || est.onde.e.nome) : est.onde.cidade ? est.onde.cidade.nome : "", limite: est.limite, eta: etaSeg() }); cena.cockpit.texGps.needsUpdate = true; }
       const desenhar = !pularQuadros || diag.quadros % pularQuadros === 0 || diag.quadros < 3;
