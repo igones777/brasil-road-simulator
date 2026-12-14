@@ -773,7 +773,7 @@
 
     // Coordenadas u (subida), v (transversal). Patamares planos a cada 36 m.
     M.morros=[]; M.viasMorro=[];
-    for(const [id,nome,subida] of [["r43","Morro do Ipê",3.6],["r15","Vila do Sol",4.2],["r65","Alto das Andorinhas",4.8]]){
+    for(const [id,nome,subida] of [["r43","Morro do Ipê",4.7],["r15","Vila do Sol",4.9],["r65","Alto das Andorinhas",5.1]]){
       const rua=M.ruas.find(r=>r.id===id);
       const {tx,tz,nx,nz,cidade,balao}=rua,ang=Math.atan2(tz,tx);
       const ponto=(u,v)=>({x:balao.x+u*tx+v*nx,z:balao.z+u*tz+v*nz});
@@ -799,7 +799,7 @@
       for(let i=0;i<=4;i++)trecho(26+36*i,-36,26+36*i,36,3.5,i===2);
       for(let j=0;j<4;j++)for(const k of [-1,1])for(const faixa of [10.5,23,41])for(let n=0;n<3;n++){
         const u=36+j*36+n*8,v=faixa*k,frente=faixa===23?k:-k;
-        const seed=(m.casas.length*137+subida*100)|0;
+        const seed=(m.casas.length*137+({r43:360,r15:420,r65:480})[id])|0;
         const comp=6.25+seed%11*.1,larg=7.4+seed%9*.12;
         const loja=faixa===10.5 && n===1 && (j===0&&k===1 || j===2&&k===-1);
         const b=caixa({...ponto(u,v),ang,comp,larg,alt:loja?3.5:3+seed%5*.12+(seed%3===0?2.9:0),tipo:"predio",
@@ -808,7 +808,28 @@
       }
     }
     M.morroEm=(x,z)=>M.morros.find(m=>Math.abs(x-m.box.x)<250&&Math.abs(z-m.box.z)<250);
-    M.altura=(x,z)=>{
+    // Colinas largas ao longo das avenidas. A curva termina horizontal nas duas pontas.
+    M.colinas=M.ruas.filter(r=>r.avenida).map(r=>{
+      const pico={an:19,co:21,pa:30,ca:34,ho:17,ja:27}[r.cidade.id]*(r.nome.endsWith(" II") ? .82:1);
+      const largura={an:385,co:380,pa:475,ca:550,ho:375,ja:460}[r.cidade.id];
+      const x=r.x0+r.tx*r.L/2,z=r.z0+r.tz*r.L/2;
+      return {r,pico,largura,x,z,dx:Math.abs(r.tx)*r.L/2+Math.abs(r.nx)*largura,
+        dz:Math.abs(r.tz)*r.L/2+Math.abs(r.nz)*largura};
+    });
+    M.alturaUrbana=(x,z)=>{
+      let h=0;
+      for(const c of M.colinas){
+        if(Math.abs(x-c.x)>=c.dx||Math.abs(z-c.z)>=c.dz)continue;
+        const r=c.r,a=x-r.x0,b=z-r.z0,t=(a*r.tx+b*r.tz)/r.L;
+        if(t<=0||t>=1)continue;
+        const v=(a*r.nx+b*r.nz)/c.largura;
+        if(Math.abs(v)>=1)continue;
+        const f=4*t*(1-t);
+        h+=c.pico*f*f*(1-v*v)**2;
+      }
+      return h;
+    };
+    M.alturaMorro=(x,z)=>{
       const m=M.morroEm(x,z);
       if(!m)return 0;
       const [u,v]=m.local(x,z);
@@ -816,6 +837,7 @@
         return m.nivel(32+(Math.floor((u-32)*2)+1)/2);
       return m.altura(u,v);
     };
+    M.altura=(x,z)=>M.alturaUrbana(x,z)+M.alturaMorro(x,z);
     // Quebra-molas fora das esquinas. Não entram no colisor de obstáculos.
     M.lombadas=[];
     const setores=new Map(),chave=(x,z)=>Math.floor(x/32)*10000+Math.floor(z/32);

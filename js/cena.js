@@ -434,7 +434,7 @@
         o.rotation.x=-Math.PI/2;scene.add(o);manchas.push(o);
       }
       if(!o)o=manchas.reduce((a,b)=>a.ate<b.ate?a:b);
-      o.visible=true;o.position.set(x,.16,z);o.ate=relogioCena+9;
+      o.visible=true;o.position.set(x,M.altura(x,z)+.16,z);o.ate=relogioCena+9;
     }
     const malha = (geos, material, sombra, recebe, pai) => {
       if (!geos.length) return null;
@@ -443,7 +443,7 @@
       (pai || mundo).add(m);
       return m;
     };
-    const plano = (w, h, x, y, z, ang) => { const g = new T.PlaneGeometry(w, h); g.rotateX(-PI / 2); if (ang) g.rotateY(-ang); g.translate(x, y, z); return g; };
+    const plano = (w, h, x, y, z, ang) => { const passo=y===.01?24:4; const g = new T.PlaneGeometry(w,h,Math.ceil(w/passo),Math.ceil(h/passo)); g.rotateX(-PI / 2); if (ang) g.rotateY(-ang); g.translate(x, y, z); return g; };
 
     // ---------- céu, sol, luzes ----------
     const ceuMat = new T.MeshBasicMaterial({ color: 0x9fc6ee, side: T.BackSide, fog: false, depthWrite: false });
@@ -634,9 +634,9 @@
         const inst=new T.InstancedMesh(geo,material,lista.length);
         lista.forEach(({x,z,tx,tz,meia,via},i)=>{
           const base=via.cortes ? .032 : via.u===via.a ? .068 : .053;
-          const dy=(M.altura(x+tx,z+tz)-M.altura(x-tx,z-tz))/2;
+          const dy=(M.alturaMorro(x+tx,z+tz)-M.alturaMorro(x-tx,z-tz))/2;
           inst.setMatrixAt(i,new T.Matrix4().set(
-            tx,0,-tz*meia,x, dy,1,0,M.altura(x,z)+base, tz,0,tx*meia,z, 0,0,0,1));
+            tx,0,-tz*meia,x, dy,1,0,M.alturaMorro(x,z)+base, tz,0,tx*meia,z, 0,0,0,1));
         });
         inst.receiveShadow=true;mundo.add(inst);
       }
@@ -1069,11 +1069,12 @@
           for(const p of s.portoes){
             if(!p.aberto && (Math.abs(p.x-foco.x)>26||Math.abs(p.z-foco.z)>26))continue;
             const perto=o=>Math.abs(o.x-p.x)<6&&Math.abs(o.z-p.z)<6;
-            const alvo=perto(c)||pe&&perto(pe)||remotos.some(perto)?-p.y-.1:p.y;
+            const base=M.alturaUrbana(p.x,p.z);
+            const alvo=base+(perto(c)||pe&&perto(pe)||remotos.some(perto)?-p.y-.1:p.y);
             const a=p.inst.instanceMatrix,idx=p.i*16+13;
             if(Math.abs(a.array[idx]-alvo)<.001)continue;
             a.array[idx]+=Math.sign(alvo-a.array[idx])*Math.min(Math.abs(alvo-a.array[idx]),dt*12);
-            p.aberto=Math.abs(a.array[idx]-p.y)>.001;
+            p.aberto=Math.abs(a.array[idx]-base-p.y)>.001;
             a.needsUpdate=true;
           }
         }
@@ -1225,6 +1226,70 @@
     }
     malha(hastes, mat("metal"), true);
 
+    // Assenta o cenário estático uma vez. A altura dos objetos móveis é lida no mesmo perfil.
+    mundo.updateMatrixWorld(true);
+    const vertice=new T.Vector3(),inversa=new T.Matrix4(),matriz=new T.Matrix4();
+    function ajustarInstancia(mat,x=mat.elements[12],z=mat.elements[14]){
+      const e=mat.elements,h=M.alturaUrbana(x,z);
+      if(!h)return;
+      const dx=(M.alturaUrbana(x+1,z)-M.alturaUrbana(x-1,z))/2;
+      const dz=(M.alturaUrbana(x,z+1)-M.alturaUrbana(x,z-1))/2;
+      e[13]+=h+dx*(e[12]-x)+dz*(e[14]-z);
+      for(const i of [0,4,8])e[i+1]+=dx*e[i]+dz*e[i+2];
+    }
+    mundo.traverse(o=>{
+      if(!o.isMesh||o===chao)return;
+      const world=o.matrixWorld;
+      if(o.isInstancedMesh){
+        inversa.copy(world).invert();
+        for(let i=0;i<o.count;i++){
+          o.getMatrixAt(i,matriz);matriz.premultiply(world);
+          ajustarInstancia(matriz);
+          o.setMatrixAt(i,matriz.premultiply(inversa));
+        }
+        o.instanceMatrix.needsUpdate=true;
+        o.boundingSphere=null;o.boundingBox=null;
+        return;
+      }
+      const g=o.geometry;
+      if(!g.boundingSphere)g.computeBoundingSphere();
+      const centro=vertice.copy(g.boundingSphere.center).applyMatrix4(world);
+      const raio=g.boundingSphere.radius*world.getMaxScaleOnAxis();
+      if(!M.colinas.some(c=>Math.abs(c.x-centro.x)<c.dx+raio&&Math.abs(c.z-centro.z)<c.dz+raio))return;
+      // As malhas pequenas repetidas preservam a geometria compartilhada.
+      if(raio<12){
+        matriz.copy(world);
+        ajustarInstancia(matriz,centro.x,centro.z);
+        o.matrix.multiplyMatrices(inversa.copy(o.parent.matrixWorld).invert(),matriz);
+        o.matrixAutoUpdate=false;o.matrixWorldNeedsUpdate=true;
+        return;
+      }
+      // Componentes fundidos podem cruzar várias cidades.
+      if(o.parent!==mundo || g.attributes.position.count<200)o.geometry=g.clone();
+      const geo=o.geometry,p=geo.attributes.position;
+      inversa.copy(world).invert();
+      for(let j=0;j<p.count;j++){
+        vertice.fromBufferAttribute(p,j).applyMatrix4(world);
+        const h=M.alturaUrbana(vertice.x,vertice.z);
+        if(!h)continue;
+        vertice.y+=h;vertice.applyMatrix4(inversa);
+        p.setXYZ(j,vertice.x,vertice.y,vertice.z);
+      }
+      p.needsUpdate=true;geo.boundingSphere=null;geo.boundingBox=null;
+    });
+    for(const {r,largura} of M.colinas){
+      const geo=new T.PlaneGeometry(r.L,largura*2,Math.ceil(r.L/6),Math.ceil(largura/4)).rotateX(-PI/2);
+      const p=geo.attributes.position,uv=geo.attributes.uv;
+      for(let i=0;i<p.count;i++){
+        const u=p.getX(i)+r.L/2,v=p.getZ(i);
+        const x=r.x0+r.tx*u+r.nx*v,z=r.z0+r.tz*u+r.nz*v;
+        p.setXYZ(i,x,M.alturaUrbana(x,z)-.065,z);
+        uv.setXY(i,(x-cx)/(L.x1-L.x0+4000)+.5,.5-(z-cz)/(L.z1-L.z0+4000));
+      }
+      geo.computeVertexNormals();
+      const solo=new T.Mesh(geo,mGrama);solo.receiveShadow=true;mundo.add(solo);
+    }
+
     // ---------- veículo do jogador + cockpit (troca na garagem) ----------
     let jogador = null, cockpit = null, inclinacao = 0;
     const farol = new T.SpotLight(0xfff4e0, 0, 90, 0.5, 0.55, 1.6);
@@ -1238,7 +1303,7 @@
     feixe.scale.set(5.4 / Math.SQRT2, 1, 2.9 / Math.SQRT2); feixe.position.y = 3; marcador.add(feixe);
     function definirMarcador(v) {
       marcador.visible = !!v;
-      if (v) { marcador.position.set(v.x, 0, v.z); marcador.rotation.y = -v.ang; marcador.scale.set((v.comp || 5.4) / 5.4, 1, (v.larg || 2.9) / 2.9); }
+      if (v) { marcador.position.set(v.x, M.altura(v.x,v.z), v.z); marcador.rotation.y = -v.ang; marcador.scale.set((v.comp || 5.4) / 5.4, 1, (v.larg || 2.9) / 2.9); }
     }
 
     // ---------- veículos do trânsito e jogadores online ----------
@@ -1474,7 +1539,7 @@
         const tipo = i % 4;
         k.malha.material = tipo === 0 && cor ? cor : matsCaco[tipo];
         const a = Math.random() * PI * 2, v = 1.5 + Math.random() * forca * 0.6;
-        k.malha.position.set(x, 0.5 + Math.random() * 0.5, z);
+        k.malha.position.set(x, M.altura(x,z)+0.5 + Math.random() * 0.5, z);
         k.vx = Math.cos(a) * v; k.vz = Math.sin(a) * v; k.vy = 1.5 + Math.random() * 3.5;
         k.gx = (Math.random() - 0.5) * 18; k.gz = (Math.random() - 0.5) * 18;
         k.vida = tipo === 2 ? 0.35 : 6; k.malha.visible = true; k.malha.scale.setScalar(tipo === 2 ? 0.6 : 0.7 + Math.random() * 0.9);
@@ -1485,10 +1550,11 @@
         if (k.vida <= 0) continue;
         k.vida -= dt;
         const m = k.malha;
-        if (m.position.y > 0.03 || k.vy > 0) {
+        const piso=M.altura(m.position.x,m.position.z)+.03;
+        if (m.position.y > piso || k.vy > 0) {
           k.vy -= 9.8 * dt; m.position.x += k.vx * dt; m.position.y += k.vy * dt; m.position.z += k.vz * dt;
           m.rotation.x += k.gx * dt; m.rotation.z += k.gz * dt;
-          if (m.position.y <= 0.03) { m.position.y = 0.03; k.vy = 0; m.rotation.x = 0; m.rotation.z = 0; }
+          if (m.position.y <= piso) { m.position.y = piso; k.vy = 0; m.rotation.x = 0; m.rotation.z = 0; }
         }
         if (k.vida <= 0) m.visible = false;
       }
@@ -1548,7 +1614,7 @@
         const fase = p.andou * (p.tipo === "bike" ? 1.6 : 3.2);
         if (p.caido) {                       // atropelado: deitado no chão
           o.grupo.rotation.z = p.tipo === "bike" ? 0 : -PI / 2; o.grupo.rotation.x = p.tipo === "bike" ? PI / 2 : 0;
-          o.grupo.position.y = p.tipo === "bike" ? 0.1 : 0.15;
+          o.grupo.position.y += p.tipo === "bike" ? 0.1 : 0.15;
         } else if (p.tipo === "bike") {
           o.pernas[0].rotation.z = 0.9 + Math.sin(fase) * 0.55; o.pernas[1].rotation.z = 0.9 - Math.sin(fase) * 0.55;
         } else {
@@ -1623,7 +1689,7 @@
       sol.intensity = luz * 2.6;
       sol.color.set(0xfff1dc).lerp(new T.Color(0xffa060), por);
       const dx = Math.cos(a) * 0.6, dy = Math.max(0.08, alt), dz = 0.45;
-      sol.position.set(px + dx * 120, dy * 120, pz + dz * 120); sol.target.position.set(px, 0, pz); sol.target.updateMatrixWorld();
+      const cota=M.altura(px,pz);sol.position.set(px + dx * 120, cota+dy * 120, pz + dz * 120); sol.target.position.set(px, cota, pz); sol.target.updateMatrixWorld();
       solBola.position.set(px + Math.cos(a) * VISTA, Math.sin(a) * VISTA, pz + 0.3 * VISTA); solBola.visible = alt > -0.05;
       brilho.material.opacity = luz * (0.58 + por * 0.42);
       ceu.position.set(px, 0, pz); estrelas.position.set(px, 0, pz);
@@ -1740,7 +1806,7 @@
         luzesPoste.forEach((l, i) => {
           const p = perto[i] && perto[i][0];
           if (!p) { l.intensity = 0; return; }
-          l.position.set(p.x + Math.cos(p.ang) * 2, 7.5, p.z + Math.sin(p.ang) * 2); l.intensity = 160;
+          l.position.set(p.x + Math.cos(p.ang) * 2, M.altura(p.x,p.z)+7.5, p.z + Math.sin(p.ang) * 2); l.intensity = 160;
         });
       } else luzesPoste.forEach((l) => (l.intensity = 0));
       // marcador pulsa

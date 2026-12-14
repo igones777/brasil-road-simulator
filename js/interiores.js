@@ -9,7 +9,7 @@
       for(const [i,b] of lotes.entries()){
         if(i===1)b.terreno=true;
         const x=b.x-5.6*Math.sin(b.ang),z=b.z+5.6*Math.cos(b.ang);
-        portas.push({x,z,b,cidade,casa:true,chave:i<2?cidade.id+(i?"-Terreno":"-Casa"):null,nome:"Casa em "+cidade.nome});
+        portas.push({x,z,b,cidade,piso:m.altura(b.x,b.z),casa:true,chave:i<2?cidade.id+(i?"-Terreno":"-Casa"):null,nome:"Casa em "+cidade.nome});
       }
     }
     return portas;
@@ -47,7 +47,7 @@
       a.nome=empresa?Vida.negocios[tipo][0]:tipo==="proprio"?(a.chave.endsWith("-Casa")?"Minha casa":"Meu terreno"):"Casa em "+a.cidade.nome;
       if(tipo==="livre" && !a.b.terreno) continue;
       const g=a.grupo=new T.Group();scene.add(g);
-      g.position.set(a.b.x,0,a.b.z);g.rotation.y=-a.b.ang;
+      g.position.set(a.b.x,a.piso,a.b.z);g.rotation.y=-a.b.ang;
       a.cor=empresa?Vida.negocios[tipo][3]:"#136354";
       if(empresa){
         caixa(g,0,2.28,0,10,4.56,9.5,a.cor);

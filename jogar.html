@@ -2479,7 +2479,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
     // Coordenadas u (subida), v (transversal). Patamares planos a cada 36 m.
     M.morros=[]; M.viasMorro=[];
-    for(const [id,nome,subida] of [["r43","Morro do Ipê",3.6],["r15","Vila do Sol",4.2],["r65","Alto das Andorinhas",4.8]]){
+    for(const [id,nome,subida] of [["r43","Morro do Ipê",4.7],["r15","Vila do Sol",4.9],["r65","Alto das Andorinhas",5.1]]){
       const rua=M.ruas.find(r=>r.id===id);
       const {tx,tz,nx,nz,cidade,balao}=rua,ang=Math.atan2(tz,tx);
       const ponto=(u,v)=>({x:balao.x+u*tx+v*nx,z:balao.z+u*tz+v*nz});
@@ -2505,7 +2505,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       for(let i=0;i<=4;i++)trecho(26+36*i,-36,26+36*i,36,3.5,i===2);
       for(let j=0;j<4;j++)for(const k of [-1,1])for(const faixa of [10.5,23,41])for(let n=0;n<3;n++){
         const u=36+j*36+n*8,v=faixa*k,frente=faixa===23?k:-k;
-        const seed=(m.casas.length*137+subida*100)|0;
+        const seed=(m.casas.length*137+({r43:360,r15:420,r65:480})[id])|0;
         const comp=6.25+seed%11*.1,larg=7.4+seed%9*.12;
         const loja=faixa===10.5 && n===1 && (j===0&&k===1 || j===2&&k===-1);
         const b=caixa({...ponto(u,v),ang,comp,larg,alt:loja?3.5:3+seed%5*.12+(seed%3===0?2.9:0),tipo:"predio",
@@ -2514,7 +2514,28 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       }
     }
     M.morroEm=(x,z)=>M.morros.find(m=>Math.abs(x-m.box.x)<250&&Math.abs(z-m.box.z)<250);
-    M.altura=(x,z)=>{
+    // Colinas largas ao longo das avenidas. A curva termina horizontal nas duas pontas.
+    M.colinas=M.ruas.filter(r=>r.avenida).map(r=>{
+      const pico={an:19,co:21,pa:30,ca:34,ho:17,ja:27}[r.cidade.id]*(r.nome.endsWith(" II") ? .82:1);
+      const largura={an:385,co:380,pa:475,ca:550,ho:375,ja:460}[r.cidade.id];
+      const x=r.x0+r.tx*r.L/2,z=r.z0+r.tz*r.L/2;
+      return {r,pico,largura,x,z,dx:Math.abs(r.tx)*r.L/2+Math.abs(r.nx)*largura,
+        dz:Math.abs(r.tz)*r.L/2+Math.abs(r.nz)*largura};
+    });
+    M.alturaUrbana=(x,z)=>{
+      let h=0;
+      for(const c of M.colinas){
+        if(Math.abs(x-c.x)>=c.dx||Math.abs(z-c.z)>=c.dz)continue;
+        const r=c.r,a=x-r.x0,b=z-r.z0,t=(a*r.tx+b*r.tz)/r.L;
+        if(t<=0||t>=1)continue;
+        const v=(a*r.nx+b*r.nz)/c.largura;
+        if(Math.abs(v)>=1)continue;
+        const f=4*t*(1-t);
+        h+=c.pico*f*f*(1-v*v)**2;
+      }
+      return h;
+    };
+    M.alturaMorro=(x,z)=>{
       const m=M.morroEm(x,z);
       if(!m)return 0;
       const [u,v]=m.local(x,z);
@@ -2522,6 +2543,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         return m.nivel(32+(Math.floor((u-32)*2)+1)/2);
       return m.altura(u,v);
     };
+    M.altura=(x,z)=>M.alturaUrbana(x,z)+M.alturaMorro(x,z);
     // Quebra-molas fora das esquinas. Não entram no colisor de obstáculos.
     M.lombadas=[];
     const setores=new Map(),chave=(x,z)=>Math.floor(x/32)*10000+Math.floor(z/32);
@@ -6973,7 +6995,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         o.rotation.x=-Math.PI/2;scene.add(o);manchas.push(o);
       }
       if(!o)o=manchas.reduce((a,b)=>a.ate<b.ate?a:b);
-      o.visible=true;o.position.set(x,.16,z);o.ate=relogioCena+9;
+      o.visible=true;o.position.set(x,M.altura(x,z)+.16,z);o.ate=relogioCena+9;
     }
     const malha = (geos, material, sombra, recebe, pai) => {
       if (!geos.length) return null;
@@ -6982,7 +7004,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       (pai || mundo).add(m);
       return m;
     };
-    const plano = (w, h, x, y, z, ang) => { const g = new T.PlaneGeometry(w, h); g.rotateX(-PI / 2); if (ang) g.rotateY(-ang); g.translate(x, y, z); return g; };
+    const plano = (w, h, x, y, z, ang) => { const passo=y===.01?24:4; const g = new T.PlaneGeometry(w,h,Math.ceil(w/passo),Math.ceil(h/passo)); g.rotateX(-PI / 2); if (ang) g.rotateY(-ang); g.translate(x, y, z); return g; };
 
     // ---------- céu, sol, luzes ----------
     const ceuMat = new T.MeshBasicMaterial({ color: 0x9fc6ee, side: T.BackSide, fog: false, depthWrite: false });
@@ -7173,9 +7195,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const inst=new T.InstancedMesh(geo,material,lista.length);
         lista.forEach(({x,z,tx,tz,meia,via},i)=>{
           const base=via.cortes ? .032 : via.u===via.a ? .068 : .053;
-          const dy=(M.altura(x+tx,z+tz)-M.altura(x-tx,z-tz))/2;
+          const dy=(M.alturaMorro(x+tx,z+tz)-M.alturaMorro(x-tx,z-tz))/2;
           inst.setMatrixAt(i,new T.Matrix4().set(
-            tx,0,-tz*meia,x, dy,1,0,M.altura(x,z)+base, tz,0,tx*meia,z, 0,0,0,1));
+            tx,0,-tz*meia,x, dy,1,0,M.alturaMorro(x,z)+base, tz,0,tx*meia,z, 0,0,0,1));
         });
         inst.receiveShadow=true;mundo.add(inst);
       }
@@ -7608,11 +7630,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           for(const p of s.portoes){
             if(!p.aberto && (Math.abs(p.x-foco.x)>26||Math.abs(p.z-foco.z)>26))continue;
             const perto=o=>Math.abs(o.x-p.x)<6&&Math.abs(o.z-p.z)<6;
-            const alvo=perto(c)||pe&&perto(pe)||remotos.some(perto)?-p.y-.1:p.y;
+            const base=M.alturaUrbana(p.x,p.z);
+            const alvo=base+(perto(c)||pe&&perto(pe)||remotos.some(perto)?-p.y-.1:p.y);
             const a=p.inst.instanceMatrix,idx=p.i*16+13;
             if(Math.abs(a.array[idx]-alvo)<.001)continue;
             a.array[idx]+=Math.sign(alvo-a.array[idx])*Math.min(Math.abs(alvo-a.array[idx]),dt*12);
-            p.aberto=Math.abs(a.array[idx]-p.y)>.001;
+            p.aberto=Math.abs(a.array[idx]-base-p.y)>.001;
             a.needsUpdate=true;
           }
         }
@@ -7764,6 +7787,70 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
     malha(hastes, mat("metal"), true);
 
+    // Assenta o cenário estático uma vez. A altura dos objetos móveis é lida no mesmo perfil.
+    mundo.updateMatrixWorld(true);
+    const vertice=new T.Vector3(),inversa=new T.Matrix4(),matriz=new T.Matrix4();
+    function ajustarInstancia(mat,x=mat.elements[12],z=mat.elements[14]){
+      const e=mat.elements,h=M.alturaUrbana(x,z);
+      if(!h)return;
+      const dx=(M.alturaUrbana(x+1,z)-M.alturaUrbana(x-1,z))/2;
+      const dz=(M.alturaUrbana(x,z+1)-M.alturaUrbana(x,z-1))/2;
+      e[13]+=h+dx*(e[12]-x)+dz*(e[14]-z);
+      for(const i of [0,4,8])e[i+1]+=dx*e[i]+dz*e[i+2];
+    }
+    mundo.traverse(o=>{
+      if(!o.isMesh||o===chao)return;
+      const world=o.matrixWorld;
+      if(o.isInstancedMesh){
+        inversa.copy(world).invert();
+        for(let i=0;i<o.count;i++){
+          o.getMatrixAt(i,matriz);matriz.premultiply(world);
+          ajustarInstancia(matriz);
+          o.setMatrixAt(i,matriz.premultiply(inversa));
+        }
+        o.instanceMatrix.needsUpdate=true;
+        o.boundingSphere=null;o.boundingBox=null;
+        return;
+      }
+      const g=o.geometry;
+      if(!g.boundingSphere)g.computeBoundingSphere();
+      const centro=vertice.copy(g.boundingSphere.center).applyMatrix4(world);
+      const raio=g.boundingSphere.radius*world.getMaxScaleOnAxis();
+      if(!M.colinas.some(c=>Math.abs(c.x-centro.x)<c.dx+raio&&Math.abs(c.z-centro.z)<c.dz+raio))return;
+      // As malhas pequenas repetidas preservam a geometria compartilhada.
+      if(raio<12){
+        matriz.copy(world);
+        ajustarInstancia(matriz,centro.x,centro.z);
+        o.matrix.multiplyMatrices(inversa.copy(o.parent.matrixWorld).invert(),matriz);
+        o.matrixAutoUpdate=false;o.matrixWorldNeedsUpdate=true;
+        return;
+      }
+      // Componentes fundidos podem cruzar várias cidades.
+      if(o.parent!==mundo || g.attributes.position.count<200)o.geometry=g.clone();
+      const geo=o.geometry,p=geo.attributes.position;
+      inversa.copy(world).invert();
+      for(let j=0;j<p.count;j++){
+        vertice.fromBufferAttribute(p,j).applyMatrix4(world);
+        const h=M.alturaUrbana(vertice.x,vertice.z);
+        if(!h)continue;
+        vertice.y+=h;vertice.applyMatrix4(inversa);
+        p.setXYZ(j,vertice.x,vertice.y,vertice.z);
+      }
+      p.needsUpdate=true;geo.boundingSphere=null;geo.boundingBox=null;
+    });
+    for(const {r,largura} of M.colinas){
+      const geo=new T.PlaneGeometry(r.L,largura*2,Math.ceil(r.L/6),Math.ceil(largura/4)).rotateX(-PI/2);
+      const p=geo.attributes.position,uv=geo.attributes.uv;
+      for(let i=0;i<p.count;i++){
+        const u=p.getX(i)+r.L/2,v=p.getZ(i);
+        const x=r.x0+r.tx*u+r.nx*v,z=r.z0+r.tz*u+r.nz*v;
+        p.setXYZ(i,x,M.alturaUrbana(x,z)-.065,z);
+        uv.setXY(i,(x-cx)/(L.x1-L.x0+4000)+.5,.5-(z-cz)/(L.z1-L.z0+4000));
+      }
+      geo.computeVertexNormals();
+      const solo=new T.Mesh(geo,mGrama);solo.receiveShadow=true;mundo.add(solo);
+    }
+
     // ---------- veículo do jogador + cockpit (troca na garagem) ----------
     let jogador = null, cockpit = null, inclinacao = 0;
     const farol = new T.SpotLight(0xfff4e0, 0, 90, 0.5, 0.55, 1.6);
@@ -7777,7 +7864,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     feixe.scale.set(5.4 / Math.SQRT2, 1, 2.9 / Math.SQRT2); feixe.position.y = 3; marcador.add(feixe);
     function definirMarcador(v) {
       marcador.visible = !!v;
-      if (v) { marcador.position.set(v.x, 0, v.z); marcador.rotation.y = -v.ang; marcador.scale.set((v.comp || 5.4) / 5.4, 1, (v.larg || 2.9) / 2.9); }
+      if (v) { marcador.position.set(v.x, M.altura(v.x,v.z), v.z); marcador.rotation.y = -v.ang; marcador.scale.set((v.comp || 5.4) / 5.4, 1, (v.larg || 2.9) / 2.9); }
     }
 
     // ---------- veículos do trânsito e jogadores online ----------
@@ -8013,7 +8100,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const tipo = i % 4;
         k.malha.material = tipo === 0 && cor ? cor : matsCaco[tipo];
         const a = Math.random() * PI * 2, v = 1.5 + Math.random() * forca * 0.6;
-        k.malha.position.set(x, 0.5 + Math.random() * 0.5, z);
+        k.malha.position.set(x, M.altura(x,z)+0.5 + Math.random() * 0.5, z);
         k.vx = Math.cos(a) * v; k.vz = Math.sin(a) * v; k.vy = 1.5 + Math.random() * 3.5;
         k.gx = (Math.random() - 0.5) * 18; k.gz = (Math.random() - 0.5) * 18;
         k.vida = tipo === 2 ? 0.35 : 6; k.malha.visible = true; k.malha.scale.setScalar(tipo === 2 ? 0.6 : 0.7 + Math.random() * 0.9);
@@ -8024,10 +8111,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         if (k.vida <= 0) continue;
         k.vida -= dt;
         const m = k.malha;
-        if (m.position.y > 0.03 || k.vy > 0) {
+        const piso=M.altura(m.position.x,m.position.z)+.03;
+        if (m.position.y > piso || k.vy > 0) {
           k.vy -= 9.8 * dt; m.position.x += k.vx * dt; m.position.y += k.vy * dt; m.position.z += k.vz * dt;
           m.rotation.x += k.gx * dt; m.rotation.z += k.gz * dt;
-          if (m.position.y <= 0.03) { m.position.y = 0.03; k.vy = 0; m.rotation.x = 0; m.rotation.z = 0; }
+          if (m.position.y <= piso) { m.position.y = piso; k.vy = 0; m.rotation.x = 0; m.rotation.z = 0; }
         }
         if (k.vida <= 0) m.visible = false;
       }
@@ -8087,7 +8175,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const fase = p.andou * (p.tipo === "bike" ? 1.6 : 3.2);
         if (p.caido) {                       // atropelado: deitado no chão
           o.grupo.rotation.z = p.tipo === "bike" ? 0 : -PI / 2; o.grupo.rotation.x = p.tipo === "bike" ? PI / 2 : 0;
-          o.grupo.position.y = p.tipo === "bike" ? 0.1 : 0.15;
+          o.grupo.position.y += p.tipo === "bike" ? 0.1 : 0.15;
         } else if (p.tipo === "bike") {
           o.pernas[0].rotation.z = 0.9 + Math.sin(fase) * 0.55; o.pernas[1].rotation.z = 0.9 - Math.sin(fase) * 0.55;
         } else {
@@ -8162,7 +8250,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       sol.intensity = luz * 2.6;
       sol.color.set(0xfff1dc).lerp(new T.Color(0xffa060), por);
       const dx = Math.cos(a) * 0.6, dy = Math.max(0.08, alt), dz = 0.45;
-      sol.position.set(px + dx * 120, dy * 120, pz + dz * 120); sol.target.position.set(px, 0, pz); sol.target.updateMatrixWorld();
+      const cota=M.altura(px,pz);sol.position.set(px + dx * 120, cota+dy * 120, pz + dz * 120); sol.target.position.set(px, cota, pz); sol.target.updateMatrixWorld();
       solBola.position.set(px + Math.cos(a) * VISTA, Math.sin(a) * VISTA, pz + 0.3 * VISTA); solBola.visible = alt > -0.05;
       brilho.material.opacity = luz * (0.58 + por * 0.42);
       ceu.position.set(px, 0, pz); estrelas.position.set(px, 0, pz);
@@ -8279,7 +8367,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         luzesPoste.forEach((l, i) => {
           const p = perto[i] && perto[i][0];
           if (!p) { l.intensity = 0; return; }
-          l.position.set(p.x + Math.cos(p.ang) * 2, 7.5, p.z + Math.sin(p.ang) * 2); l.intensity = 160;
+          l.position.set(p.x + Math.cos(p.ang) * 2, M.altura(p.x,p.z)+7.5, p.z + Math.sin(p.ang) * 2); l.intensity = 160;
         });
       } else luzesPoste.forEach((l) => (l.intensity = 0));
       // marcador pulsa
@@ -8967,7 +9055,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       for(const [i,b] of lotes.entries()){
         if(i===1)b.terreno=true;
         const x=b.x-5.6*Math.sin(b.ang),z=b.z+5.6*Math.cos(b.ang);
-        portas.push({x,z,b,cidade,casa:true,chave:i<2?cidade.id+(i?"-Terreno":"-Casa"):null,nome:"Casa em "+cidade.nome});
+        portas.push({x,z,b,cidade,piso:m.altura(b.x,b.z),casa:true,chave:i<2?cidade.id+(i?"-Terreno":"-Casa"):null,nome:"Casa em "+cidade.nome});
       }
     }
     return portas;
@@ -9005,7 +9093,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       a.nome=empresa?Vida.negocios[tipo][0]:tipo==="proprio"?(a.chave.endsWith("-Casa")?"Minha casa":"Meu terreno"):"Casa em "+a.cidade.nome;
       if(tipo==="livre" && !a.b.terreno) continue;
       const g=a.grupo=new T.Group();scene.add(g);
-      g.position.set(a.b.x,0,a.b.z);g.rotation.y=-a.b.ang;
+      g.position.set(a.b.x,a.piso,a.b.z);g.rotation.y=-a.b.ang;
       a.cor=empresa?Vida.negocios[tipo][3]:"#136354";
       if(empresa){
         caixa(g,0,2.28,0,10,4.56,9.5,a.cor);
