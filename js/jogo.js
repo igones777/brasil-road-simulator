@@ -150,6 +150,17 @@
   let menuSave = null;
 
   async function iniciarJogo(partida, online) {
+    try {
+      await prepararPartida(partida, online);
+      return true;
+    } catch(e) {
+      rodando=false;
+      console.error(e);
+      falhaInicial(/webgl/i.test(e.message) ? "WebGL indisponível. Ative a aceleração gráfica do navegador e reinicie." : e);
+      return false;
+    }
+  }
+  async function prepararPartida(partida, online) {
     mostrar("carregando");
     await new Promise((r) => setTimeout(r, 30));
     olhar.yaw = olhar.pitch = 0;
@@ -198,7 +209,11 @@
   }
 
   // ---------- menu ----------
-  $("mContinuar").onclick = async () => { const s = menuSave || (await Salvar.ler()); if (s) iniciarJogo(Object.assign(novaPartida(s.perfil), s)); };
+  $("mContinuar").onclick = async () => { const s = menuSave || (await Salvar.ler()); if (s) {
+      const base=novaPartida(s.perfil);
+      for(const k of ["carro","stats","app","perfil","garagem"])base[k]=Object.assign(base[k],s[k]);
+      iniciarJogo({...base,...s,carro:base.carro,stats:base.stats,app:base.app,perfil:base.perfil,garagem:base.garagem});
+    } };
   for(const opcao of $("nVeiculo").options){
     const ficha=Fisica.CARROS[opcao.value];
     if(ficha && ficha.tipo!=="moto") opcao.textContent+=Cockpit.temMultimidia(ficha.modelo)?" · Multimídia":" · Rádio";
@@ -223,7 +238,7 @@
       Object.assign(partida.carro, { modelo: id, combustivel: Fisica.CARROS[id].tanque * 0.7, odometro: 0, dano: 0 });
       partida.garagem[id] = { combustivel: Fisica.CARROS[id].tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false, cor: $("nCor").value };
     }
-    iniciarJogo(partida).then(() => salvarJogo(true));
+    iniciarJogo(partida).then(ok => ok && salvarJogo(true));
   };
   $("mOnline").onclick = () => {
     $("oNome").value=menuSave?.perfil?.nome||cfg.op.nome||"Motorista";
@@ -1938,5 +1953,7 @@
       get garagem3d() { return garagem3d; }, get emGaragem() { return emGaragem; }, fecharGaragem, entrarESairGaragem, aplicarCorGaragem,
     };
   }
-  abrirMenu();
+  window.menuPronto=true;
+  document.getElementById("boot").style.display="none";
+  abrirMenu().catch(falhaInicial);
 })();
