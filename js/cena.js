@@ -613,6 +613,34 @@
       }
       linha(r, 0, 0.12, 6, 0, amarRua);
     }
+    // Uma malha compartilhada, com o perfil amostrado pelos dois eixos.
+    {
+      const faixa=texturaCanvas(256,512,g=>{
+        g.fillStyle="#23262a";g.fillRect(0,0,256,512);
+        g.fillStyle="#ffca19";
+        for(let y=-128;y<640;y+=80){
+          g.beginPath();g.moveTo(0,y);g.lineTo(128,y+60);g.lineTo(256,y);
+          g.lineTo(256,y+47);g.lineTo(128,y+107);g.lineTo(0,y+47);g.fill();
+        }
+        g.fillRect(0,0,10,512);g.fillRect(246,0,10,512);
+      });
+      const geo=new T.PlaneGeometry(3.7,2,12,1).rotateX(-PI/2);
+      const pos=geo.attributes.position;
+      for(let i=0;i<pos.count;i++)pos.setY(i,M.perfilLombada(pos.getX(i)));
+      geo.computeVertexNormals();
+      const material=new T.MeshLambertMaterial({map:faixa});
+      for(const cidade of M.cidades){
+        const lista=M.lombadas.filter(l=>l.via.cidade===cidade);
+        const inst=new T.InstancedMesh(geo,material,lista.length);
+        lista.forEach(({x,z,tx,tz,meia,via},i)=>{
+          const base=via.cortes ? .032 : via.u===via.a ? .068 : .053;
+          const dy=(M.altura(x+tx,z+tz)-M.altura(x-tx,z-tz))/2;
+          inst.setMatrixAt(i,new T.Matrix4().set(
+            tx,0,-tz*meia,x, dy,1,0,M.altura(x,z)+base, tz,0,tx*meia,z, 0,0,0,1));
+        });
+        inst.receiveShadow=true;mundo.add(inst);
+      }
+    }
     // Cantos arredondados nas extremidades e faixa de retenção no lado de quem chega.
     for (const r of M.ruas) {
       for (const p of [r.pts[0],r.pts.at(-1)]) {
@@ -1381,7 +1409,7 @@
       const rel = Math.max(-1.2, Math.min(1.2, normAng((pe.camAng !== undefined ? pe.camAng : pe.ang) - pe.ang)));
       P.cabeca.rotation.y = pe.cam === 1 ? 0 : -rel; P.cabeca.rotation.z = Math.max(-0.5, Math.min(0.5, olhar.pitch || 0));
       if (pe.caido) { g.rotation.z = -PI / 2; g.position.y = 0.15; }
-      const piso=M.altura(pe.x,pe.z);g.position.y+=piso;
+      const piso=M.altura(pe.x,pe.z)+M.relevoLombada(pe.x,pe.z);g.position.y+=piso;
       // câmeras
       const yaw = pe.camAng !== undefined ? pe.camAng : pe.ang - (olhar.yaw || 0), pit = olhar.pitch || 0;
       const fx = Math.cos(yaw), fz = Math.sin(yaw), y0 = pe.y || 0;
@@ -1612,7 +1640,11 @@
     // A inclinação é visual. A simulação continua no plano x,z.
     function assentar(o,c){
       const x=c.x,z=c.z,h=M.altura(x,z);
-      o.grupo.position.y+=h;
+      const e=(o.perfil?.eixo || Fisica.CARROS[c.modeloId||c.modelo]?.entreEixos || 2.6)/2;
+      const ex=Math.cos(c.ang||0)*e,ez=Math.sin(c.ang||0)*e;
+      const frente=M.relevoLombada(x+ex,z+ez),tras=M.relevoLombada(x-ex,z-ez);
+      o.grupo.position.y+=h+(frente+tras)/2;
+      o.grupo.rotation.z+=Math.atan((frente-tras)/(2*e));
       if(!h)return;
       const a=c.ang||0,dx=Math.cos(a)*1.5,dz=Math.sin(a)*1.5;
       o.grupo.rotation.z+=Math.atan((M.altura(x+dx,z+dz)-M.altura(x-dx,z-dz))/3);

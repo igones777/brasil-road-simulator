@@ -816,6 +816,54 @@
         return m.nivel(32+(Math.floor((u-32)*2)+1)/2);
       return m.altura(u,v);
     };
+    // Quebra-molas fora das esquinas. Não entram no colisor de obstáculos.
+    M.lombadas=[];
+    const setores=new Map(),chave=(x,z)=>Math.floor(x/32)*10000+Math.floor(z/32);
+    const acessos=M.muros.map(({b,lado})=>({
+      x:b.x+2.98*lado*Math.cos(b.ang)-7.94*Math.sin(b.ang),
+      z:b.z+2.98*lado*Math.sin(b.ang)+7.94*Math.cos(b.ang),folga:3.7
+    })).concat(Object.values(M.comercios).map(o=>({...o.box,folga:10})));
+    for(const r of M.ruas.concat(M.viasMorro)){
+      const {tx,tz,x0,z0,L,hw}=r;
+      const restricoes=[];
+      for(const p of acessos){
+        const x=p.x-x0,z=p.z-z0;
+        if(Math.abs(z*tx-x*tz)<hw+6)restricoes.push([x*tx+z*tz,p.folga]);
+      }
+      if(r.cortes){
+        for(const k of r.cortes)restricoes.push([k.s,k.hw+10]);
+      }else if(r.u===r.a)restricoes.push([36,10]);
+      else for(let i=26;i<=170;i+=36)restricoes.push([i-r.u,9]);
+      const n=Math.max(1,Math.round(L/135));
+      let anterior=-100;
+      for(let i=0;i<n;i++){
+        const alvo=L*(i+.5)/n;
+        let melhor=Infinity,s;
+        for(let d=12;d<=L-12;d+=.5){
+          if(d-anterior<65||Math.abs(d-alvo)>=melhor||restricoes.some(([a,b])=>Math.abs(d-a)<b))continue;
+          s=d;melhor=Math.abs(d-alvo);
+        }
+        if(s===undefined)continue;
+        anterior=s;
+        const x=x0+s*tx,z=z0+s*tz;
+        const l={x,z,tx,tz,s,via:r,meia:hw-.15};
+        M.lombadas.push(l);
+        for(const a of [-12,12])for(const b of [-12,12]){
+          const k=chave(x+a,z+b);
+          if(!setores.has(k))setores.set(k,new Set());
+          setores.get(k).add(l);
+        }
+      }
+    }
+    M.perfilLombada=d=>Math.abs(d)<1.85 ? .115*(1+Math.cos(PI*d/1.85))/2 : 0;
+    M.relevoLombada=(x,z)=>{
+      const lista=setores.get(chave(x,z));
+      if(lista)for(const l of lista){
+        const a=x-l.x,b=z-l.z,d=Math.abs(a*l.tx+b*l.tz);
+        if(d<1.85&&Math.abs(b*l.tx-a*l.tz)<=l.meia)return M.perfilLombada(d);
+      }
+      return 0;
+    };
     const estacionamentos=Object.values(M.comercios).filter(l=>l.vitrine);
     // ---------- pontos para saber onde o carro está ----------
     M.ondeEsta = function (x, z) {
