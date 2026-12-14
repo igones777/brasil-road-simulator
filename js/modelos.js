@@ -575,6 +575,41 @@
     }else if(p.cacamba&&p.novo){
       const n=id==="ram3500"?6:id==="raptor"?3:4;
       for(let j=1;j<n;j++)preto.push(caixaGeo(.025,(nariz-p.B)*.42,.026,x+.047,y-(nariz-p.B)*.15,W*.44*(j/n-.5)));
+    }    // Assinaturas frontais especificas dos modelos modernos.
+    if(["m2","m3","m4","m5"].includes(id)){
+      const abertura=id==="m2"?.205:id==="m3"?.19:id==="m4"?.17:.145;
+      for(const lado of [-1,1]){
+        const z=lado*(id==="m2"?.19:.17);
+        preto.push(caixaGeo(.065,abertura,.135,x+.075,y-.035,z));
+        metal.push(caixaGeo(.018,abertura+.025,.018,x+.112,y-.035,z-lado*.073),caixaGeo(.018,abertura+.025,.018,x+.112,y-.035,z+lado*.073));
+        const n=id==="m2"?5:id==="m3"?6:id==="m4"?5:4;
+        for(let j=0;j<n;j++)preto.push(caixaGeo(.012,abertura*.82,.009,x+.119,y-.035,z+(j-(n-1)/2)*.021));
+      }
+      preto.push(caixaGeo(.045,.075,.54,x+.065,p.B+.075,0));
+      for(const lado of [-1,1])cor.push(barra3([x-.35,capo+.035,lado*.12],[x-.04,nariz+.02,lado*.27],.018));
+    }else if(id==="civic_g10"){
+      preto.push(caixaGeo(.055,.105,.72,x+.065,y+.015,0),caixaGeo(.05,.075,.48,x+.065,p.B+.07,0));
+      metal.push(barra3([x+.105,y+.075,-.36],[x+.105,y+.075,.36],.018));
+      for(const lado of [-1,1])preto.push(caixaGeo(.045,.12,.075,x+.07,p.B+.13,lado*.39));
+    }else if(id==="corolla_cross"){
+      preto.push(caixaGeo(.06,.20,.70,x+.065,y-.015,0),caixaGeo(.05,.07,.73,x+.06,p.B+.06,0));
+      for(let j=0;j<7;j++)preto.push(caixaGeo(.014,.17,.012,x+.105,y-.015,(j-3)*.095));
+      metal.push(caixaGeo(.025,.035,.75,x+.09,p.B+.025,0));
+    }else if(id==="golf_gti"||id==="polo_gts"){
+      preto.push(caixaGeo(.055,.17,.68,x+.065,y-.005,0));
+      for(let j=0;j<3;j++)metal.push(caixaGeo(.014,.018,.64,x+.105,y-.06+j*.06,0));
+      cor.push(caixaGeo(.018,.018,.65,x+.115,y+.035,0));
+      preto.push(caixaGeo(.04,.055,.54,x+.06,p.B+.055,0));
+    }else if(id==="ram3500"){
+      preto.push(caixaGeo(.065,.29,.67,x+.075,y-.005,0));
+      for(let j=0;j<5;j++)metal.push(caixaGeo(.018,.025,.64,x+.115,y-.12+j*.06,0));
+    }else if(id==="raptor"){
+      preto.push(caixaGeo(.07,.23,.68,x+.08,y-.015,0));
+      for(let j=0;j<3;j++)metal.push(caixaGeo(.025,.035,.62,x+.12,y-.075+j*.075,0));
+      for(let j=0;j<5;j++)metal.push(caixaGeo(.026,.12,.025,x+.13,y+.01,(j-2)*.13));
+    }else if(id==="amarokv6"){
+      preto.push(caixaGeo(.055,.19,.62,x+.07,y-.01,0));
+      for(let j=0;j<3;j++)metal.push(caixaGeo(.018,.025,.58,x+.105,y-.065+j*.065,0));
     }
   }
   const arosPorTipo=new Map();
@@ -1247,7 +1282,10 @@
     PERFIS_MOTO[id]={...base,L:f.comp,W:f.larg,eixo:f.entreEixos,r:f.raioRoda,teto:f.altura,
       lrF:id==="sahara300"? .093:.121,lrT:id==="sahara300"? .126:.18};
   }
-  // barra 3D entre dois pontos [x,y,z] (larg = espessura "de frente", alt = largura lateral)
+  // Geometria-base refinada por modelo: cada moto tem ergonomia e silhueta próprias.
+  Object.assign(PERFIS_MOTO.sahara300,{xh:.57,yh:1.12,gb:[.42,1.27,.39],xs:-.27,ys:.96,peg:[-.08,.43],xFarol:.78,yFarol:1.08,xLant:-1.01,yLant:1.0});
+  Object.assign(PERFIS_MOTO.mt07,{xh:.52,yh:.94,gb:[.48,.99,.34],xs:-.18,ys:.84,peg:[-.25,.45],xFarol:.82,yFarol:.94,xLant:-.94,yLant:.92});
+  Object.assign(PERFIS_MOTO.r1300gs,{xh:.59,yh:1.17,gb:[.43,1.32,.42],xs:-.29,ys:1.0,peg:[-.1,.46],xFarol:.79,yFarol:1.13,xLant:-1.02,yLant:1.0});  // barra 3D entre dois pontos [x,y,z] (larg = espessura "de frente", alt = largura lateral)
   function barra3(a, b, larg, alt) {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz) || 0.001;
     const g = new T.BoxGeometry(larg, alt === undefined ? larg : alt, len);
@@ -1333,7 +1371,43 @@
       C.escuro.push(caixaGeo(.052,.042,.31,p.xLant+.04,p.yLant-.08,0));
       C.metal.push(barra3([-.19,.55,0],[xr-.04,p.r+.36,0],.035));
     }
-    // ---- quadro, motor, balança, escapamento ----
+    // Detalhes exclusivos das motos atuais, evitando a mesma silhueta genérica.
+    if(modelo==="r1300gs"){
+      // BMW GS: boxer exposto, tanque largo, bolha alta e proteção de viagem.
+      for(const lado of [-1,1]){
+        C.metal.push(cilindro(.115,.115,.19,.08,.59,lado*.34,0,PI/2,16));
+        C.escuro.push(caixaGeo(.16,.12,.12,.08,.59,lado*.43));
+        C.metal.push(barra3([.35,.62,lado*.28],[-.2,.42,lado*.38],.035));
+        C.escuro.push(barra3([.45,.78,lado*.18],[.18,.48,lado*.31],.035));
+        C.pintura.push(perfilExtrudado([[.48,.91],[.24,1.03],[-.02,.96],[-.16,.77],[.12,.72]],.11,lado*.22));
+      }
+      F.pintura.push(fx(perfilExtrudado([[.62,1.02],[.58,1.43],[.43,1.49],[.31,1.06]],.36)));
+      F.escuro.push(fx(caixaGeo(.035,.12,.24,.56,1.16,0)));
+      C.escuro.push(caixaGeo(.42,.27,.18,-.78,.83,.29),caixaGeo(.42,.27,.18,-.78,.83,-.29));
+      C.metal.push(barra3([.32,.56,.28],[-.48,.42,.3],.035),barra3([.32,.56,-.28],[-.48,.42,-.3],.035));
+    }else if(modelo==="sahara300"){
+      // Sahara: bico de rally, bolha estreita, tanque alto e protetor de cárter.
+      C.pintura.push(perfilExtrudado([[.42,1.02],[.17,1.13],[-.12,1.04],[-.26,.83],[.12,.78]],.27));
+      F.pintura.push(fx(perfilExtrudado([[.72,1.02],[.78,1.39],[.59,1.49],[.43,1.12]],.25)));
+      F.escuro.push(fx(caixaGeo(.025,.13,.2,.68,1.19,0)));
+      C.metal.push(caixaGeo(.32,.035,.34,-.02,.29,0));
+      for(const lado of [-1,1]){
+        C.escuro.push(barra3([.25,.47,lado*.17],[-.36,.34,lado*.2],.04));
+        F.escuro.push(fx(barra3([.35,1.21,lado*.31],[.53,1.16,lado*.39],.025)));
+      }
+    }else if(modelo==="mt07"){
+      // MT-07: naked bike, tanque musculoso, radiador e farol duplo agressivo.
+      C.pintura.push(perfilExtrudado([[.42,.99],[.22,1.08],[-.12,.98],[-.29,.78],[.05,.73],[.34,.82]],.32));
+      C.escuro.push(caixaGeo(.24,.27,.34,.28,.65,0));
+      C.metal.push(caixaGeo(.035,.23,.32,.36,.66,0));
+      for(const lado of [-1,1]){
+        C.escuro.push(barra3([.28,.7,lado*.18],[.08,.44,lado*.19],.03));
+        F.farol.push(fx(elipse(.045,.07,.075,.78,.97,lado*.095)));
+        F.escuro.push(fx(caixaGeo(.025,.16,.025,.79,.97,lado*.19)));
+      }
+      C.metal.push(cilindro(.075,.055,.48,-.35,.42,.17,PI/2-.18));
+      C.escuro.push(caixaGeo(.22,.035,.22,-.92,.98,0));
+    }    // ---- quadro, motor, balança, escapamento ----
     const piv = [-0.18, 0.5];                                    // eixo da balança
     for (const z of [0.1, -0.1]) {
       C.metal.push(barra3([p.xh - 0.04, p.yh - 0.02, z * 0.6], [piv[0] + 0.05, p.ys - 0.05, z], 0.05));
