@@ -221,19 +221,21 @@
   function texFachada(variante, noite) {
     const chave = "fachada" + variante + (noite ? "n" : "d");
     if (TX[chave]) return TX[chave];
-    const cores = ["#c9b79c", "#8e9aa6", "#b5643f", "#d8d3c8", "#6b7d8c"];
+    const cores = ["#c9b79c", "#8e9aa6", "#b5643f", "#d8d3c8", "#6b7d8c", "#36566c"];
     const par = { map: null, emissiveMap: null };
     const desenhar = (emissivo) => (g, w, h) => {
       g.fillStyle = emissivo ? "#000" : cores[variante % cores.length];
       g.fillRect(0, 0, w, h);
       if (!emissivo) ruido(g, w, h, cores[variante % cores.length], 20, 1500);
-      for (let y = 0; y < 4; y++) {
-        for (let x = 0; x < 4; x++) {
+      const colunas = variante === 5 ? 7 : 4, andares = variante === 5 ? 9 : 4;
+      for (let y = 0; y < andares; y++) {
+        for (let x = 0; x < colunas; x++) {
           const acesa = noite && Math.random() < 0.45;
           if (emissivo) g.fillStyle = acesa ? (Math.random() < 0.5 ? "#ffd98a" : "#fff1c9") : "#000";
-          else g.fillStyle = noite ? "#1b2333" : "#5f7f9e";
-          g.fillRect(x * 64 + 14, y * 64 + 12, 36, 40);
-          if (!emissivo) { g.fillStyle = "rgba(255,255,255,0.25)"; g.fillRect(x * 64 + 14, y * 64 + 12, 36, 6); }
+          else g.fillStyle = variante === 5 ? (noite ? "#142c3d" : "#80b8cf") : noite ? "#1b2333" : "#5f7f9e";
+          const cw = 256 / colunas, ch = 256 / andares, pad = variante === 5 ? 5 : 14;
+          g.fillRect(x * cw + pad, y * ch + 5, cw - pad * 2, ch - 10);
+          if (!emissivo) { g.fillStyle = variante === 5 ? "rgba(220,245,255,0.34)" : "rgba(255,255,255,0.25)"; g.fillRect(x * cw + pad, y * ch + 5, cw - pad * 2, 3); }
         }
       }
     };

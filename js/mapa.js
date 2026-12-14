@@ -586,7 +586,7 @@
 
     // ---------- prédios das cidades ----------
     for (const c of M.cidades) {
-      const alturaMax = c.porte === 3 ? 42 : c.porte === 2 ? 18 : 10;
+      const alturaMax = c.porte === 3 ? 88 : c.porte === 2 ? 28 : 14;
       const passo = 26;
       for (let r = R_ROT + 22; r < c.urbano * 0.9; r += passo) {
         const n = Math.floor((2 * PI * r) / passo);
@@ -598,11 +598,12 @@
           const raio = Math.hypot(comp, larg) / 2;
           if (M.folgaEstrada(x, z) < raio + 6 || !livre(x, z, raio + 2)) continue;
           const perto = 1 - r / c.urbano;
-          const alt = 4 + rand() * 3 + (rand() < perto ? rand() * alturaMax * perto : 0);
+          const chanceTorre = c.id === "ca" ? perto * 0.9 : perto * 0.62;
+          const alt = 4 + rand() * 3 + (rand() < chanceTorre ? rand() * alturaMax * perto : 0);
           // vira de frente para a estrada mais próxima
           const l = M.localizar(x, z, 2);
           const ang = l ? Math.atan2(l.p.tz, l.p.tx) : a;
-          M.predios.push(caixa({ tipo: "predio", x, z, ang, comp, larg, alt, variante: Math.floor(rand() * 5), cidade: c.id }));
+          M.predios.push(caixa({ tipo: "predio", x, z, ang, comp, larg, alt, variante: alt > 32 ? 5 : Math.floor(rand() * 5), cidade: c.id }));
           reservar(x, z, raio * 0.6);
         }
       }

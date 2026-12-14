@@ -1164,6 +1164,46 @@
       for (const im of [tr, cp]) { im.castShadow = alta; im.computeBoundingSphere && im.computeBoundingSphere(); mundo.add(im); }
     }
 
+    // ---------- palmeiras urbanas (avenidas e calçadas) ----------
+    // Vegetação ornamental inspirada em cidades do interior paulista; apenas visual,
+    // instanciada para manter o custo baixo e sem alterar colisões ou rotas.
+    {
+      const locais=[], porCidade=new Map();
+      for(const r of M.ruas){
+        if(r.L<95)continue;
+        const idCidade=r.cidade.id; if((porCidade.get(idCidade)||0)>=7)continue;
+        for(let s=38;s<r.L-30;s+=68){
+          if(r.cortes?.some(k=>Math.abs(k.s-s)<16))continue;
+          const lado=(Math.floor(s/68)+r.cidade.porte)%2?1:-1;
+          const off=(r.hw+1.75)*lado;
+          const x=r.x0+r.tx*s+r.nx*off,z=r.z0+r.tz*s+r.nz*off;
+          if(M.postes.some(p=>(p.x-x)**2+(p.z-z)**2<36))continue;
+          if(M.empresas.some(e=>Math.hypot(e.x-x,e.z-z)<18))continue;
+          if(M.casas?.some(c=>Math.hypot(c.x-x,c.z-z)<12))continue;
+          if(locais.some(p=>(p.x-x)**2+(p.z-z)**2<42*42))continue;
+          locais.push({x,z});
+          if(locais.length>=42)break;
+        }
+        if(locais.length>=42)break;
+      }
+      if(locais.length){
+        const tronco=new T.InstancedMesh(new T.CylinderGeometry(.2,.34,6.4,7),new T.MeshStandardMaterial({color:0x765137,roughness:1}),locais.length);
+        const folhasGeo=new T.CylinderGeometry(.035,.17,4.4,5);
+        const folhas=new T.InstancedMesh(folhasGeo,new T.MeshStandardMaterial({color:0x287447,roughness:.92,side:T.DoubleSide}),locais.length*7);
+        const d=new T.Object3D();
+        locais.forEach((p,i)=>{
+          d.position.set(p.x,3.2,p.z);d.rotation.set(0,0,0);d.scale.set(1,1,1);d.updateMatrix();tronco.setMatrixAt(i,d.matrix);
+          for(let k=0;k<7;k++){
+            const a=k*Math.PI*2/7+(i%3)*.2;
+            d.position.set(p.x+Math.cos(a)*.65,5.65-Math.sin(k*1.7)*.18,p.z+Math.sin(a)*.65);
+            d.rotation.set(Math.cos(a)*.18, -a, Math.sin(a)*1.12);
+            d.scale.set(1,1,1);d.updateMatrix();folhas.setMatrixAt(i*7+k,d.matrix);
+          }
+        });
+        tronco.castShadow=folhas.castShadow=alta;tronco.receiveShadow=folhas.receiveShadow=true;
+        mundo.add(tronco,folhas);
+      }
+    }
     // ---------- postes de luz ----------
     const postesGeo = [], lampadasGeo = [],cabos=[];
     let anterior;
