@@ -886,6 +886,28 @@
       }
       return 0;
     };
+    // Distribuição estável entre clientes, sem consumir a sequência do mapa.
+    M.buracos=[];M.remendos=[];
+    const falhas=new Map();
+    for(const [i,r] of M.ruas.entries()){
+      for(let s=26+i%17;s<r.L-16;s+=r.cidade.id==="an"?31:151){
+        if(r.cortes.some(k=>Math.abs(s-k.s)<k.hw+7)||M.lombadas.some(l=>l.via===r&&Math.abs(s-l.s)<8))continue;
+        const n=(s*37+i*23)|0,lado=n%2?1:-1;
+        const lat=lado*(r.hw*.5+(n%3-1)*.72),x=r.x0+s*r.tx+lat*r.nx,z=r.z0+s*r.tz+lat*r.nz;
+        const p={x,z,ang:Math.atan2(r.tz,r.tx),r:.43+n%6*.07,cidade:r.cidade.id};
+        if(n%4===1){M.remendos.push(p);continue;}
+        M.buracos.push(p);
+        for(const a of [-3,3])for(const b of [-3,3]){
+          const k=chave(x+a,z+b);
+          if(!falhas.has(k))falhas.set(k,new Set());
+          falhas.get(k).add(p);
+        }
+      }
+    }
+    M.buracoEm=(x,z)=>{
+      const lista=falhas.get(chave(x,z));
+      if(lista)for(const p of lista)if((p.x-x)**2+(p.z-z)**2<p.r*p.r)return p;
+    };
     const estacionamentos=Object.values(M.comercios).filter(l=>l.vitrine);
     // ---------- pontos para saber onde o carro está ----------
     M.ondeEsta = function (x, z) {

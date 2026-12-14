@@ -1178,6 +1178,28 @@
       costasPare.push(new T.CircleGeometry(0.63,8,PI/8).rotateY(PI/2-p.ang).translate(p.x+0.025*Math.cos(p.ang),2.18,p.z+0.025*Math.sin(p.ang)));
       hastes.push(new T.CylinderGeometry(0.045,0.045,1.7,6).translate(p.x,0.85,p.z));
     }
+    // Placas de logradouro nos postes de PARE, com um único atlas.
+    {
+      const faces=[],nomes=[...new Set(M.pares.map(p=>p.rua.nome))];
+      const atlas=texturaCanvas(1024,1024,g=>{
+        nomes.forEach((nome,i)=>{
+          const x=i%4*256,y=Math.floor(i/4)*64;
+          g.fillStyle="#184380";g.fillRect(x,y,256,64);
+          g.strokeStyle="#e5f2ff";g.lineWidth=2;g.strokeRect(x+4,y+4,248,56);
+          g.font="bold 24px Arial";g.textAlign="center";g.fillStyle="white";g.fillText(nome,x+128,y+40,233);
+        });
+      });
+      for(const p of M.pares){
+        const i=nomes.indexOf(p.rua.nome);
+        if(i>=64)continue;
+        const placa=new T.PlaneGeometry(1.55,.39);
+        const uv=placa.attributes.uv;
+        for(let j=0;j<uv.count;j++)uv.setXY(j,(i%4+uv.getX(j))/4,1-(Math.floor(i/4)+1-uv.getY(j))/16);
+        faces.push(placa.rotateY(-PI/2-p.ang).translate(p.x,3.09,p.z));
+        hastes.push(new T.CylinderGeometry(.035,.035,.5,5).translate(p.x,2.85,p.z));
+      }
+      malha(faces,new T.MeshLambertMaterial({map:atlas}));
+    }
     malha(facesPare,new T.MeshStandardMaterial({map:pareTex,emissiveMap:pareTex,emissive:0xffffff,emissiveIntensity:0.22}));
     malha(costasPare,mat("metal"));
     for (const p of M.placas) {
@@ -1226,6 +1248,68 @@
     }
     malha(hastes, mat("metal"), true);
 
+    // Pintura das bordas quebradas, remendos e tampas de inspeção.
+    function pavimento(lista,tipo){
+      const mapa=texturaCanvas(128,128,g=>{
+        if(tipo==="tampa"){
+          g.fillStyle="#444747";g.beginPath();g.arc(64,64,62,0,2*PI);g.fill();
+          g.strokeStyle="#939086";g.lineWidth=5;
+          for(const r of [43,58]){g.beginPath();g.arc(64,64,r,0,2*PI);g.stroke();}
+          for(let x=39;x<=90;x+=12)g.fillRect(x,36,5,56);
+          g.fillStyle="#aaa";g.font="bold 18px Arial";g.fillText("ÁGUA",38,70);
+        }else if(tipo==="remendo"){
+          g.fillStyle="#2b2c2e";g.fillRect(0,0,128,128);g.strokeStyle="#161819";g.lineWidth=6;g.strokeRect(0,0,128,128);
+        }else{
+          for(const [r,c] of [[54,"#777064"],[47,"#473e36"],[38,"#171719"]]){
+            g.fillStyle=c;g.beginPath();
+            for(let j=0;j<27;j++){
+              const a=2*PI*j/27,d=r*(.95+.17*Math.sin(j*7.9));
+              g.lineTo(64+d*Math.cos(a),64+d*Math.sin(a));
+            }g.closePath();g.fill();
+          }
+        }
+      });
+      const material=new T.MeshStandardMaterial({map:mapa,alphaTest:.4,roughness:.86});
+      const inst=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-PI/2),material,lista.length);
+      lista.forEach((p,i)=>{
+        const a=p.ang+(tipo==="buraco"?i*.71:0),d=p.r*2;
+        inst.setMatrixAt(i,new T.Matrix4().makeRotationY(-a).scale(new T.Vector3(d,1,d*(tipo==="remendo" ? .62:1))).setPosition(p.x,.046,p.z));
+      });
+      mundo.add(inst);return material;
+    }
+    const asfaltoQuebrado=pavimento(M.buracos,"buraco");
+    pavimento(M.remendos,"remendo");
+    pavimento(M.ruas.map(r=>({x:r.x0+r.tx*16+r.nx*(r.hw-.72),z:r.z0+r.tz*16+r.nz*(r.hw-.72),ang:0,r:.34})),"tampa");
+    const pocas=new T.MeshStandardMaterial({color:0x7594a4,roughness:.09,metalness:.18,transparent:true,depthWrite:false});
+    const laminas=new T.InstancedMesh(new T.CircleGeometry(1,12).rotateX(-PI/2),pocas,M.buracos.length);
+    M.buracos.forEach(({x,z,r,ang},i)=>{
+      laminas.setMatrixAt(i,new T.Matrix4().makeRotationY(-ang).scale(new T.Vector3(.61*r,1,.46*r)).setPosition(x,.052,z));
+    });
+    mundo.add(laminas);
+    const nuvem=new T.Color(0x748692),gotasGeo=new T.BufferGeometry();
+    const gotas=new Float32Array((q==="baixo"?320:850)*6);
+    for(let i=0;i<gotas.length;i+=6){
+      gotas[i]=Math.random()*46-23;gotas[i+1]=Math.random()*20;gotas[i+2]=Math.random()*46-23;
+      gotas[i+3]=gotas[i]+.08;gotas[i+4]=gotas[i+1]-.48;gotas[i+5]=gotas[i+2];
+    }
+    gotasGeo.setAttribute("position",new T.BufferAttribute(gotas,3));
+    const chuva3d=new T.LineSegments(gotasGeo,new T.LineBasicMaterial({color:0xc6e5fa,transparent:true,depthWrite:false}));
+    chuva3d.frustumCulled=false;scene.add(chuva3d);
+    function tempoAtmosferico(p,chuva,dt){
+      laminas.visible=chuva3d.visible=chuva>.01;pocas.opacity=.62*chuva;
+      scene.fog.far=VISTA*(1-.5*chuva);scene.fog.near=VISTA*(.35-.27*chuva);
+      mAsfalto.roughness=.95-.76*chuva;mAsfalto.color.setScalar(1-.49*chuva);
+      asfaltoQuebrado.roughness=.86-.8*chuva;
+      if(!chuva3d.visible)return;
+      scene.fog.color.lerp(nuvem,chuva*.42);ceuMat.color.copy(scene.fog.color);
+      sol.intensity*=1-.64*chuva;brilho.material.opacity*=1-chuva;solBola.visible=solBola.visible&&chuva<.65;
+      chuva3d.material.opacity=.46*chuva;
+      chuva3d.position.set(p.x,M.altura(p.x,p.z)-3,p.z);
+      for(let i=1;i<gotas.length;i+=6){
+        gotas[i]=(gotas[i]+20-dt*18)%20;gotas[i+3]=gotas[i]-.48;
+      }
+      gotasGeo.attributes.position.needsUpdate=true;
+    }
     // Assenta o cenário estático uma vez. A altura dos objetos móveis é lida no mesmo perfil.
     mundo.updateMatrixWorld(true);
     const vertice=new T.Vector3(),inversa=new T.Matrix4(),matriz=new T.Matrix4();
@@ -1313,7 +1397,7 @@
     function descartarKit(o){
       if(!o.kit)return;
       o.kit.led.dispose();
-      for(const g of [o.kit.som,o.kit.neon])for(const m of g.children)if(m.geometry.type==="BoxGeometry")m.geometry.dispose();
+      for(const g of [o.kit.som,o.kit.neon])for(const m of g.children)if(m.geometry?.type==="BoxGeometry")m.geometry.dispose();
     }
     function removerRemoto(o){
       descartarKit(o);
@@ -1326,7 +1410,30 @@
     // Materiais por veículo, geometrias compartilhadas entre as oficinas e o online.
     const aroGeo=new T.TorusGeometry(1,.055,6,28), discoGeo=new T.CircleGeometry(1,24);
     const gabinete=mat("escuro"),cone=mat("borracha");
+    const tubo=new T.CylinderGeometry(1,1,1,14,1,true).rotateZ(PI/2);
+    const boca=new T.RingGeometry(.72,1,16).rotateY(-PI/2);
+    const fundoEscape=new T.CircleGeometry(.76,16).rotateY(-PI/2);
+    const metais=[0,0xe0e7f0,0x50545c,0x598eff,0xf0b864].map(color=>new T.MeshStandardMaterial({color,metalness:.45,roughness:.28,side:T.DoubleSide}));
+    function ponteiras(o,id){
+      if(o.escapeId===id)return;
+      o.escapeId=id;
+      if(o.saida)o.grupo.remove(o.saida);
+      if(!metais[id]||!id)return;
+      const p=o.perfil,n=[0,1,2,1,4][id],m=o.moto;
+      const g=o.saida=new T.Group();o.grupo.add(g);
+      for(let i=0;i<n;i++){
+        const r=(id===3 ? .103:.078)*(m ? .72:1);
+        const z=(i<n/2?1:-1)*((m ? .21:p.W*.36)-(n===4?i%2*r*2.2:0));
+        const a=new T.Group();a.position.set(m?-p.eixo*.53:-p.L/2-.12,m ? .42:p.carga ? .54:.265,z);
+        if(m)a.rotation.z=-.32;
+        for(const [geo,x,mat] of [[tubo,.23,metais[id]],[boca,0,metais[id]],[fundoEscape,.008,cone]]){
+          const b=new T.Mesh(geo,mat);b.position.x=x;b.scale.set(.46,r,r);a.add(b);
+        }
+        g.add(a);
+      }
+    }
     function visual(o,op={},pulso=0){
+      ponteiras(o,op.escape||0);
       const p=o.perfil;
       o.mats.farol.emissive.set(op.farol||"#fff4e0");
       if(o===jogador)farol.color.set(op.farol||"#fff4e0");
@@ -1361,6 +1468,11 @@
             obj.scale.setScalar(diam*tam);som.add(obj);
             if(tam===.16)falantes.push(obj);
           }
+        }
+        if(p.cacamba){
+          som.position.set(p.xVT-.34,p.mala+.42,0);
+          const linha=som.clone();linha.position.set(0,diam*1.32,0);som.add(linha);
+          for(const parte of linha.children)if(parte.geometry===discoGeo&&parte.material===led)falantes.push(parte);
         }
         o.kit={led,neon,som,rodas,falantes};
       }
@@ -1400,7 +1512,7 @@
         if(o.rotulo)o.rotulo.visible=!m.aPe;
         if(o.piloto)o.piloto.visible=!m.aPe;
         o.grupo.position.set(m.x, 0, m.z);
-        if(prefixo==="r"){suspensao(o,m.baixo);visual(o,m.custom,m.pulso);}
+        if(prefixo==="r"){suspensao(o,m.baixo);visual(o,m.custom,m.fm?pulsoFM:0);}
         o.grupo.rotation.set(0,-m.ang,0,"YZX");
         if(o.engate)o.engate.rotation.y=-(m.dobra||0);
         o.rodas.forEach((r) => (r.rotation.z = -(m.andou || 0) / 0.33));
@@ -1701,6 +1813,7 @@
     }
 
     // ---------- atualizar tudo ----------
+    let pulsoFM=0;
     let tremor = 0, iniciouFora = false, cinemaPonto = null;
     const alvo = new T.Vector3(), tmpV = new T.Vector3();
     // A inclinação é visual. A simulação continua no plano x,z.
@@ -1709,7 +1822,12 @@
       const e=(o.perfil?.eixo || Fisica.CARROS[c.modeloId||c.modelo]?.entreEixos || 2.6)/2;
       const ex=Math.cos(c.ang||0)*e,ez=Math.sin(c.ang||0)*e;
       const frente=M.relevoLombada(x+ex,z+ez),tras=M.relevoLombada(x-ex,z-ez);
-      o.grupo.position.y+=h+(frente+tras)/2;
+      const largura=o.moto?0:(o.perfil?.W||1.7)*.39;
+      const lx=-Math.sin(c.ang||0)*largura,lz=Math.cos(c.ang||0)*largura;
+      const queda=(a,b)=>M.buracoEm(a+lx,b+lz)||M.buracoEm(a-lx,b-lz)? .065:0;
+      const qf=queda(x+ex,z+ez),qt=queda(x-ex,z-ez);
+      o.grupo.position.y+=h+(frente+tras-qf-qt)/2;
+      o.grupo.rotation.z+=Math.atan((qt-qf)/(2*e));
       o.grupo.rotation.z+=Math.atan((frente-tras)/(2*e));
       if(!h)return;
       const a=c.ang||0,dx=Math.cos(a)*1.5,dz=Math.sin(a)*1.5;
@@ -1717,6 +1835,7 @@
       o.grupo.rotation.x-=Math.atan((M.altura(x-dz,z+dx)-M.altura(x+dz,z-dx))/3);
     }
     function atualizar(estado) {
+      pulsoFM=estado.pulso||0;
       for(const o of manchas){
         const t=o.ate-relogioCena;
         o.visible=t>0;o.material.opacity=Math.min(.9,Math.max(0,t/2));
@@ -1725,6 +1844,7 @@
       const { carro: c, dt, hora, modo, olhar, pisca, trafego, remotos, tempoSemaforo } = estado;
       const S = Fisica.ficha(c);
       ceuPelaHora(hora, c.x, c.z);
+      tempoAtmosferico(estado.ape||c,estado.chuva||0,dt||0);
       atualizarCacos(dt || 0);
       for (const h of moinhos) h.rotation.z += (dt || 0) * 0.6;
       const tPisca = performance.now() / 1000;

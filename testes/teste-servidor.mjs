@@ -15,9 +15,10 @@ ok((await fetch("http://localhost:8095/js/fisica.js")).status === 200, "entrega 
 const cliente = (nome) => new Promise((r) => { const ws = new WebSocket("ws://localhost:8095/ws"); const recebidas = []; ws.onmessage = (e) => recebidas.push(JSON.parse(e.data)); ws.onopen = () => { ws.send(JSON.stringify({ t: "oi", id: nome.toLowerCase(), nome, cor: "#ff0000" })); r({ ws, recebidas }); }; });
 const a = await cliente("Ana"), b = await cliente("Beto");
 await espera(300);
-a.ws.send(JSON.stringify({ t: "estado", nome: "Ana", cor: "#ff0000", modelo: "cupe", x: 10, z: 20, ang: 1, v: 5, seta: 1 }));
+a.ws.send(JSON.stringify({ t: "estado", nome: "Ana", cor: "#ff0000", modelo: "cupe", custom:{som:true,escape:3},fm:true,cortando:true,x: 10, z: 20, ang: 1, v: 5, seta: 1 }));
 await espera(300);
 const recebida = b.recebidas.find((m) => m.t === "estado");
+ok(recebida?.fm && recebida.cortando && recebida.custom?.escape===3 && recebida.custom.som,"Escapamento, paredão e corte de giro sincronizados");
 ok(recebida && recebida.x === 10 && recebida.nome === "Ana" && recebida.id === "ana", "Beto recebe a posição da Ana");
 ok(recebida?.modelo === "cupe","Modelo do motorista sincronizado");
 b.ws.send(JSON.stringify({t:"estado",nome:"Beto",modelo:"hatch",x:3,z:7,aPe:true,carona:"ana"}));

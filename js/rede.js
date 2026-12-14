@@ -105,10 +105,15 @@
         if (!r) { r = { id: msg.id, amostras: [] }; remotos.set(msg.id, r); }
         r.nome = String(msg.nome || "Motorista").slice(0, 16);
         r.cor = /^#[0-9a-f]{6}$/i.test(msg.cor) ? msg.cor : "#888888";
-        if(r.modelo!==msg.modelo){r.amostras.length=0;r.visual=null;}
+        if(r.modelo!==msg.modelo||r.carona!==(msg.carona||"")||r.aPe!==!!msg.aPe){r.amostras.length=0;r.visual=null;}
         r.modelo = typeof Fisica !== "undefined" && Object.hasOwn(Fisica.CARROS,msg.modelo) ? msg.modelo : "hatch";
+        r.fm=!!msg.fm;r.cortando=!!msg.cortando;
         r.px=msg.px;r.pz=msg.pz;r.custom=msg.custom;r.baixo=!!msg.baixo;r.aPe=!!msg.aPe; r.carona=msg.carona || "";
         const instante=performance.now(),ultima=r.amostras.at(-1);
+        if(ultima){
+          const intervalo=instante-ultima.t;
+          if(intervalo<160)r.jitter=(r.jitter||0)*.87+.13*Math.abs(intervalo-50);
+        }
         if(ultima && (instante-ultima.t>600 || Math.hypot(ultima.x-msg.x,ultima.z-msg.z)>35)){
           r.amostras.length=0;r.visual=null;
         }
@@ -142,28 +147,34 @@
       } catch (e) { status = "erro"; erro = "Endereço inválido: " + endereco; setTimeout(avisar, 0); }
     }
 
-    let anterior="";
+    let anterior="",ultimoParado=0,estadoParado="";
     function enviar(c, perfil2) {
       const agora = performance.now();
-      const chave=[c.modeloId,perfil2.aPe,perfil2.carona].join("/");
+      const chave=[c.modeloId,perfil2.aPe,perfil2.carona,c.cortando,perfil2.fm].join("/");
       if(chave===anterior && agora-ultimoEnvio<48)return;
       if(ws && ws.bufferedAmount>8192)return;
       anterior=chave;
       ultimoEnvio = agora;
-      const msg = { t: "estado", custom:perfil2.custom,baixo:perfil2.baixo,policia:perfil2.policia, id: meuId, nome: perfil2.nome, cor: perfil2.cor, modelo: c.modeloId, px:perfil2.px,pz:perfil2.pz,aPe:perfil2.aPe, carona:perfil2.carona, x: +c.x.toFixed(2), z: +c.z.toFixed(2), ang: +c.ang.toFixed(3), dobra:c.dobra, v: +c.v.toFixed(2), direcao: +c.direcao.toFixed(3), freando: c.freando, seta: c.luzes.seta, alerta: c.luzes.alerta, farol: c.luzes.farol > 0 };
+      const msg = { t: "estado", fm:perfil2.fm,cortando:!!c.cortando, custom:perfil2.custom,baixo:perfil2.baixo,policia:perfil2.policia, id: meuId, nome: perfil2.nome, cor: perfil2.cor, modelo: c.modeloId, px:perfil2.px,pz:perfil2.pz,aPe:perfil2.aPe, carona:perfil2.carona, x: +c.x.toFixed(2), z: +c.z.toFixed(2), ang: +c.ang.toFixed(3), dobra:c.dobra, v: +c.v.toFixed(2), direcao: +c.direcao.toFixed(3), freando: c.freando, seta: c.luzes.seta, alerta: c.luzes.alerta, farol: c.luzes.farol > 0 };
       if(legado && msg.aPe){
         const prefixo="pe_"+(msg.carona||"0")+"_";
         msg.modelo=prefixo+(prefixo.length+msg.modelo.length<=24?msg.modelo:"hatch");
       }
+      const pacote=JSON.stringify(msg);
+      if(!msg.aPe&&Math.abs(msg.v)<.01&&!msg.policia?.length){
+        if(pacote===estadoParado&&agora-ultimoParado<220)return;
+        ultimoParado=agora;estadoParado=pacote;
+      }else estadoParado="";
       if (canal) canal.postMessage(msg);
-      else if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+      else if (ws && ws.readyState === 1) ws.send(pacote);
     }
 
-    // lista para desenhar: posição interpolada ~85 ms atrás
+    // lista para desenhar: atraso adaptado à variação entre pacotes
     function lista() {
-      const agora = performance.now(), alvo = agora - 85, r = [];
+      const agora = performance.now(), r = [];
       for (const [id, o] of remotos) {
         if (agora - o.visto > 10000) { remotos.delete(id); continue; }
+        const alvo=agora-Math.min(112,54+1.6*(o.jitter||0));
         const a = o.amostras;
         let p = alvo<a[0].t?a[0]:a[a.length-1];
         // Compensa uma lacuna curta sem deixar o carro seguir sozinho.
@@ -183,13 +194,13 @@
         o.ultimoQuadro=agora;
         const q=o.visual;
         if(q && Math.hypot(q.x-p.x,q.z-p.z)<9){
-          const k=1-Math.exp(-dt*31),da=p.ang-q.ang;
+          const k=1-Math.exp(-dt*42),da=p.ang-q.ang;
           p={...p,x:q.x+(p.x-q.x)*k,z:q.z+(p.z-q.z)*k,ang:q.ang+Math.atan2(Math.sin(da),Math.cos(da))*k};
         }
         o.visual=p;
         o.andou=(o.andou||0)+Math.abs(p.v)*dt;
         const S = Fisica.CARROS[o.modelo] || Fisica.CARROS.hatch;
-        r.push({ id, custom:o.custom,baixo:o.baixo, efeito:o.efeitoAte>agora, px:Number.isFinite(p.px)?p.px:o.px,pz:Number.isFinite(p.pz)?p.pz:o.pz,angPe:o.angPe||0,passo:o.passo||0,andando:agora-o.andando<200,aPe:o.aPe, carona:o.carona, modeloId:o.modelo, nome: o.nome, cor: o.cor, modelo: o.modelo || "hatch", comp: S.comp, larg: S.larg, x: p.x, z: p.z, ang: p.ang, dobra:p.dobra, v: p.v, direcao: p.direcao, freando: p.freando, seta: p.seta, alerta: p.alerta, farol: p.farol, andou: o.andou });
+        r.push({ id,fm:o.fm,cortando:o.cortando, custom:o.custom,baixo:o.baixo, efeito:o.efeitoAte>agora, px:Number.isFinite(p.px)?p.px:o.px,pz:Number.isFinite(p.pz)?p.pz:o.pz,angPe:o.angPe||0,passo:o.passo||0,andando:agora-o.andando<200,aPe:o.aPe, carona:o.carona, modeloId:o.modelo, nome: o.nome, cor: o.cor, modelo: o.modelo || "hatch", comp: S.comp, larg: S.larg, x: p.x, z: p.z, ang: p.ang, dobra:p.dobra, v: p.v, direcao: p.direcao, freando: p.freando, seta: p.seta, alerta: p.alerta, farol: p.farol, andou: o.andou });
       }
       return r;
     }

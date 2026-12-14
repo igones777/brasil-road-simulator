@@ -132,16 +132,16 @@ wss.on("connection", (ws) => {
     if(msg.carona && !j.carona && j.aPe)ws.send('{"t":"lotado"}');
     const op=msg.custom||{};
     const cor=s=>typeof s==="string" && /^#[0-9a-f]{6}$/i.test(s)?s:undefined;
-    const custom={neon:!!op.neon,som:!!op.som,rodas:!!op.rodas,led:cor(op.led),farol:cor(op.farol)};
+    const custom={escape:Number.isInteger(op.escape)&&op.escape>=0&&op.escape<=4?op.escape:0,neon:!!op.neon,som:!!op.som,rodas:!!op.rodas,led:cor(op.led),farol:cor(op.farol)};
     // repassa só os campos esperados
     const saida = JSON.stringify({
       t: "estado", id: j.id, nome: String(msg.nome || j.nome).slice(0, 16), cor: String(msg.cor || "#888888").slice(0, 7),
       x: +msg.x || 0, z: +msg.z || 0, ang: +msg.ang || 0, dobra: Math.max(-1.31, Math.min(1.31, +msg.dobra || 0)), v: +msg.v || 0, direcao: +msg.direcao || 0,
       freando: !!msg.freando, seta: msg.seta | 0, alerta: !!msg.alerta, farol: !!msg.farol,
-      custom,baixo:!!msg.baixo, aPe:j.aPe, carona:j.carona, px:Number(msg.px)||0,pz:Number(msg.pz)||0,
+      fm:!!msg.fm,cortando:!!msg.cortando,custom,baixo:!!msg.baixo, aPe:j.aPe, carona:j.carona, px:Number(msg.px)||0,pz:Number(msg.pz)||0,
       modelo: /^[a-zA-Z0-9_]{2,24}$/.test(msg.modelo) ? msg.modelo : "hatch",
     });
-    for (const outro of wss.clients) if (outro !== ws && outro.readyState === 1) outro.send(saida);
+    for (const outro of wss.clients) if (outro !== ws && outro.readyState === 1 && outro.bufferedAmount<16384) outro.send(saida);
   });
   ws.on("close", () => {
     const j = jogadores.get(ws);

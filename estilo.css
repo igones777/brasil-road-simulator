@@ -209,3 +209,12 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
 .customCores label{display:grid;gap:6px;flex:1;min-width:74px}
 .customCores input{width:100%;height:40px;border:none;background:transparent;cursor:pointer}
 .customLoja button{margin:3px}
+#ruaBotoes{position:fixed;top:116px;left:12px;display:flex;gap:5px;z-index:4;pointer-events:auto}
+#ruaBotoes button{border:1px solid #ffffff68;color:white;background:#0c182ae6;font:700 12px system-ui;padding:9px;border-radius:12px;touch-action:none;user-select:none}
+#ruaBotoes button.aceso{background:#f46920}
+.escapes{display:flex;flex-wrap:wrap;gap:6px}
+.escapeEscolha{flex:1 1 96px;color:white;background:#172438;border:1px solid #4f6582;border-radius:9px;padding:8px;cursor:pointer}
+.escapeEscolha span{display:flex;justify-content:center;height:22px}
+.escapeEscolha i{border:4px solid var(--metal);background:#13151a;border-radius:50%;width:19px;height:19px;box-sizing:border-box}
+.escapeEscolha small{display:block;color:#6fffc4}
+@media(max-height:480px){#ruaBotoes{top:77px;left:160px}#ruaBotoes button{padding:6px}}

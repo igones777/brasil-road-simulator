@@ -384,11 +384,11 @@
     };
     $("celVoltar").onclick=()=>abrir();
     $("celSair").onclick=api.fechar;
-    function pulsoSom(grave){
+    function pulsoSom(grave,local,rua){
       if(player.paused && fm.paused)return 0;
-      Som.conectarSom([player,fm]);return Som.pulso(grave);
+      Som.conectarSom([player,fm]);return Som.pulso(grave,local,rua);
     }
-    return {abrir,pulso:pulsoSom,atualizar,historico,fechar(){pagina="inicio";trilha(false);},pararRadio(){player.pause();fm.pause();}};
+    return {abrir,emitindo:()=>ouvindo&&!fm.paused,pulso:pulsoSom,atualizar,historico,fechar(){pagina="inicio";trilha(false);},pararRadio(){player.pause();fm.pause();}};
   }
   global.Celular={criar};
 })(globalThis);
