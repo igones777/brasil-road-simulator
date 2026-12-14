@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Brazil Road Simulator — Interior Paulista</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b6b3a'/%3E%3Cpath d='M7 2h2l2 12H5z' fill='%23333'/%3E%3Cpath d='M7.6 4h.8v2h-.8zm0 3.5h.8v2h-.8zm0 3.5h.8v2h-.8z' fill='%23ffd200'/%3E%3C/svg%3E">
-  <link rel="stylesheet" onerror="const n=Number(this.dataset.retry||0)+1;if(n<=2){this.dataset.retry=n;this.href=this.href.split('&retry=')[0]+'&retry='+n}" href="estilo.css?v=18c509970ef5">
+  <link rel="stylesheet" onerror="const n=Number(this.dataset.retry||0)+1;if(n<=2){this.dataset.retry=n;this.href=this.href.split('&retry=')[0]+'&retry='+n}" href="estilo.css?v=47cf59770e59">
 </head>
 <body>
-  <div id="visita" hidden></div>
+  <dialog id="urna"></dialog><div id="sono"></div><div id="visita" hidden></div>
   <div id="palco"></div>
   <div id="telaCelular" class="tela escondida">
     <section id="fone" role="dialog" aria-label="Celular">
@@ -21,6 +21,7 @@
 
   <!-- ================= HUD ================= -->
   <div id="hud" class="escondida">
+    <canvas id="vidroChuva" width="800" height="450" hidden style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
     <div id="manobras"><div id="procurado" hidden></div><div id="equilibrio" hidden>GRAU · dose L <div><i id="ponteiro"></i></div></div></div>
     <div id="livreHud"><small id="fantasma" hidden>NOCLIP</small><button id="descerLivre" hidden>Sair</button><button hidden id="roubar">Roubar · X</button><button hidden id="disparo">Atirar</button></div>
     <div id="passos" hidden><button data-tecla="ArrowLeft">↶</button><button data-tecla="ArrowUp">▲</button><button data-tecla="ArrowDown">▼</button><button data-tecla="ArrowRight">↷</button></div>
@@ -29,7 +30,7 @@
     <button id="hCelular">📱 Celular　Tab</button>
     <div id="hTopo" class="vidro">
       <div><span class="rotulo">Dinheiro</span><b id="hDinheiro">R$ 0</b></div>
-      <div><span class="rotulo">Hora</span><b id="hHora">07:00</b></div>
+      <div><span class="rotulo">Hora</span><b id="hHora">07:00</b> <button id="abrirAgenda" title="Calendário eleitoral e casa · 8">04/10</button></div>
       <div><span class="rotulo">Local</span><b id="hLocal">—</b></div>
     </div>
     <div id="hTrabalho" class="vidro escondida"></div>
@@ -221,9 +222,9 @@
 
   <link rel="preload" as="script" href="libs/three.min.js?v=3b3a1c97de3c">
   <link rel="preload" as="script" href="js/config.js?v=908281ba6d55">
-  <link rel="preload" as="script" href="js/config-ui.js?v=0e01ad4e5c74">
+  <link rel="preload" as="script" href="js/config-ui.js?v=58fc13c5e499">
   <link rel="preload" as="script" href="js/fisica.js?v=383392c53f22">
-  <link rel="preload" as="script" href="js/mapa.js?v=6f1920b62bf2">
+  <link rel="preload" as="script" href="js/mapa.js?v=08b1e4481d72">
   <link rel="preload" as="script" href="js/economia.js?v=8a41e24f863a">
   <link rel="preload" as="script" href="js/gps.js?v=e7f9563a0384">
   <link rel="preload" as="script" href="js/trafego.js?v=2819f796000c">
@@ -233,14 +234,15 @@
   <link rel="preload" as="script" href="js/audio.js?v=569f64226060">
   <link rel="preload" as="script" href="js/salvar.js?v=3f9f5b83f540">
   <link rel="preload" as="script" href="js/rede.js?v=7008a985d74e">
-  <link rel="preload" as="script" href="js/modelos.js?v=2e320db816ae">
+  <link rel="preload" as="script" href="js/modelos.js?v=bbdcd4b4c2d1">
   <link rel="preload" as="script" href="js/cockpit.js?v=3d6aa1676e0f">
   <link rel="preload" as="script" href="js/garagem3d.js?v=fe80c7ae7c8b">
-  <link rel="preload" as="script" href="js/cena.js?v=a2c1194a6d4d">
+  <link rel="preload" as="script" href="js/cena.js?v=3b27d2cad6f1">
   <link rel="preload" as="script" href="js/vida.js?v=0ee7f821e763">
   <link rel="preload" as="script" href="js/celular.js?v=2c94b46de583">
-  <link rel="preload" as="script" href="js/interiores.js?v=cbdd6f1d24b3">
-  <link rel="preload" as="script" href="js/jogo.js?v=52195bcf9928">
+  <link rel="preload" as="script" href="js/interiores.js?v=a13e14a5c548">
+<link rel="preload" as="script" href="js/calendario.js?v=e856ab3f6de2">
+  <link rel="preload" as="script" href="js/jogo.js?v=8b58159e46da">
   <div id="boot" style="position:fixed;inset:0;z-index:99999;background:#08131d;color:white;display:grid;place-content:center;text-align:center;font:600 18px system-ui">
     <p id="progresso">Carregando Brasil Road…</p>
     <button hidden id="repetir" class="botao" onclick="location.replace('jogar.html?v='+Date.now())">Tentar novamente</button>

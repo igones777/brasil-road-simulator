@@ -427,7 +427,7 @@
           for (let s=20; s<L-10; s+=40) {
             if (cortes.some(k=>Math.abs(k.s-s)<k.hw+5)) continue;
             const p = M.pontoEm(r,s);
-            M.postes.push({x:p.x+p.nx*(hw+1.5),z:p.z+p.nz*(hw+1.5),ang:Math.atan2(-p.nz,-p.nx)});
+            M.postes.push({ruaFio:M.ruas.length,x:p.x+p.nx*(hw+1.5),z:p.z+p.nz*(hw+1.5),ang:Math.atan2(-p.nz,-p.nx)});
           }
           const p = M.pontoEm(r,acesso?22:15);
           M.plaquinhas.push({nome,x:p.x+p.nx*(hw+1),z:p.z+p.nz*(hw+1),ang:Math.atan2(tz,tx)});
@@ -890,11 +890,13 @@
     M.buracos=[];M.remendos=[];
     const falhas=new Map();
     for(const [i,r] of M.ruas.entries()){
-      for(let s=26+i%17;s<r.L-16;s+=r.cidade.id==="an"?31:151){
+      const desgaste=r.cidade.id==="an";
+      if(r.acessoRodovia||r.faixas>1||i%(desgaste?6:2)===0)continue;
+      for(let s=26+i%17;s<r.L-16;s+=(desgaste?24:149)+(i+s)%27){
         if(r.cortes.some(k=>Math.abs(s-k.s)<k.hw+7)||M.lombadas.some(l=>l.via===r&&Math.abs(s-l.s)<8))continue;
         const n=(s*37+i*23)|0,lado=n%2?1:-1;
         const lat=lado*(r.hw*.5+(n%3-1)*.72),x=r.x0+s*r.tx+lat*r.nx,z=r.z0+s*r.tz+lat*r.nz;
-        const p={x,z,ang:Math.atan2(r.tz,r.tx),r:.43+n%6*.07,cidade:r.cidade.id};
+        const p={x,z,ang:Math.atan2(r.tz,r.tx),r:.36+n%8*.065,profundidade:.028+n%7*.011,cidade:r.cidade.id};
         if(n%4===1){M.remendos.push(p);continue;}
         M.buracos.push(p);
         for(const a of [-3,3])for(const b of [-3,3]){

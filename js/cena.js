@@ -413,7 +413,7 @@
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     container.appendChild(renderer.domElement);
-    const VISTA = ultra ? 1900 : alta ? 1400 : q === "medio" ? 1000 : 650;
+    const VISTA = ultra ? 1900 : alta ? 1550 : q === "medio" ? 1060 : 650;
 
     const scene = new T.Scene();
     scene.fog = new T.Fog(0xcfdde8, VISTA * 0.35, VISTA);
@@ -472,6 +472,7 @@
 
     // reflexos nos carros (alto/ultra): um céu simples (azul em cima, horizonte claro, chão)
     // vira um mapa de ambiente pré-filtrado
+    let reflexoRua=null;
     if (alta) {
       const ceuRef = new T.Scene();
       const gc = document.createElement("canvas"); gc.width = 4; gc.height = 256;
@@ -481,9 +482,10 @@
       const tc = new T.CanvasTexture(gc); tc.colorSpace = T.SRGBColorSpace;
       ceuRef.add(new T.Mesh(new T.SphereGeometry(10, 32, 16), new T.MeshBasicMaterial({ map: tc, side: T.BackSide })));
       const pm = new T.PMREMGenerator(renderer);
-      MD.definirReflexo(pm.fromScene(ceuRef, 0.02).texture);
+      reflexoRua=pm.fromScene(ceuRef,.02).texture;MD.definirReflexo(reflexoRua);
       pm.dispose(); tc.dispose();
     }
+    sol.shadow.radius=alta?2:1;
     sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.04;
     const solBola = new T.Mesh(new T.SphereGeometry(30, 16, 8), new T.MeshBasicMaterial({ color: 0xfff3c4, fog: false }));
     scene.add(solBola);
@@ -512,7 +514,7 @@
 
     // ---------- estradas ----------
     const mAsfalto = mat("asfalto").clone(); mAsfalto.map = mAsfalto.map.clone(); mAsfalto.map.needsUpdate = true; mAsfalto.map.repeat.set(1, 1);
-    mAsfalto.polygonOffset = true; mAsfalto.polygonOffsetFactor = -1;
+    mAsfalto.envMap=reflexoRua; mAsfalto.polygonOffset = true; mAsfalto.polygonOffsetFactor = -1;
     const mLinha = new T.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
     const mAmarela = new T.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
     const mCanteiro = new T.MeshStandardMaterial({ map: mGrama.map, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -603,11 +605,12 @@
     malha(calcadas, mCalcada);
 
     // ---------- ruas das cidades ----------
-    const CAL = Mapa.CALCADA, asfRua = [], calRua = [], amarRua = [], brancasRua = [];
+    const sarjetas=[], CAL = Mapa.CALCADA, asfRua = [], calRua = [], amarRua = [], brancasRua = [];
     for (const r of M.ruas) {
       asfRua.push(fita(r, -r.hw, r.hw, 0.019, 8));
       const livre = s => !r.cortes.some(k => Math.abs(k.s-s) < k.hw+0.5) && (!r.acessoRodovia || s > 4);
       for (const ld of [-1, 1]) {
+        sarjetas.push(...fitaTrechos(r,ld*r.hw-(ld>0 ? .26:0),ld*r.hw+(ld<0 ? .26:0),.029,4,livre));
         calRua.push(...fitaTrechos(r, ld > 0 ? r.hw : -r.hw-CAL, ld > 0 ? r.hw+CAL : -r.hw, 0.032, 4, livre));
         for (let faixa=1; faixa<r.faixas; faixa++) linha(r, ld*faixa*M.LW, 0.12, 3, 5, brancasRua);
       }
@@ -650,14 +653,16 @@
     const marcasPare=[], tintaPare=texturaCanvas(512,256,g=>{
       g.fillStyle="#fff";g.font="900 166px Arial";g.textAlign="center";g.fillText("PARE",256,186);
     });
-    for (const placa of M.pares) {
+    for (const [indice,placa] of M.pares.entries()) {
       const p = M.pontoEm(placa.rua,placa.s), off = placa.rua.hw*placa.sentido/2;
+      if(indice%5===0)for(let k=-placa.rua.hw+.5;k<placa.rua.hw;k+=.85)
+        brancasRua.push(plano(1.75,.42,p.x+p.nx*k+1.4*Math.cos(placa.ang),.04,p.z+p.nz*k+1.4*Math.sin(placa.ang),placa.ang));
       marcasPare.push(plano(placa.rua.hw-.35,1.8,p.x+p.nx*off-2*Math.cos(placa.ang),.041,p.z+p.nz*off-2*Math.sin(placa.ang),placa.ang+PI/2));
       brancasRua.push(plano(0.38,placa.rua.hw-0.15,p.x+p.nx*off,0.032,p.z+p.nz*off,placa.ang));
     }
     malha(marcasPare,new T.MeshBasicMaterial({map:tintaPare,transparent:true,depthWrite:false}),false,false);
     malha(asfRua, mAsfalto);
-    malha(calRua, mCalcada);
+    malha(calRua,mat("calcada"));malha(sarjetas,mat("metalEscuro"));
     malha(brancasRua, mLinha);
     malha(amarRua, mAmarela);
     // placas com o nome da rua (verde, como as de verdade)
@@ -980,6 +985,11 @@
         const x=160*Math.floor(b.x/160)+80,z=160*Math.floor(b.z/160)+80,key=x+","+z;
         if(!quadras.has(key))quadras.set(key,setor(x,z,0,q==="baixo"?245:365));
         const {por}=quadras.get(key),t=i*13%cores.length;
+        if(i%4===1){
+          const u=-lado*3,v=8.55,xl=b.x-x+u*Math.cos(b.ang)-v*Math.sin(b.ang),zl=b.z-z+u*Math.sin(b.ang)+v*Math.cos(b.ang);
+          por(xl,.48,zl,.53,.92,.48,0x225b53,simples,b.ang);
+          por(xl,.97,zl,.62,.1,.55,0x243333,simples,b.ang);
+        }
         for(const p of partes)por(p.x-x,h/2,p.z-z,p.comp,h,p.larg,cores[t],t===0?tijolo:t===1?bloco:simples,b.ang);
         for(const u of [0,2.98*lado]){
           const alt=u?2.08:1.92;
@@ -1132,20 +1142,42 @@
       laranja: { tronco: new T.CylinderGeometry(0.1, 0.15, 0.9, 5).translate(0, 0.45, 0), copa: new T.IcosahedronGeometry(1.5, 0).scale(1, 0.85, 1).translate(0, 1.8, 0), mt: "tronco", mc: "laranjeira" },
       eucalipto: { tronco: new T.CylinderGeometry(0.12, 0.2, 11, 5).translate(0, 5.5, 0), copa: new T.IcosahedronGeometry(1.6, 0).scale(1, 2.2, 1).translate(0, 11, 0), mt: "troncoClaro", mc: "eucalipto" },
     };
+    // Árvores de calçada no lado oposto à garagem.
+    const passeios=[];
+    for(const {i,b,lado} of M.muros){
+      if(i%7!==2)continue;
+      const u=-lado*3.8,x=b.x+u*Math.cos(b.ang)-10*Math.sin(b.ang),z=b.z+u*Math.sin(b.ang)+10*Math.cos(b.ang);
+      if(!M.postes.some(p=>(x-p.x)**2+(z-p.z)**2<3))
+        passeios.push({x,z,s:.77+i%4*.075});
+    }
     for (const tipo in tiposArvore) {
       const lista = M.arvores.filter((a) => a.tipo === tipo);
+      if(tipo==="comum")lista.push(...passeios);
       if (!lista.length) continue;
       const t = tiposArvore[tipo];
       const tr = new T.InstancedMesh(t.tronco, mat(t.mt), lista.length), cp = new T.InstancedMesh(t.copa, mat(t.mc), lista.length);
       lista.forEach((a, i) => {
         dummy.position.set(a.x, 0, a.z); dummy.rotation.set(0, (i * 1.7) % 6.28, 0); dummy.scale.setScalar(a.s); dummy.updateMatrix();
         tr.setMatrixAt(i, dummy.matrix); cp.setMatrixAt(i, dummy.matrix);
+        cp.setColorAt(i,new T.Color().setRGB(.73+i%5*.065,.8+i%4*.065,.7+i%6*.05));
       });
       for (const im of [tr, cp]) { im.castShadow = alta; im.computeBoundingSphere && im.computeBoundingSphere(); mundo.add(im); }
     }
 
     // ---------- postes de luz ----------
-    const postesGeo = [], lampadasGeo = [];
+    const postesGeo = [], lampadasGeo = [],cabos=[];
+    let anterior;
+    for(const p of M.postes){
+      if(anterior&&p.ruaFio&&anterior.ruaFio===p.ruaFio&&Math.hypot(p.x-anterior.x,p.z-anterior.z)<45){
+        const h0=M.altura(anterior.x,anterior.z),h1=M.altura(p.x,p.z);
+        for(const alt of [6.7,7.1])for(const f of [0,.5,.5,1])
+          cabos.push(anterior.x*(1-f)+p.x*f,h0*(1-f)+h1*f+alt-2.2*f*(1-f),anterior.z*(1-f)+p.z*f);
+      }
+      anterior=p;
+    }
+    const linhasRua=new T.BufferGeometry();
+    linhasRua.setAttribute("position",new T.Float32BufferAttribute(cabos,3));
+    scene.add(new T.LineSegments(linhasRua,new T.LineBasicMaterial({color:0x242631})));
     for (const p of M.postes) {
       const fx = Math.cos(p.ang), fz = Math.sin(p.ang);
       postesGeo.push(new T.CylinderGeometry(0.09, 0.13, 8, 6).translate(p.x, 4, p.z));
@@ -1153,6 +1185,9 @@
       lampadasGeo.push(caixaGeo(0.7, 0.15, 0.35, p.x + fx * 2.0, 7.8, p.z + fz * 2.0, 0, -p.ang));
     }
     malha(postesGeo, mat("metalEscuro"), true);
+    const haloRua=new T.MeshBasicMaterial({map:brilho.material.map,depthWrite:false,transparent:true,blending:T.AdditiveBlending,color:0xffcd85});
+    const brilhosRua=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-PI/2),haloRua,4);
+    brilhosRua.frustumCulled=false;scene.add(brilhosRua);
     const matLampada = new T.MeshStandardMaterial({ color: 0xdddddd, emissive: 0xffd9a0, emissiveIntensity: 0 });
     malha(lampadasGeo, matLampada);
     // 4 luzes de verdade que acompanham os postes mais próximos (à noite)
@@ -1280,7 +1315,7 @@
     const asfaltoQuebrado=pavimento(M.buracos,"buraco");
     pavimento(M.remendos,"remendo");
     pavimento(M.ruas.map(r=>({x:r.x0+r.tx*16+r.nx*(r.hw-.72),z:r.z0+r.tz*16+r.nz*(r.hw-.72),ang:0,r:.34})),"tampa");
-    const pocas=new T.MeshStandardMaterial({color:0x7594a4,roughness:.09,metalness:.18,transparent:true,depthWrite:false});
+    const pocas=new T.MeshStandardMaterial({envMap:reflexoRua,color:0x7594a4,roughness:.09,metalness:.18,transparent:true,depthWrite:false});
     const laminas=new T.InstancedMesh(new T.CircleGeometry(1,12).rotateX(-PI/2),pocas,M.buracos.length);
     M.buracos.forEach(({x,z,r,ang},i)=>{
       laminas.setMatrixAt(i,new T.Matrix4().makeRotationY(-ang).scale(new T.Vector3(.61*r,1,.46*r)).setPosition(x,.052,z));
@@ -1295,11 +1330,59 @@
     gotasGeo.setAttribute("position",new T.BufferAttribute(gotas,3));
     const chuva3d=new T.LineSegments(gotasGeo,new T.LineBasicMaterial({color:0xc6e5fa,transparent:true,depthWrite:false}));
     chuva3d.frustumCulled=false;scene.add(chuva3d);
-    function tempoAtmosferico(p,chuva,dt){
-      laminas.visible=chuva3d.visible=chuva>.01;pocas.opacity=.62*chuva;
+        // Reserva única para as rodas do jogador e veículos próximos.
+    const limite=q==="baixo"?36:alta?216:96;
+    const respingos=new T.BufferGeometry(),posSpray=new T.BufferAttribute(new Float32Array(limite*3),3);
+    respingos.setAttribute("position",posSpray);
+    const spray=new T.Points(respingos,new T.PointsMaterial({color:0xd5edff,size:.09,transparent:true,depthWrite:false}));
+    spray.frustumCulled=false;scene.add(spray);
+    const vidro=document.getElementById("vidroChuva"),gVidro=vidro.getContext("2d");
+    let ultimoVidro=-1;
+    function aguaPneus(estado,p,m){
+      const t=performance.now()/1000;
+      let n=0;
+      function rodas(v){
+        const vel=Math.abs(v.v||0);
+        if(vel<3||v.aPe||n>=limite||(v.x-p.x)**2+(v.z-p.z)**2>55**2)return;
+        const dx=Math.cos(v.ang||0),dz=Math.sin(v.ang||0),h=M.altura(v.x,v.z);
+        const moto=Fisica.ehMoto(v.modeloId||v.modelo);
+        for(let i=0;i<36&&n<limite;i++){
+          const f=(i*.618+t*2.9)%1;
+          const a=-Math.sign(v.v)*((moto? .65:1.3)+f*Math.min(4,vel*.16));
+          const b=(i%2?1:-1)*((moto?0:.71)+f*(.28+.25*Math.sin(i*17)));
+          posSpray.setXYZ(n++,v.x+dx*a-dz*b,h+.1+f*(1-f)*(1+Math.cos(i))*Math.min(2,vel*.09),v.z+dz*a+dx*b);
+        }
+      }
+      if(m>.07){
+        rodas(estado.carro);
+        for(const v of estado.remotos)rodas(v);
+        for(const v of estado.trafego){if(n>=limite)break;rodas(v);}
+      }
+      spray.visible=n>0;
+      if(n){respingos.setDrawRange(0,n);posSpray.needsUpdate=true;spray.material.opacity=.48*m;}
+      vidro.hidden=estado.modo!=="interna"||!!estado.ape||estado.chuva<.02||!!jogador.moto;
+      if(vidro.hidden||t-ultimoVidro<.05)return;
+      ultimoVidro=t;
+      const g=gVidro,l=estado.carro.luzes.limpador;
+      g.clearRect(0,0,800,450);
+      g.strokeStyle="rgba(240,250,255,.65)";g.fillStyle="rgba(66,92,118,.26)";
+      for(let i=0;i<(alta?155:75)*estado.chuva;i++){
+        const x=(i*137.4)%800,y=(i*73.7+t*(7+i%23))%308;
+        if(l&&Math.hypot(x-400,y-370)<360&&(t*(l===1? .55:1.1)+x/2200)%1<.76)continue;
+        g.beginPath();g.ellipse(x,y,1+i%3,2+i%5,.07,0,Math.PI*2);g.fill();
+        g.beginPath();g.arc(x,y,1+i%3,.5,2.7);g.stroke();
+      }
+    }
+
+    function tempoAtmosferico(p,chuva,dt,estado){
+      const m=estado.molhado??chuva;
+      aguaPneus(estado,p,m);
+      mAsfalto.envMapIntensity=m*(.12+sol.intensity*.13);
+      pocas.envMapIntensity=m*.6;
+      laminas.visible=m>.24;chuva3d.visible=chuva>.01;pocas.opacity=.85*(m-.24);
       scene.fog.far=VISTA*(1-.5*chuva);scene.fog.near=VISTA*(.35-.27*chuva);
-      mAsfalto.roughness=.95-.76*chuva;mAsfalto.color.setScalar(1-.49*chuva);
-      asfaltoQuebrado.roughness=.86-.8*chuva;
+      mAsfalto.roughness=.95-.76*m;mAsfalto.color.setScalar(1-.49*m);
+      asfaltoQuebrado.roughness=.86-.8*m;
       if(!chuva3d.visible)return;
       scene.fog.color.lerp(nuvem,chuva*.42);ceuMat.color.copy(scene.fog.color);
       sol.intensity*=1-.64*chuva;brilho.material.opacity*=1-chuva;solBola.visible=solBola.visible&&chuva<.65;
@@ -1824,7 +1907,7 @@
       const frente=M.relevoLombada(x+ex,z+ez),tras=M.relevoLombada(x-ex,z-ez);
       const largura=o.moto?0:(o.perfil?.W||1.7)*.39;
       const lx=-Math.sin(c.ang||0)*largura,lz=Math.cos(c.ang||0)*largura;
-      const queda=(a,b)=>M.buracoEm(a+lx,b+lz)||M.buracoEm(a-lx,b-lz)? .065:0;
+      const queda=(a,b)=>(M.buracoEm(a+lx,b+lz)||M.buracoEm(a-lx,b-lz))?.profundidade||0;
       const qf=queda(x+ex,z+ez),qt=queda(x-ex,z-ez);
       o.grupo.position.y+=h+(frente+tras-qf-qt)/2;
       o.grupo.rotation.z+=Math.atan((qt-qf)/(2*e));
@@ -1844,7 +1927,7 @@
       const { carro: c, dt, hora, modo, olhar, pisca, trafego, remotos, tempoSemaforo } = estado;
       const S = Fisica.ficha(c);
       ceuPelaHora(hora, c.x, c.z);
-      tempoAtmosferico(estado.ape||c,estado.chuva||0,dt||0);
+      tempoAtmosferico(estado.ape||c,estado.chuva||0,dt||0,estado);
       atualizarCacos(dt || 0);
       for (const h of moinhos) h.rotation.z += (dt || 0) * 0.6;
       const tPisca = performance.now() / 1000;
@@ -1920,12 +2003,21 @@
         s3.estado = e;
         for (const cor in s3.mats) s3.mats[cor].emissiveIntensity = cor === e ? 3.2 : 0;
       }
+      brilhosRua.visible=noite>.5&&estado.molhado>.03;
+      haloRua.opacity=.62*estado.molhado;
       // luzes dos postes mais perto (só à noite)
       if (noite > 0.5) {
         const perto = M.postes.map((p) => [p, (p.x - c.x) ** 2 + (p.z - c.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 4);
         luzesPoste.forEach((l, i) => {
           const p = perto[i] && perto[i][0];
           if (!p) { l.intensity = 0; return; }
+          if(brilhosRua.visible){
+            const dx=Math.cos(p.ang),dz=Math.sin(p.ang),x=p.x+3*dx,z=p.z+3*dz;
+            const dy=(M.altura(x-dz,z+dx)-M.altura(x+dz,z-dx))/2;
+            const dh=(M.altura(x+dx,z+dz)-M.altura(x-dx,z-dz))/2;
+            brilhosRua.setMatrixAt(i,new T.Matrix4().set(3*dx,0,-8*dz,x,3*dh,1,8*dy,M.altura(x,z)+.067,3*dz,0,8*dx,z,0,0,0,1));
+            brilhosRua.instanceMatrix.needsUpdate=true;
+          }
           l.position.set(p.x + Math.cos(p.ang) * 2, M.altura(p.x,p.z)+7.5, p.z + Math.sin(p.ang) * 2); l.intensity = 160;
         });
       } else luzesPoste.forEach((l) => (l.intensity = 0));

@@ -218,3 +218,17 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
 .escapeEscolha i{border:4px solid var(--metal);background:#13151a;border-radius:50%;width:19px;height:19px;box-sizing:border-box}
 .escapeEscolha small{display:block;color:#6fffc4}
 @media(max-height:480px){#ruaBotoes{top:77px;left:160px}#ruaBotoes button{padding:6px}}
+#urna{background:#102235;color:#f4fbff;border:1px solid #577791;border-radius:20px;max-width:min(410px,85vw);padding:22px;max-height:83vh;overflow:auto;font:15px/1.45 system-ui}
+#urna[open]{animation:subirUrna .18s ease-out}
+#urna::backdrop{background:#041221b8}
+#urna h2{margin:6px 0 15px}
+#urna small{color:#88dfda;letter-spacing:.13em}
+#urna button{display:block;width:100%;background:#204462;border:1px solid #648198;color:white;font:600 16px system-ui;border-radius:10px;padding:12px;margin:7px 0;cursor:pointer}
+#urna button:hover,#urna button:focus-visible{outline:2px solid #8be7de}
+#urna button[data-id=confirmar],#urna button[data-id=manha]{background:#136955}
+#urna button[data-id=sair]{background:transparent}
+#sono{position:fixed;inset:0;pointer-events:none;background:#000;opacity:0;transition:opacity .65s;z-index:100}
+#sono.noite{opacity:1}
+@keyframes subirUrna{from{opacity:0;transform:translateY(12px)}}
+#hHora{cursor:pointer}
+#abrirAgenda{pointer-events:auto;cursor:pointer;font:700 12px system-ui;background:#163b47;border:1px solid #54818a;border-radius:6px;color:#fff;padding:3px 6px}

@@ -113,6 +113,13 @@
         }
         g.fillStyle = desgaste;
         g.fillRect(0, 0, w, h);
+        g.strokeStyle="rgba(13,14,17,.36)";g.lineWidth=.8;
+        for(let j=0;j<4;j++){
+          let x=18+j*53,y=24+(j*87)%150;
+          g.beginPath();g.moveTo(x,y);
+          for(let i=0;i<11;i++)g.lineTo(x+=Math.sin(i*5+j)*5,y+=3+Math.cos(i));
+          g.stroke();
+        }
       }, true); break;
       case "concreto": t = texturaCanvas(256, 256, (g, w, h) => {
         ruido(g, w, h, "#7d8186", 30, 7000);
@@ -120,7 +127,10 @@
         for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 10 + Math.random() * 30, 0, 7); g.fill(); }
       }, true); break;
       case "calcada": t = texturaCanvas(128, 128, (g, w, h) => {
-        ruido(g, w, h, "#b4afa6", 30, 2500);
+        ruido(g, w, h, "#b4afa6", 36, 3000);
+        for(let i=0;i<16;i++){
+          g.fillStyle="rgba(80,56,33,"+((i*7)%9*.021)+")";g.fillRect(i%4*32,(i>>2)*32,32,32);
+        }
         g.strokeStyle = "rgba(60,60,60,0.35)"; g.lineWidth = 2;
         for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.stroke(); }
       }, true); break;
@@ -306,7 +316,7 @@
   }
   function matPintura(cor) {
     const k = "pintura" + cor;
-    if (!MAT[k]) { MAT[k] = new T.MeshStandardMaterial({ color: new T.Color(cor), metalness: 0.35, roughness: 0.35 }); reflexoEm(MAT[k], 1); }
+    if (!MAT[k]) { MAT[k] = new T.MeshStandardMaterial({ color: new T.Color(cor), metalness: 0.41, roughness: 0.27 }); reflexoEm(MAT[k], 1); }
     return MAT[k];
   }
 

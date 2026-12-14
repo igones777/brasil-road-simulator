@@ -225,10 +225,24 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
 .escapeEscolha i{border:4px solid var(--metal);background:#13151a;border-radius:50%;width:19px;height:19px;box-sizing:border-box}
 .escapeEscolha small{display:block;color:#6fffc4}
 @media(max-height:480px){#ruaBotoes{top:77px;left:160px}#ruaBotoes button{padding:6px}}
+#urna{background:#102235;color:#f4fbff;border:1px solid #577791;border-radius:20px;max-width:min(410px,85vw);padding:22px;max-height:83vh;overflow:auto;font:15px/1.45 system-ui}
+#urna[open]{animation:subirUrna .18s ease-out}
+#urna::backdrop{background:#041221b8}
+#urna h2{margin:6px 0 15px}
+#urna small{color:#88dfda;letter-spacing:.13em}
+#urna button{display:block;width:100%;background:#204462;border:1px solid #648198;color:white;font:600 16px system-ui;border-radius:10px;padding:12px;margin:7px 0;cursor:pointer}
+#urna button:hover,#urna button:focus-visible{outline:2px solid #8be7de}
+#urna button[data-id=confirmar],#urna button[data-id=manha]{background:#136955}
+#urna button[data-id=sair]{background:transparent}
+#sono{position:fixed;inset:0;pointer-events:none;background:#000;opacity:0;transition:opacity .65s;z-index:100}
+#sono.noite{opacity:1}
+@keyframes subirUrna{from{opacity:0;transform:translateY(12px)}}
+#hHora{cursor:pointer}
+#abrirAgenda{pointer-events:auto;cursor:pointer;font:700 12px system-ui;background:#163b47;border:1px solid #54818a;border-radius:6px;color:#fff;padding:3px 6px}
 </style>
 </head>
 <body>
-  <div id="visita" hidden></div>
+  <dialog id="urna"></dialog><div id="sono"></div><div id="visita" hidden></div>
   <div id="palco"></div>
   <div id="telaCelular" class="tela escondida">
     <section id="fone" role="dialog" aria-label="Celular">
@@ -241,6 +255,7 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
 
   <!-- ================= HUD ================= -->
   <div id="hud" class="escondida">
+    <canvas id="vidroChuva" width="800" height="450" hidden style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
     <div id="manobras"><div id="procurado" hidden></div><div id="equilibrio" hidden>GRAU · dose L <div><i id="ponteiro"></i></div></div></div>
     <div id="livreHud"><small id="fantasma" hidden>NOCLIP</small><button id="descerLivre" hidden>Sair</button><button hidden id="roubar">Roubar · X</button><button hidden id="disparo">Atirar</button></div>
     <div id="passos" hidden><button data-tecla="ArrowLeft">↶</button><button data-tecla="ArrowUp">▲</button><button data-tecla="ArrowDown">▼</button><button data-tecla="ArrowRight">↷</button></div>
@@ -249,7 +264,7 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
     <button id="hCelular">📱 Celular　Tab</button>
     <div id="hTopo" class="vidro">
       <div><span class="rotulo">Dinheiro</span><b id="hDinheiro">R$ 0</b></div>
-      <div><span class="rotulo">Hora</span><b id="hHora">07:00</b></div>
+      <div><span class="rotulo">Hora</span><b id="hHora">07:00</b> <button id="abrirAgenda" title="Calendário eleitoral e casa · 8">04/10</button></div>
       <div><span class="rotulo">Local</span><b id="hLocal">—</b></div>
     </div>
     <div id="hTrabalho" class="vidro escondida"></div>
@@ -460,6 +475,7 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
   
   
   
+
   
   <div id="boot" style="position:fixed;inset:0;z-index:99999;background:#08131d;color:white;display:grid;place-content:center;text-align:center;font:600 18px system-ui">
     <p id="progresso">Carregando Brasil Road…</p>
@@ -638,7 +654,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         <h2>Direção</h2>
         <div class="cfgLinha"><span>Câmbio</span><select id="cfgCambio"><option value="facil">Manual fácil (a embreagem é automática)</option><option value="manual">Manual completo (você segura a embreagem)</option><option value="auto">Automático</option></select></div>
         <h2>Gráficos</h2>
-        <div class="cfgLinha"><span>Qualidade</span><select id="cfgGraf"><option value="baixo">Básico (PC fraco: sem sombras, vista curta)</option><option value="medio">Médio</option><option value="alto">Alto (sombras de tudo e reflexos nos carros)</option><option value="ultra">Ultra (PC forte: sombras nítidas, vista longe, reflexos)</option></select></div>
+        <div class="cfgLinha"><span>Qualidade</span><select id="cfgGraf"><option value="baixo">Baixo (PC fraco: sem sombras, vista curta)</option><option value="medio">Médio</option><option value="alto">Alto (sombras de tudo e reflexos nos carros)</option><option value="ultra">Ultra (PC forte: sombras nítidas, vista longe, reflexos)</option></select></div>
         <div class="cfgLinha"><span>Tela cheia</span><button class="cfgTecla" id="cfgTela">Alternar</button></div>
         <h2>Som e GPS</h2>
         <div class="cfgLinha"><span>Volume: <b id="cfgVolTxt"></b></span><input type="range" id="cfgVol" min="0" max="1" step="0.05"></div>
@@ -2143,7 +2159,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           for (let s=20; s<L-10; s+=40) {
             if (cortes.some(k=>Math.abs(k.s-s)<k.hw+5)) continue;
             const p = M.pontoEm(r,s);
-            M.postes.push({x:p.x+p.nx*(hw+1.5),z:p.z+p.nz*(hw+1.5),ang:Math.atan2(-p.nz,-p.nx)});
+            M.postes.push({ruaFio:M.ruas.length,x:p.x+p.nx*(hw+1.5),z:p.z+p.nz*(hw+1.5),ang:Math.atan2(-p.nz,-p.nx)});
           }
           const p = M.pontoEm(r,acesso?22:15);
           M.plaquinhas.push({nome,x:p.x+p.nx*(hw+1),z:p.z+p.nz*(hw+1),ang:Math.atan2(tz,tx)});
@@ -2606,11 +2622,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     M.buracos=[];M.remendos=[];
     const falhas=new Map();
     for(const [i,r] of M.ruas.entries()){
-      for(let s=26+i%17;s<r.L-16;s+=r.cidade.id==="an"?31:151){
+      const desgaste=r.cidade.id==="an";
+      if(r.acessoRodovia||r.faixas>1||i%(desgaste?6:2)===0)continue;
+      for(let s=26+i%17;s<r.L-16;s+=(desgaste?24:149)+(i+s)%27){
         if(r.cortes.some(k=>Math.abs(s-k.s)<k.hw+7)||M.lombadas.some(l=>l.via===r&&Math.abs(s-l.s)<8))continue;
         const n=(s*37+i*23)|0,lado=n%2?1:-1;
         const lat=lado*(r.hw*.5+(n%3-1)*.72),x=r.x0+s*r.tx+lat*r.nx,z=r.z0+s*r.tz+lat*r.nz;
-        const p={x,z,ang:Math.atan2(r.tz,r.tx),r:.43+n%6*.07,cidade:r.cidade.id};
+        const p={x,z,ang:Math.atan2(r.tz,r.tx),r:.36+n%8*.065,profundidade:.028+n%7*.011,cidade:r.cidade.id};
         if(n%4===1){M.remendos.push(p);continue;}
         M.buracos.push(p);
         for(const a of [-3,3])for(const b of [-3,3]){
@@ -4521,6 +4539,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         }
         g.fillStyle = desgaste;
         g.fillRect(0, 0, w, h);
+        g.strokeStyle="rgba(13,14,17,.36)";g.lineWidth=.8;
+        for(let j=0;j<4;j++){
+          let x=18+j*53,y=24+(j*87)%150;
+          g.beginPath();g.moveTo(x,y);
+          for(let i=0;i<11;i++)g.lineTo(x+=Math.sin(i*5+j)*5,y+=3+Math.cos(i));
+          g.stroke();
+        }
       }, true); break;
       case "concreto": t = texturaCanvas(256, 256, (g, w, h) => {
         ruido(g, w, h, "#7d8186", 30, 7000);
@@ -4528,7 +4553,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 10 + Math.random() * 30, 0, 7); g.fill(); }
       }, true); break;
       case "calcada": t = texturaCanvas(128, 128, (g, w, h) => {
-        ruido(g, w, h, "#b4afa6", 30, 2500);
+        ruido(g, w, h, "#b4afa6", 36, 3000);
+        for(let i=0;i<16;i++){
+          g.fillStyle="rgba(80,56,33,"+((i*7)%9*.021)+")";g.fillRect(i%4*32,(i>>2)*32,32,32);
+        }
         g.strokeStyle = "rgba(60,60,60,0.35)"; g.lineWidth = 2;
         for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.stroke(); }
       }, true); break;
@@ -4714,7 +4742,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   function matPintura(cor) {
     const k = "pintura" + cor;
-    if (!MAT[k]) { MAT[k] = new T.MeshStandardMaterial({ color: new T.Color(cor), metalness: 0.35, roughness: 0.35 }); reflexoEm(MAT[k], 1); }
+    if (!MAT[k]) { MAT[k] = new T.MeshStandardMaterial({ color: new T.Color(cor), metalness: 0.41, roughness: 0.27 }); reflexoEm(MAT[k], 1); }
     return MAT[k];
   }
 
@@ -7036,7 +7064,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     container.appendChild(renderer.domElement);
-    const VISTA = ultra ? 1900 : alta ? 1400 : q === "medio" ? 1000 : 650;
+    const VISTA = ultra ? 1900 : alta ? 1550 : q === "medio" ? 1060 : 650;
 
     const scene = new T.Scene();
     scene.fog = new T.Fog(0xcfdde8, VISTA * 0.35, VISTA);
@@ -7095,6 +7123,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
     // reflexos nos carros (alto/ultra): um céu simples (azul em cima, horizonte claro, chão)
     // vira um mapa de ambiente pré-filtrado
+    let reflexoRua=null;
     if (alta) {
       const ceuRef = new T.Scene();
       const gc = document.createElement("canvas"); gc.width = 4; gc.height = 256;
@@ -7104,9 +7133,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const tc = new T.CanvasTexture(gc); tc.colorSpace = T.SRGBColorSpace;
       ceuRef.add(new T.Mesh(new T.SphereGeometry(10, 32, 16), new T.MeshBasicMaterial({ map: tc, side: T.BackSide })));
       const pm = new T.PMREMGenerator(renderer);
-      MD.definirReflexo(pm.fromScene(ceuRef, 0.02).texture);
+      reflexoRua=pm.fromScene(ceuRef,.02).texture;MD.definirReflexo(reflexoRua);
       pm.dispose(); tc.dispose();
     }
+    sol.shadow.radius=alta?2:1;
     sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.04;
     const solBola = new T.Mesh(new T.SphereGeometry(30, 16, 8), new T.MeshBasicMaterial({ color: 0xfff3c4, fog: false }));
     scene.add(solBola);
@@ -7135,7 +7165,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
     // ---------- estradas ----------
     const mAsfalto = mat("asfalto").clone(); mAsfalto.map = mAsfalto.map.clone(); mAsfalto.map.needsUpdate = true; mAsfalto.map.repeat.set(1, 1);
-    mAsfalto.polygonOffset = true; mAsfalto.polygonOffsetFactor = -1;
+    mAsfalto.envMap=reflexoRua; mAsfalto.polygonOffset = true; mAsfalto.polygonOffsetFactor = -1;
     const mLinha = new T.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
     const mAmarela = new T.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
     const mCanteiro = new T.MeshStandardMaterial({ map: mGrama.map, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -7226,11 +7256,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     malha(calcadas, mCalcada);
 
     // ---------- ruas das cidades ----------
-    const CAL = Mapa.CALCADA, asfRua = [], calRua = [], amarRua = [], brancasRua = [];
+    const sarjetas=[], CAL = Mapa.CALCADA, asfRua = [], calRua = [], amarRua = [], brancasRua = [];
     for (const r of M.ruas) {
       asfRua.push(fita(r, -r.hw, r.hw, 0.019, 8));
       const livre = s => !r.cortes.some(k => Math.abs(k.s-s) < k.hw+0.5) && (!r.acessoRodovia || s > 4);
       for (const ld of [-1, 1]) {
+        sarjetas.push(...fitaTrechos(r,ld*r.hw-(ld>0 ? .26:0),ld*r.hw+(ld<0 ? .26:0),.029,4,livre));
         calRua.push(...fitaTrechos(r, ld > 0 ? r.hw : -r.hw-CAL, ld > 0 ? r.hw+CAL : -r.hw, 0.032, 4, livre));
         for (let faixa=1; faixa<r.faixas; faixa++) linha(r, ld*faixa*M.LW, 0.12, 3, 5, brancasRua);
       }
@@ -7273,14 +7304,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const marcasPare=[], tintaPare=texturaCanvas(512,256,g=>{
       g.fillStyle="#fff";g.font="900 166px Arial";g.textAlign="center";g.fillText("PARE",256,186);
     });
-    for (const placa of M.pares) {
+    for (const [indice,placa] of M.pares.entries()) {
       const p = M.pontoEm(placa.rua,placa.s), off = placa.rua.hw*placa.sentido/2;
+      if(indice%5===0)for(let k=-placa.rua.hw+.5;k<placa.rua.hw;k+=.85)
+        brancasRua.push(plano(1.75,.42,p.x+p.nx*k+1.4*Math.cos(placa.ang),.04,p.z+p.nz*k+1.4*Math.sin(placa.ang),placa.ang));
       marcasPare.push(plano(placa.rua.hw-.35,1.8,p.x+p.nx*off-2*Math.cos(placa.ang),.041,p.z+p.nz*off-2*Math.sin(placa.ang),placa.ang+PI/2));
       brancasRua.push(plano(0.38,placa.rua.hw-0.15,p.x+p.nx*off,0.032,p.z+p.nz*off,placa.ang));
     }
     malha(marcasPare,new T.MeshBasicMaterial({map:tintaPare,transparent:true,depthWrite:false}),false,false);
     malha(asfRua, mAsfalto);
-    malha(calRua, mCalcada);
+    malha(calRua,mat("calcada"));malha(sarjetas,mat("metalEscuro"));
     malha(brancasRua, mLinha);
     malha(amarRua, mAmarela);
     // placas com o nome da rua (verde, como as de verdade)
@@ -7603,6 +7636,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const x=160*Math.floor(b.x/160)+80,z=160*Math.floor(b.z/160)+80,key=x+","+z;
         if(!quadras.has(key))quadras.set(key,setor(x,z,0,q==="baixo"?245:365));
         const {por}=quadras.get(key),t=i*13%cores.length;
+        if(i%4===1){
+          const u=-lado*3,v=8.55,xl=b.x-x+u*Math.cos(b.ang)-v*Math.sin(b.ang),zl=b.z-z+u*Math.sin(b.ang)+v*Math.cos(b.ang);
+          por(xl,.48,zl,.53,.92,.48,0x225b53,simples,b.ang);
+          por(xl,.97,zl,.62,.1,.55,0x243333,simples,b.ang);
+        }
         for(const p of partes)por(p.x-x,h/2,p.z-z,p.comp,h,p.larg,cores[t],t===0?tijolo:t===1?bloco:simples,b.ang);
         for(const u of [0,2.98*lado]){
           const alt=u?2.08:1.92;
@@ -7755,20 +7793,42 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       laranja: { tronco: new T.CylinderGeometry(0.1, 0.15, 0.9, 5).translate(0, 0.45, 0), copa: new T.IcosahedronGeometry(1.5, 0).scale(1, 0.85, 1).translate(0, 1.8, 0), mt: "tronco", mc: "laranjeira" },
       eucalipto: { tronco: new T.CylinderGeometry(0.12, 0.2, 11, 5).translate(0, 5.5, 0), copa: new T.IcosahedronGeometry(1.6, 0).scale(1, 2.2, 1).translate(0, 11, 0), mt: "troncoClaro", mc: "eucalipto" },
     };
+    // Árvores de calçada no lado oposto à garagem.
+    const passeios=[];
+    for(const {i,b,lado} of M.muros){
+      if(i%7!==2)continue;
+      const u=-lado*3.8,x=b.x+u*Math.cos(b.ang)-10*Math.sin(b.ang),z=b.z+u*Math.sin(b.ang)+10*Math.cos(b.ang);
+      if(!M.postes.some(p=>(x-p.x)**2+(z-p.z)**2<3))
+        passeios.push({x,z,s:.77+i%4*.075});
+    }
     for (const tipo in tiposArvore) {
       const lista = M.arvores.filter((a) => a.tipo === tipo);
+      if(tipo==="comum")lista.push(...passeios);
       if (!lista.length) continue;
       const t = tiposArvore[tipo];
       const tr = new T.InstancedMesh(t.tronco, mat(t.mt), lista.length), cp = new T.InstancedMesh(t.copa, mat(t.mc), lista.length);
       lista.forEach((a, i) => {
         dummy.position.set(a.x, 0, a.z); dummy.rotation.set(0, (i * 1.7) % 6.28, 0); dummy.scale.setScalar(a.s); dummy.updateMatrix();
         tr.setMatrixAt(i, dummy.matrix); cp.setMatrixAt(i, dummy.matrix);
+        cp.setColorAt(i,new T.Color().setRGB(.73+i%5*.065,.8+i%4*.065,.7+i%6*.05));
       });
       for (const im of [tr, cp]) { im.castShadow = alta; im.computeBoundingSphere && im.computeBoundingSphere(); mundo.add(im); }
     }
 
     // ---------- postes de luz ----------
-    const postesGeo = [], lampadasGeo = [];
+    const postesGeo = [], lampadasGeo = [],cabos=[];
+    let anterior;
+    for(const p of M.postes){
+      if(anterior&&p.ruaFio&&anterior.ruaFio===p.ruaFio&&Math.hypot(p.x-anterior.x,p.z-anterior.z)<45){
+        const h0=M.altura(anterior.x,anterior.z),h1=M.altura(p.x,p.z);
+        for(const alt of [6.7,7.1])for(const f of [0,.5,.5,1])
+          cabos.push(anterior.x*(1-f)+p.x*f,h0*(1-f)+h1*f+alt-2.2*f*(1-f),anterior.z*(1-f)+p.z*f);
+      }
+      anterior=p;
+    }
+    const linhasRua=new T.BufferGeometry();
+    linhasRua.setAttribute("position",new T.Float32BufferAttribute(cabos,3));
+    scene.add(new T.LineSegments(linhasRua,new T.LineBasicMaterial({color:0x242631})));
     for (const p of M.postes) {
       const fx = Math.cos(p.ang), fz = Math.sin(p.ang);
       postesGeo.push(new T.CylinderGeometry(0.09, 0.13, 8, 6).translate(p.x, 4, p.z));
@@ -7776,6 +7836,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       lampadasGeo.push(caixaGeo(0.7, 0.15, 0.35, p.x + fx * 2.0, 7.8, p.z + fz * 2.0, 0, -p.ang));
     }
     malha(postesGeo, mat("metalEscuro"), true);
+    const haloRua=new T.MeshBasicMaterial({map:brilho.material.map,depthWrite:false,transparent:true,blending:T.AdditiveBlending,color:0xffcd85});
+    const brilhosRua=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-PI/2),haloRua,4);
+    brilhosRua.frustumCulled=false;scene.add(brilhosRua);
     const matLampada = new T.MeshStandardMaterial({ color: 0xdddddd, emissive: 0xffd9a0, emissiveIntensity: 0 });
     malha(lampadasGeo, matLampada);
     // 4 luzes de verdade que acompanham os postes mais próximos (à noite)
@@ -7903,7 +7966,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const asfaltoQuebrado=pavimento(M.buracos,"buraco");
     pavimento(M.remendos,"remendo");
     pavimento(M.ruas.map(r=>({x:r.x0+r.tx*16+r.nx*(r.hw-.72),z:r.z0+r.tz*16+r.nz*(r.hw-.72),ang:0,r:.34})),"tampa");
-    const pocas=new T.MeshStandardMaterial({color:0x7594a4,roughness:.09,metalness:.18,transparent:true,depthWrite:false});
+    const pocas=new T.MeshStandardMaterial({envMap:reflexoRua,color:0x7594a4,roughness:.09,metalness:.18,transparent:true,depthWrite:false});
     const laminas=new T.InstancedMesh(new T.CircleGeometry(1,12).rotateX(-PI/2),pocas,M.buracos.length);
     M.buracos.forEach(({x,z,r,ang},i)=>{
       laminas.setMatrixAt(i,new T.Matrix4().makeRotationY(-ang).scale(new T.Vector3(.61*r,1,.46*r)).setPosition(x,.052,z));
@@ -7918,11 +7981,59 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     gotasGeo.setAttribute("position",new T.BufferAttribute(gotas,3));
     const chuva3d=new T.LineSegments(gotasGeo,new T.LineBasicMaterial({color:0xc6e5fa,transparent:true,depthWrite:false}));
     chuva3d.frustumCulled=false;scene.add(chuva3d);
-    function tempoAtmosferico(p,chuva,dt){
-      laminas.visible=chuva3d.visible=chuva>.01;pocas.opacity=.62*chuva;
+        // Reserva única para as rodas do jogador e veículos próximos.
+    const limite=q==="baixo"?36:alta?216:96;
+    const respingos=new T.BufferGeometry(),posSpray=new T.BufferAttribute(new Float32Array(limite*3),3);
+    respingos.setAttribute("position",posSpray);
+    const spray=new T.Points(respingos,new T.PointsMaterial({color:0xd5edff,size:.09,transparent:true,depthWrite:false}));
+    spray.frustumCulled=false;scene.add(spray);
+    const vidro=document.getElementById("vidroChuva"),gVidro=vidro.getContext("2d");
+    let ultimoVidro=-1;
+    function aguaPneus(estado,p,m){
+      const t=performance.now()/1000;
+      let n=0;
+      function rodas(v){
+        const vel=Math.abs(v.v||0);
+        if(vel<3||v.aPe||n>=limite||(v.x-p.x)**2+(v.z-p.z)**2>55**2)return;
+        const dx=Math.cos(v.ang||0),dz=Math.sin(v.ang||0),h=M.altura(v.x,v.z);
+        const moto=Fisica.ehMoto(v.modeloId||v.modelo);
+        for(let i=0;i<36&&n<limite;i++){
+          const f=(i*.618+t*2.9)%1;
+          const a=-Math.sign(v.v)*((moto? .65:1.3)+f*Math.min(4,vel*.16));
+          const b=(i%2?1:-1)*((moto?0:.71)+f*(.28+.25*Math.sin(i*17)));
+          posSpray.setXYZ(n++,v.x+dx*a-dz*b,h+.1+f*(1-f)*(1+Math.cos(i))*Math.min(2,vel*.09),v.z+dz*a+dx*b);
+        }
+      }
+      if(m>.07){
+        rodas(estado.carro);
+        for(const v of estado.remotos)rodas(v);
+        for(const v of estado.trafego){if(n>=limite)break;rodas(v);}
+      }
+      spray.visible=n>0;
+      if(n){respingos.setDrawRange(0,n);posSpray.needsUpdate=true;spray.material.opacity=.48*m;}
+      vidro.hidden=estado.modo!=="interna"||!!estado.ape||estado.chuva<.02||!!jogador.moto;
+      if(vidro.hidden||t-ultimoVidro<.05)return;
+      ultimoVidro=t;
+      const g=gVidro,l=estado.carro.luzes.limpador;
+      g.clearRect(0,0,800,450);
+      g.strokeStyle="rgba(240,250,255,.65)";g.fillStyle="rgba(66,92,118,.26)";
+      for(let i=0;i<(alta?155:75)*estado.chuva;i++){
+        const x=(i*137.4)%800,y=(i*73.7+t*(7+i%23))%308;
+        if(l&&Math.hypot(x-400,y-370)<360&&(t*(l===1? .55:1.1)+x/2200)%1<.76)continue;
+        g.beginPath();g.ellipse(x,y,1+i%3,2+i%5,.07,0,Math.PI*2);g.fill();
+        g.beginPath();g.arc(x,y,1+i%3,.5,2.7);g.stroke();
+      }
+    }
+
+    function tempoAtmosferico(p,chuva,dt,estado){
+      const m=estado.molhado??chuva;
+      aguaPneus(estado,p,m);
+      mAsfalto.envMapIntensity=m*(.12+sol.intensity*.13);
+      pocas.envMapIntensity=m*.6;
+      laminas.visible=m>.24;chuva3d.visible=chuva>.01;pocas.opacity=.85*(m-.24);
       scene.fog.far=VISTA*(1-.5*chuva);scene.fog.near=VISTA*(.35-.27*chuva);
-      mAsfalto.roughness=.95-.76*chuva;mAsfalto.color.setScalar(1-.49*chuva);
-      asfaltoQuebrado.roughness=.86-.8*chuva;
+      mAsfalto.roughness=.95-.76*m;mAsfalto.color.setScalar(1-.49*m);
+      asfaltoQuebrado.roughness=.86-.8*m;
       if(!chuva3d.visible)return;
       scene.fog.color.lerp(nuvem,chuva*.42);ceuMat.color.copy(scene.fog.color);
       sol.intensity*=1-.64*chuva;brilho.material.opacity*=1-chuva;solBola.visible=solBola.visible&&chuva<.65;
@@ -8447,7 +8558,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const frente=M.relevoLombada(x+ex,z+ez),tras=M.relevoLombada(x-ex,z-ez);
       const largura=o.moto?0:(o.perfil?.W||1.7)*.39;
       const lx=-Math.sin(c.ang||0)*largura,lz=Math.cos(c.ang||0)*largura;
-      const queda=(a,b)=>M.buracoEm(a+lx,b+lz)||M.buracoEm(a-lx,b-lz)? .065:0;
+      const queda=(a,b)=>(M.buracoEm(a+lx,b+lz)||M.buracoEm(a-lx,b-lz))?.profundidade||0;
       const qf=queda(x+ex,z+ez),qt=queda(x-ex,z-ez);
       o.grupo.position.y+=h+(frente+tras-qf-qt)/2;
       o.grupo.rotation.z+=Math.atan((qt-qf)/(2*e));
@@ -8467,7 +8578,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const { carro: c, dt, hora, modo, olhar, pisca, trafego, remotos, tempoSemaforo } = estado;
       const S = Fisica.ficha(c);
       ceuPelaHora(hora, c.x, c.z);
-      tempoAtmosferico(estado.ape||c,estado.chuva||0,dt||0);
+      tempoAtmosferico(estado.ape||c,estado.chuva||0,dt||0,estado);
       atualizarCacos(dt || 0);
       for (const h of moinhos) h.rotation.z += (dt || 0) * 0.6;
       const tPisca = performance.now() / 1000;
@@ -8543,12 +8654,21 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         s3.estado = e;
         for (const cor in s3.mats) s3.mats[cor].emissiveIntensity = cor === e ? 3.2 : 0;
       }
+      brilhosRua.visible=noite>.5&&estado.molhado>.03;
+      haloRua.opacity=.62*estado.molhado;
       // luzes dos postes mais perto (só à noite)
       if (noite > 0.5) {
         const perto = M.postes.map((p) => [p, (p.x - c.x) ** 2 + (p.z - c.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 4);
         luzesPoste.forEach((l, i) => {
           const p = perto[i] && perto[i][0];
           if (!p) { l.intensity = 0; return; }
+          if(brilhosRua.visible){
+            const dx=Math.cos(p.ang),dz=Math.sin(p.ang),x=p.x+3*dx,z=p.z+3*dz;
+            const dy=(M.altura(x-dz,z+dx)-M.altura(x+dz,z-dx))/2;
+            const dh=(M.altura(x+dx,z+dz)-M.altura(x-dx,z-dz))/2;
+            brilhosRua.setMatrixAt(i,new T.Matrix4().set(3*dx,0,-8*dz,x,3*dh,1,8*dy,M.altura(x,z)+.067,3*dz,0,8*dx,z,0,0,0,1));
+            brilhosRua.instanceMatrix.needsUpdate=true;
+          }
           l.position.set(p.x + Math.cos(p.ang) * 2, M.altura(p.x,p.z)+7.5, p.z + Math.sin(p.ang) * 2); l.intensity = 160;
         });
       } else luzesPoste.forEach((l) => (l.intensity = 0));
@@ -9272,7 +9392,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if(a.tipo===tipo && a.scene===scene)continue;
       if(a.grupo){liberar(a.grupo);a.grupo=null;}
       a.scene=scene;a.tipo=tipo;a.empresa=!!empresa;a.casa=!empresa;
-      a.nome=empresa?Vida.negocios[tipo][0]:tipo==="proprio"?(a.chave.endsWith("-Casa")?"Minha casa":"Meu terreno"):"Casa em "+a.cidade.nome;
+      a.nome=empresa?Vida.negocios[tipo][0]:tipo==="proprio"?(a.chave.endsWith("-Casa")?"Minha casa":"Meu terreno"):a.chave==="an-Casa"?"Casa base · Artur Nogueira":"Casa em "+a.cidade.nome;
       if(tipo==="livre" && !a.b.terreno) continue;
       const g=a.grupo=new T.Group();scene.add(g);
       g.position.set(a.b.x,a.piso,a.b.z);g.rotation.y=-a.b.ang;
@@ -9315,16 +9435,88 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     placa(sala,a.nome,cor,2.64,-4.86,6,.95);
     caixa(sala,0,1.25,4.85,1.8,2.5,.1,0x533523);
     let atendente;
+    const portas=[],p=cam.position;
+    let sentado=false,deitado=false;
+    function porta(x,z,horizontal,aberta){
+      const folha=caixa(sala,x,1.16,z,horizontal?1.2: .1,2.32,horizontal ? .1:1.2,0x875938);
+      const bloco={x,z,w:horizontal ? .88: .33,l:horizontal ? .33: .88};
+      const d={x,z,folha,bloco,horizontal,aberta,t:aberta?1:0};
+      portas.push(d);
+      if(!aberta)obst.push(bloco);
+    }
+    function alvo(){
+      if(sentado||deitado)return "Levantar";
+      const perto=(x,z,r)=>Math.hypot(p.x-x,p.z-z)<r;
+      if(a.loja==="prefeitura"&&perto(0,.35,1.85))return "Urna eletrônica";
+      if(!a.casa)return "";
+      if(perto(0,4.85,1.55))return "Sair de casa";
+      const d=portas.find(d=>perto(d.x,d.z,1.25));
+      if(d)return d.aberta?"Fechar porta":"Abrir porta";
+      if(perto(-3.45,-2.9,2.05))return "Dormir";
+      if(perto(-3.78,2,1.95))return "Sentar no sofá";
+      return "";
+    }
+    const antes=new T.Vector3();let rumoAntes=0;
+    function agir(){
+      const acao=alvo();
+      if(acao==="Levantar"){p.copy(antes);cam.rotation.y=rumoAntes;sentado=deitado=false;cam.rotation.x=-.13;}
+      else if(acao==="Sentar no sofá"){
+        rumoAntes=cam.rotation.y;antes.copy(p);p.set(-3.9,1.12,2);cam.rotation.y=-Math.PI/2;sentado=true;
+      }else if(acao.endsWith("porta")){
+        const d=portas.find(d=>Math.hypot(d.x-p.x,d.z-p.z)<1.25);
+        if(d.aberta){
+          if(Math.abs(p.x-d.x)<d.bloco.w&&Math.abs(p.z-d.z)<d.bloco.l)return "Afaste-se para fechar";
+          obst.push(d.bloco);
+        }else obst.splice(obst.indexOf(d.bloco),1);
+        d.aberta=!d.aberta;
+      }
+      return acao;
+    }
+    function acordar(){
+      rumoAntes=cam.rotation.y;antes.copy(p);p.set(-3.5,1.06,-3.48);cam.rotation.set(-.22,Math.PI,0,"YXZ");deitado=true;
+    }
     if(a.casa){
-      caixa(sala,0,.012,0,4.6,.02,3,0x984933);
-      movel(-3,.4,0,1.35,.8,3.3,0x306570);
-      movel(-3.6,.94,0,.35,.8,3.3,0x234957);
-      for(const z of [-1,0,1]) caixa(sala,-3.2,1,z,.36,.56,.75,z?0xffbf55:0xfbf3db);
-      movel(-.6,.28,0,1.25,.56,2.1,0x633f28);
-      movel(3.8,.4,0,1,.8,3.2,0x643e29);
-      movel(3.8,1.5,0,.15,1.4,2.6,0x142237);
-      movel(0,.45,-4,5,.9,1,0xf7e6ca);
-      for(let i=-2;i<=2;i++)caixa(sala,i,.91,-4,.95,.06,1,0x64472d);
+      const parede=(x,z,w,d)=>movel(x,1.7,z,w,3.4,d,0xf1e2c8);
+      // Sala e cozinha na frente, quarto e banheiro nos fundos.
+      parede(-4,0,2,.14);parede(.1,0,3.8,.14);parede(4.1,0,1.8,.14);
+      porta(-2.4,0,true,false);porta(2.6,0,true,false);parede(.4,-2.5,.14,5);
+      parede(.4,.65,.14,1.3);parede(.4,3.75,.14,2.5);porta(.4,1.9,false,true);
+      caixa(sala,-2,.02,2.1,3.8,.03,2.8,0xa55640);
+      movel(-3.95,.38,2,1.25,.72,2.7,0x236064);
+      movel(-4.45,.92,2,.28,1.15,2.8,0x17494c);
+      for(const z of [1.2,2,2.8])caixa(sala,-4.15,.9,z,.36,.6,.72,z===2?0xffbd4a:0xe5dfc8);
+      movel(-.87,.31,2,.66,.62,2.2,0x71452a);
+      caixa(sala,-.88,1.39,2,.14,1.26,2.18,0x12141b);
+      caixa(sala,-.97,1.39,2,.04,1.1,2,0x356077);
+      // Cozinha
+      movel(4.12,1.07,.83,1.23,2.14,1.25,0xd7dddc);
+      caixa(sala,3.49,1.53,.83,.05,.05,1.22,0x495a61);
+      caixa(sala,3.46,1.05,.38,.07,.58,.06,0x35404a);
+      movel(4.24,.47,3.25,1.04,.94,2.9,0x426461);
+      caixa(sala,4.24,.98,3.25,1.18,.1,3,0xe0d6bc);
+      movel(2,.79,3.4,1.54,.12,1,0xb67b43);
+      caixa(sala,2,.38,3.4,.24,.76,.24,0x734627);
+      for(const k of [-1,1]){
+        movel(2,.27,3.4+k*.85,.62,.54,.56,0x6c452f);
+        caixa(sala,2,.75,3.4+k*1.12,.62,.64,.08,0x6c452f);
+      }
+      // Quarto
+      movel(-3.45,.35,-2.9,2.1,.7,2.9,0xe7e0d0);
+      caixa(sala,-3.45,.73,-2.51,2.13,.16,2.1,0x317887);
+      for(const x of [-4,-2.95])caixa(sala,x,.83,-3.91,.89,.22,.63,0xfff7eb);
+      movel(-.27,1.32,-3,1,2.64,2.65,0x845135);
+      // Banheiro
+      caixa(sala,2.65,.02,-2.5,4.3,.03,4.8,0x9fc0bc);
+      movel(1.19,.45,-2,.9,.9,1.22,0xe9f4f1);
+      caixa(sala,.55,1.6,-2,.08,1.04,1.18,0x8aadb4);
+      movel(3.9,.28,-3.87,.75,.56,1,0xf2f2ee);
+      caixa(sala,3.9,.8,-4.32,.75,.8,.3,0xffffff);
+      movel(4.15,1.08,-1.4,1.3,2.16,.06,0x87adaf);
+      caixa(sala,4.43,2.27,-.72,.5,.12,.45,0xc1c9c6);
+      for(const x of [-2.5,2.5])for(const z of [-2.5,2.5]){
+        const foco=new T.PointLight(0xffe7bd,5,5);foco.position.set(x,3.1,z);sala.add(foco);
+        caixa(sala,x,3.43,z,.92,.12,.54,0xfff4d2);
+      }
     }else{
       atendente=Modelos.criarPessoa(cor,{detalhe:true});
       atendente.grupo.position.set(0,0,-3.66);
@@ -9392,13 +9584,27 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           caixa(sala,k*3.42,.4+i*.64,n*.52-2,.25,.42,.38,[0xe78b22,0x259184,0xf7d260,0xbb423d][(i+n)%4]);
       }
     }
+    if(a.loja==="prefeitura"){
+      movel(0,.52,.35,1.55,1.04,.8,0x41505c);
+      caixa(sala,0,1.23,.35,1.25,.45,.58,0xf6f5ee);
+      caixa(sala,-.24,1.23,.65,.63,.31,.03,0x246373);
+      for(let i=0;i<9;i++)caixa(sala,.21+i%3*.13,1.34-Math.floor(i/3)*.105,.66,.104,.08,.04,0x202328);
+      placa(sala,"VOTAÇÃO",0x184f6a,2.25,.22,2,.43);
+    }
     cam.position.set(0,1.62,3.7);cam.rotation.x=-.13;cam.rotation.order="YXZ";
-    function quadro(dt,seg,teclas){
+    function quadro(dt,seg,teclas,minutos){
+      for(const d of portas){
+        d.t+=((d.aberta?1:0)-d.t)*Math.min(1,dt*14);
+        if(d.horizontal)d.folha.position.x=d.x+1.25*d.t;
+        else d.folha.position.z=d.z+1.25*d.t;
+      }
+      const dia=Math.max(0,Math.sin(((minutos%1440)/720-.5)*Math.PI));
+      sala.children[0].intensity=1.05+dia*.85;luz.intensity=dia*4+9;
       const giro=+!!teclas.ArrowLeft- +!!teclas.ArrowRight;
       cam.rotation.y+=giro*dt*2;
       const frente=+seg("peFrente")-seg("peTras"),lado=+seg("peDir")-seg("peEsq");
       const cos=Math.cos(cam.rotation.y),sin=Math.sin(cam.rotation.y),p=cam.position;
-      const passo=dt*3/Math.max(1,Math.hypot(frente,lado));
+      const passo=sentado||deitado?0:dt*3/Math.max(1,Math.hypot(frente,lado));
       const livre=(x,z)=>Math.max(Math.abs(x),Math.abs(z))<4.44&&!obst.some(b=>Math.abs(x-b.x)<b.w&&Math.abs(z-b.z)<b.l);
       const x=p.x+passo*(lado*cos-frente*sin),z=p.z-passo*(frente*cos+lado*sin);
       if(livre(x,p.z))p.x=x;
@@ -9411,9 +9617,63 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       cam.aspect=renderer.domElement.width/renderer.domElement.height;cam.updateProjectionMatrix();
       renderer.render(sala,cam);
     }
-    return {a,quadro,sair:()=>liberar(sala)};
+    return {a,quadro,alvo,agir,acordar,cam,sair:()=>liberar(sala)};
   }
   global.Interiores={enderecos,perto,atualizar,entrar};
+})(globalThis);
+
+</script>
+<script>
+// Ano fictício de 365 dias. 04/10 é o dia zero da campanha.
+(function(g){
+  const nomes=["Flávio Bolsonaro · PL","Jair Bolsonaro · PL","Lula · PT"];
+  function iniciar(j){
+    if(j.calendario)return j.calendario;
+    const ordem=[0,1,2];
+    for(let i=2;i>0;i--){
+      const k=Math.floor(Math.random()*(i+1));[ordem[i],ordem[k]]=[ordem[k],ordem[i]];
+    }
+    // Distribuição simétrica sem maioria absoluta, para simular sempre os dois turnos.
+    const votos=[25,25,25];
+    for(let n=0;n<25;){
+      const i=Math.floor(Math.random()*3);
+      if(votos[i]<48){votos[i]++;n++;}
+    }
+    return j.calendario={dia:0,ordem,votos,confirmados:[],avisado:-1};
+  }
+  function data(d){
+    const meses=[31,28,31,30,31,30,31,31,30,31,30,31];
+    let n=(d+276)%365,m=0;
+    while(n>=meses[m])n-=meses[m++];
+    return String(n+1).padStart(2,"0")+"/"+String(m+1).padStart(2,"0");
+  }
+  function avancar(j,n){
+    const c=iniciar(j);
+    c.dia+=n;
+    if(c.dia>21&&!c.segundo)apurar(c);
+    if(c.dia>=365){const resto=c.dia%365;delete j.calendario;iniciar(j).dia=resto;}
+  }
+  function turno(c){return c.dia===0?1:c.dia===21?2:0;}
+  function finalistas(c){
+    return [...c.ordem].sort((a,b)=>c.votos[b]-c.votos[a]).slice(0,2).sort();
+  }
+  function opcoes(c){return turno(c)===1?[0,1,2]:turno(c)===2?finalistas(c):[];}
+  function apurar(c){
+    const f=finalistas(c);
+    c.segundo=[0,0,0];
+    for(let i=0;i<100;i++)c.segundo[f[Math.floor(Math.random()*2)]]++;
+  }
+  function confirmar(c,t,id){
+    if(!t||turno(c)!==t||c.confirmados.includes(t)||!opcoes(c).includes(id))return false;
+    if(t===1)c.votos[id]++;
+    else{
+      apurar(c);
+      c.segundo[id]++;
+    }
+    c.confirmados.push(t);
+    return true;
+  }
+  g.Calendario={iniciar,data,avancar,turno,finalistas,opcoes,confirmar,nomes};
 })(globalThis);
 
 </script>
@@ -9439,6 +9699,97 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const M = Mapa.criar();
   const portas=Interiores.enderecos(M);
   let interior=null, guia=null;
+  const urna=$("urna"),cal=$("abrirAgenda");
+  let dormindo=false,ultimoDiaOnline=null;
+  const botoes=(txt,id)=>'<button type="button" data-id="'+id+'">'+txt+'</button>';
+  function janela(titulo,html,acao){
+    if(document.pointerLockElement)document.exitPointerLock();
+    for(const k in teclas)teclas[k]=false;
+    urna.innerHTML='<small>BRASIL ROAD · SIMULAÇÃO</small><h2>'+titulo+'</h2>'+html+botoes("Fechar","sair");
+    urna.onclick=e=>{
+      const b=e.target.closest("button");
+      if(!b)return;
+      Som.clique();
+      if(b.dataset.id==="sair")urna.close();else acao(b.dataset.id);
+    };
+    if(!urna.open)urna.showModal();
+    urna.querySelector('[data-id=sair]').focus();
+  }
+  function diaEleitoral(){
+    const c=J.calendario,t=Calendario.turno(c);
+    const txt=Calendario.data(c.dia)+(t?(c.confirmados.includes(t)?" ✓":" 🗳"):"");
+    if(cal.textContent!==txt)cal.textContent=txt;
+    if(t&&c.avisado!==c.dia){
+      c.avisado=c.dia;
+      if(!c.confirmados.includes(t))avisar("Hoje é dia de eleição · "+t+"º turno opcional · abra o calendário","ok");
+    }
+  }
+  function agenda(){
+    const c=J.calendario;
+    const etapa=(d,t)=>'<p><b>'+Calendario.data(d)+' · '+t+'º turno</b> — '+
+      (c.confirmados.includes(t)?"✓ Voto confirmado":c.dia===d?"Aberto hoje":c.dia>d?"Encerrado":"Agendado")+'</p>';
+    const casa=portas.find(a=>a.chave==="an-Casa");
+    const lista=portas.filter(a=>a.loja==="prefeitura");
+    const resultado=c.dia>21&&c.segundo?'<p>Resultado da simulação · '+Calendario.finalistas(c).map(i=>Calendario.nomes[i]+" ("+c.segundo[i]+")").join(" · ")+'</p>':"";
+    janela("Calendário · "+Calendario.data(c.dia),etapa(0,1)+etapa(21,2)+resultado+
+      '<p>Voto opcional. Cem eleitores fictícios votam na simulação local. Os dois mais votados avançam. Empates no primeiro turno são resolvidos por sorteio.</p>'+
+      '<p>Estacione na prefeitura, desça, entre e aproxime-se da urna. Use Enter.</p>'+
+      lista.map(a=>botoes("🗳 "+a.cidade.nome,a.cidade.id)).join("")+
+      botoes("⌂ Casa base · Artur Nogueira","casa"),id=>{
+        const a=id==="casa"?casa:lista.find(o=>o.cidade.id===id);
+        if(!a)return;
+        urna.close();guia=a;
+        if(id!=="casa"&&!J.trabalho&&!manobra)definirDestino({comercio:"prefeitura_"+id});
+        avisar("Destino marcado · "+a.nome,"ok");
+      });
+  }
+  cal.onclick=agenda;
+  function votar(){
+    const c=J.calendario,t=Calendario.turno(c);
+    const msg=texto=>janela("Urna eletrônica","<p>"+texto+"</p>",()=>{});
+    if(!t)return msg("Urna fechada. Votação em 04/10 e 25/10.");
+    if(c.confirmados.includes(t))return msg("✓ Você já votou neste turno.");
+    if(Math.abs(carro.v)>.2||Math.hypot(carro.x-interior.a.x,carro.z-interior.a.z)>55)
+      return msg("Estacione seu veículo perto da prefeitura para votar.");
+    janela(t+"º turno · "+Calendario.data(c.dia),'<p>Escolha uma opção ou feche a urna sem votar.</p>'+
+      Calendario.opcoes(c).map(i=>botoes(Calendario.nomes[i],i)).join(""),id=>{
+        const i=Number(id);
+        janela("Confira seu voto","<h3>"+Calendario.nomes[i]+"</h3>"+botoes("Corrigir","voltar")+botoes("Confirmar voto","confirmar"),async cmd=>{
+          if(cmd==="voltar")return votar();
+          if(cmd!=="confirmar"||!Calendario.confirmar(c,t,i))return msg("O turno mudou ou o voto já foi registrado.");
+          Som.sucesso();diaEleitoral();msg("✓ Você votou no "+t+"º turno. Votação concluída.");
+          if(!await salvarJogo(true))avisar("O voto ficou somente nesta sessão.","erro");
+        });
+      });
+  }
+  function cama(){
+    const c=J.calendario;
+    if(rede?.pronto||J.trabalho||J.vida.evento?.aceito){
+      janela("Descanso",rede?.pronto?"O relógio é compartilhado. Durma no modo individual para avançar o tempo.":"Termine o serviço antes de dormir.",()=>{});return;
+    }
+    const dias=J.minutos%1440<420?0:1;
+    janela("Quarto · "+hora(),"<p>Acordar às 07:00 de "+Calendario.data(c.dia+dias)+".</p>"+botoes("DORMIR","manha")+
+      (c.dia<20?botoes("Dormir até 25/10 · pula os dias intermediários","turno"):""),cmd=>{
+        urna.close();dormindo=true;
+        $("sono").classList.add("noite");
+        setTimeout(()=>{
+          const salto=cmd==="turno"?21-c.dia:dias;
+          J.minutos=(Math.floor(J.minutos/1440)+salto)*1440+420;
+          Calendario.avancar(J,salto);interior.acordar();salvarJogo(true);
+          $("sono").classList.remove("noite");dormindo=false;
+        },850);
+      });
+  }
+  function marcas(g,tr){
+    g.save();g.font="bold 14px system-ui";g.textAlign="center";
+    for(const a of locaisPublicos){
+      const [x,y]=tr(a.x,a.z);
+      g.fillStyle="#122e42";g.fillRect(x-10,y-10,20,20);
+      g.fillStyle="#fff";g.fillText(a.casa?"⌂":"🗳",x,y+5);
+    }
+    g.restore();
+  }
+  const locaisPublicos=portas.filter(a=>a.loja==="prefeitura"||a.chave==="an-Casa");
   function visitar(){
     const a=Interiores.perto(portas,ape);
     if(!a || ape.caido || manobra || abastecendo)return;
@@ -9450,7 +9801,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     $("hud").classList.add("escondida");
     $("visita").hidden=false;
     $("visita").textContent=a.nome+"  ·  "+T("{peFrente} {peEsq} {peTras} {peDir} andar")+"  ·  ← → girar  ·  Esc sair"+
-      (a.app?"  ·  Enter atendimento":a.empresa?"  ·  Enter retirar caixa":a.casa && a.tipo==="proprio"?"  ·  Enter dormir 6 h":!a.casa?"  ·  Enter falar com atendente":"");
+      (a.app?"  ·  Enter atendimento":a.empresa?"  ·  Enter retirar caixa":a.casa?"  ·  Enter interagir":!a.casa?"  ·  Enter falar com atendente":"");
     for(const k in teclas) teclas[k]=false;
     Som.atualizar(carro,{ape:true,pausado:true});
   }
@@ -9461,8 +9812,20 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     for(const k in teclas) teclas[k]=false;
   }
   function teclaInterior(e){
-    if(e.repeat)return;
+    if(e.repeat||dormindo)return;
     if(e.code==="Escape")return sairInterior();
+    if(e.code==="Enter"){
+      const acao=interior.agir();
+      if(acao==="Urna eletrônica")return votar();
+      if(acao==="Sair de casa")return sairInterior();
+      if(acao==="Dormir"){
+        if(interior.a.tipo==="proprio"||interior.a.chave==="an-Casa")cama();
+        else janela("Casa particular","Durma na casa base ou em um imóvel seu.",()=>{});
+        return;
+      }
+      if(acao){Som.clique();return;}
+      if(interior.a.casa)return;
+    }
     const a=interior.a;
     if(e.code==="Enter" && a.app){
       sairInterior();abrirCelular();celular.abrir(a.app);return;
@@ -9472,14 +9835,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       $("visita").textContent=a.nome+" · "+(fala[a.loja]||"Olá! Fique à vontade para conhecer a loja.")+" · Esc sair";
       return;
     }
-    if(e.code==="Enter" && (a.empresa || (a.casa && a.tipo==="proprio"))){
+    if(e.code==="Enter" && a.empresa){
       try {
-        if(a.empresa) Vida.gerir(J,a.cidade,false);
-        else {
-          Vida.exigir(!J.trabalho && !J.vida.evento?.aceito,"Conclua o serviço antes de dormir.");
-          J.minutos+=360;
-        }
-        sairInterior();salvarJogo(true);avisar(a.empresa?"Caixa retirado":"Você dormiu seis horas.","ok");
+        Vida.gerir(J,a.cidade,false);
+        sairInterior();salvarJogo(true);avisar("Caixa retirado","ok");
       }catch(err){$("visita").textContent=err.message+" · Esc sair";}
       return;
     }
@@ -9585,7 +9944,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     await new Promise((r) => setTimeout(r, 30));
     olhar.yaw = olhar.pitch = 0;
     noclip=tp=false; ultimoDisparo=-1; J = partida;
-    Vida.iniciar(J);
+    Vida.iniciar(J);Calendario.iniciar(J);ultimoDiaOnline=null;pista=null;
     J.vida.rebaixados??={}; J.vida.custom??={};
     patioHotel.clear();retirados.clear();pedido=null;
     for(const o of M.estacionados){o.retirado=false;o.ocultar?.(false);}
@@ -10630,6 +10989,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   function trocarCamera(i) { modoCam = i; olhar.yaw = olhar.pitch = 0; avisar("🎥 " + cena.CAMERAS[i].nome, "", "cam", 100); }
   document.addEventListener("keydown", (e) => {
+    if(urna.open||dormindo)return;
+    if(e.code==="Digit8"&&rodando&&!interior&&!telaAberta()&&!emGaragem){if(!e.repeat)agenda();return;}
     if (ConfigUI.aberta()) return;
     if(interior){if(!e.ctrlKey && !e.metaKey && !e.altKey){e.preventDefault();teclaInterior(e);}return;}
     if (telaAberta()==="telaCelular") {
@@ -10882,6 +11243,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         '<i></i>'.repeat(n)+'</span>'+nome+'<small>'+((op.escape||0)===i?"Instalado":possui?"Equipar":reais(valor))+'</small></button>';
     }).join("");
   }
+  let pista=null;
   let giroToque=false,climaManual=null,ultimoBuraco=null,batidaRua=0;
   const btnGiro=$("cortaGiro");
   btnGiro.onpointerdown=e=>{e.preventDefault();btnGiro.setPointerCapture(e.pointerId);giroToque=true;};
@@ -10905,7 +11267,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       hit=hit||M.buracoEm(c.x+a*dx-b*dz,c.z+a*dz+b*dx);
     }
     if(hit&&hit!==ultimoBuraco&&Math.abs(c.v)>.6){
-      const forca=Math.min(1,.14+Math.abs(c.v)/25);
+      const forca=Math.min(1,(.14+Math.abs(c.v)/25)*hit.profundidade/.067);
       cena.sacudir(forca);Som.buraco(forca);c.v*=1-.035*forca;
     }
     ultimoBuraco=hit;
@@ -11045,6 +11407,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
     { const [x,y]=tr(M.dismarlub.x,M.dismarlub.z); g.fillStyle="#ffda43";g.font="bold 13px Arial";g.fillText("🛢️ DISMARLUB",x,y); }
     if (e > 0.25) for (const em of M.empresas) { const [x, y] = tr(em.x, em.z); g.font = "13px Arial"; g.fillText(ICONE_EMP[em.cat] || "🏢", x, y); }
+    marcas(g,tr);
     if (carro) { const [x, y] = tr(carro.x, carro.z); g.save(); g.translate(x, y); g.rotate(carro.ang + PI / 2); g.fillStyle = "#ffcc00"; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(-7, 8); g.closePath(); g.fill(); g.restore(); }
     iconesOnline(g,tr,false);
     // escala
@@ -11103,6 +11466,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     for (const h of M.hoteis) { const [x, y] = tr(h.x, h.z); g.fillText("🏨", x, y + 5); }
     {const [x,y]=tr(M.dismarlub.x,M.dismarlub.z);g.fillText("🛢️",x,y);}
     for (const em of M.empresas) { if (Math.abs(em.x - ref.x) > 450 || Math.abs(em.z - ref.z) > 450) continue; const [x, y] = tr(em.x, em.z); g.fillText(ICONE_EMP[em.cat] || "🏢", x, y + 5); }
+    marcas(g,tr);
     if (ape) { const [x, y] = tr(carro.x, carro.z); g.fillStyle = "#ffcc00"; g.font = "13px Arial"; g.fillText("🚗", x, y + 5); }
     iconesOnline(g,tr,true);
     g.restore();
@@ -11192,7 +11556,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if(d<3 && ape)guia=null;
     }
     const porta=ape && Interiores.perto(portas,ape);
-    if(porta)interacaoTxt="Enter · "+porta.nome+(porta.casa && !porta.b.terreno && porta.tipo!=="proprio"?" (visita)":"");
+    if(porta)interacaoTxt="Enter · "+porta.nome+(porta.casa && porta.chave!=="an-Casa" && !porta.b.terreno && porta.tipo!=="proprio"?" (visita)":"");
     $("hInteracao").classList.toggle("escondida", !interacaoTxt);
     $("hInteracao").textContent = interacaoTxt;
   }
@@ -11220,7 +11584,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         celular.atualizar();
         if(rede.pronto){
           const t=rede.agora()/1000;
-          J.minutos=t%1440;
+          const diaSala=Math.floor(t/1440);
+          if(ultimoDiaOnline!==null&&diaSala>ultimoDiaOnline)Calendario.avancar(J,1);
+          ultimoDiaOnline=diaSala;J.minutos=t%1440;
           trafego.estado.tempo=t%86400-dt;
           if($("celHora").textContent!==hora())$("celHora").textContent=hora();
         }
@@ -11228,7 +11594,21 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         if(ape?.carona && (pausado||telaAberta()))seguirCarona(rede.lista());
         rede.enviar(carro,{custom:{...acabamento(),compras:undefined},fm:celular.emitindo(),baixo:baixo(),policia:busca.viaturas.map(({x,z,ang,v})=>({x,z,ang,v})),nome:nomeOnline,cor:corDoVeiculo(carro.modeloId),aPe:!!ape,px:ape?.x,pz:ape?.z,carona:ape?.carona?.id});
       }
-      if(interior){interior.quadro(dt,seg,teclas);agendar(quadro);return;}
+      if(!rede?.pronto&&!urna.open&&!dormindo&&(interior||(!emGaragem&&!pausado&&!telaAberta()))){
+        const dia=Math.floor(J.minutos/1440);J.minutos+=dt;
+        if(Math.floor(J.minutos/1440)>dia)Calendario.avancar(J,1);
+      }
+      diaEleitoral();
+      if(interior){
+        interior.quadro(urna.open||dormindo?0:dt,seg,teclas,J.minutos);
+        const acao=interior.alvo();
+        if(interior.a.casa||interior.a.loja==="prefeitura"){
+          const ajuda=acao?"Enter · "+acao:interior.a.casa?"Vá até uma porta, sofá ou cama":"Aproxime-se da urna";
+          const txt=Calendario.data(J.calendario.dia)+" · "+hora()+" · "+ajuda+" · WASD andar · ← → girar · Esc sair";
+          if($("visita").textContent!==txt)$("visita").textContent=txt;
+        }
+        agendar(quadro);return;
+      }
       if (emGaragem && garagem3d) {
         Som.atualizar(carro, { ape: true, pausado: true });
         const digitando = document.activeElement === $("gBusca");
@@ -11247,9 +11627,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         return;
       }
       const c = carro;
-      const ativo = !pausado && !telaAberta();
+      const ativo = !pausado && !telaAberta() && !urna.open;
       interacaoTxt = "";
-      const chuva=clima();
+      const chuva=clima(),fase=(J.minutos+80)%240;
+      const alvoAgua=climaManual===null||rede?.pronto?Math.max(0,Math.min(1,fase/18,(170-fase)/86)):chuva;
+      if(pista===null||rede?.pronto)pista=alvoAgua;
+      else if(ativo)pista+=Math.max(-dt/55,Math.min(dt/12,alvoAgua-pista));
       const pad = lerControle();
       btnGiro.hidden=!!ape;
       const girar=ativo&&!ape&&(teclas.Digit0||giroToque);
@@ -11260,7 +11643,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if($("tempoRua").textContent!==textoTempo)$("tempoRua").textContent=textoTempo;
       if (ativo) {
         relogio += dt;
-        if(!rede?.pronto)J.minutos += dt;                  // 1 segundo = 1 minuto do jogo
+
         J.stats.tempo += dt;
         const eventoAntes=J.vida.evento;
         const noticia=Vida.atualizar(J,M,c,!J.trabalho && !manobra && !ape);
@@ -11281,7 +11664,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         c.caido = c.caidoAte > relogio;            // moto no chão: só levanta depois de uns segundos
         if (c.caido) { c.v = 0; c.motorLigado = false; }
         const onde0 = M.ondeEsta(c.x, c.z);
-        const amb = { oleo:!manobra && J.vida.oleo?.[c.modeloId]>c.odometro, toneladas:J.trabalho?.etapa==="entregar"?J.trabalho.toneladas:0, pecas: manobra ? null : J.vida.pecas[c.modeloId], aderencia: onde0.asfalto ? 8.5-1.65*chuva : 5.5-chuva, terra: !onde0.asfalto };
+        const amb = { oleo:!manobra && J.vida.oleo?.[c.modeloId]>c.odometro, toneladas:J.trabalho?.etapa==="entregar"?J.trabalho.toneladas:0, pecas: manobra ? null : J.vida.pecas[c.modeloId], aderencia: onde0.asfalto ? 8.5-1.65*pista : 5.5-pista, terra: !onde0.asfalto };
         const odo0 = c.odometro,rpmAntes=c.rpm;
         for (let k = 0; k < 2; k++) Fisica.atualizarCarro(c, ent, dt / 2, amb);
         if(c.cortando){
@@ -11407,7 +11790,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const t=J.trabalho;
         cena.jogador.cargaVisual(t?.toneladas && t.etapa==="entregar" ? (t.item.includes("cana-de-açúcar")?"cana":"caixas") : null);
       }
-      cena.atualizar({ ape, custom:acabamento(),chuva,pulso,baixo:baixo(), relogio, meuId:rede?.meuId, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
+      cena.atualizar({ ape, custom:acabamento(),chuva,molhado:pista,pulso,baixo:baixo(), relogio, meuId:rede?.meuId, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
       tGps -= dt;
       if (tGps <= 0 && (cena.cockpit.moto || cena.cockpit.multimidia)) { tGps = 0.25; GPS.desenharTela(cena.cockpit.cvGps, M, c, rota, progresso, { instrucao: destino && progresso ? GPS.instrucao(progresso, destino.nome).curta : "", estrada: est.onde.e ? (est.onde.e.sigla || est.onde.e.nome) : est.onde.cidade ? est.onde.cidade.nome : "", limite: est.limite, eta: etaSeg() }); cena.cockpit.texGps.needsUpdate = true; }
       const desenhar = !pularQuadros || diag.quadros % pularQuadros === 0 || diag.quadros < 3;

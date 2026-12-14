@@ -19,6 +19,97 @@
   const M = Mapa.criar();
   const portas=Interiores.enderecos(M);
   let interior=null, guia=null;
+  const urna=$("urna"),cal=$("abrirAgenda");
+  let dormindo=false,ultimoDiaOnline=null;
+  const botoes=(txt,id)=>'<button type="button" data-id="'+id+'">'+txt+'</button>';
+  function janela(titulo,html,acao){
+    if(document.pointerLockElement)document.exitPointerLock();
+    for(const k in teclas)teclas[k]=false;
+    urna.innerHTML='<small>BRASIL ROAD · SIMULAÇÃO</small><h2>'+titulo+'</h2>'+html+botoes("Fechar","sair");
+    urna.onclick=e=>{
+      const b=e.target.closest("button");
+      if(!b)return;
+      Som.clique();
+      if(b.dataset.id==="sair")urna.close();else acao(b.dataset.id);
+    };
+    if(!urna.open)urna.showModal();
+    urna.querySelector('[data-id=sair]').focus();
+  }
+  function diaEleitoral(){
+    const c=J.calendario,t=Calendario.turno(c);
+    const txt=Calendario.data(c.dia)+(t?(c.confirmados.includes(t)?" ✓":" 🗳"):"");
+    if(cal.textContent!==txt)cal.textContent=txt;
+    if(t&&c.avisado!==c.dia){
+      c.avisado=c.dia;
+      if(!c.confirmados.includes(t))avisar("Hoje é dia de eleição · "+t+"º turno opcional · abra o calendário","ok");
+    }
+  }
+  function agenda(){
+    const c=J.calendario;
+    const etapa=(d,t)=>'<p><b>'+Calendario.data(d)+' · '+t+'º turno</b> — '+
+      (c.confirmados.includes(t)?"✓ Voto confirmado":c.dia===d?"Aberto hoje":c.dia>d?"Encerrado":"Agendado")+'</p>';
+    const casa=portas.find(a=>a.chave==="an-Casa");
+    const lista=portas.filter(a=>a.loja==="prefeitura");
+    const resultado=c.dia>21&&c.segundo?'<p>Resultado da simulação · '+Calendario.finalistas(c).map(i=>Calendario.nomes[i]+" ("+c.segundo[i]+")").join(" · ")+'</p>':"";
+    janela("Calendário · "+Calendario.data(c.dia),etapa(0,1)+etapa(21,2)+resultado+
+      '<p>Voto opcional. Cem eleitores fictícios votam na simulação local. Os dois mais votados avançam. Empates no primeiro turno são resolvidos por sorteio.</p>'+
+      '<p>Estacione na prefeitura, desça, entre e aproxime-se da urna. Use Enter.</p>'+
+      lista.map(a=>botoes("🗳 "+a.cidade.nome,a.cidade.id)).join("")+
+      botoes("⌂ Casa base · Artur Nogueira","casa"),id=>{
+        const a=id==="casa"?casa:lista.find(o=>o.cidade.id===id);
+        if(!a)return;
+        urna.close();guia=a;
+        if(id!=="casa"&&!J.trabalho&&!manobra)definirDestino({comercio:"prefeitura_"+id});
+        avisar("Destino marcado · "+a.nome,"ok");
+      });
+  }
+  cal.onclick=agenda;
+  function votar(){
+    const c=J.calendario,t=Calendario.turno(c);
+    const msg=texto=>janela("Urna eletrônica","<p>"+texto+"</p>",()=>{});
+    if(!t)return msg("Urna fechada. Votação em 04/10 e 25/10.");
+    if(c.confirmados.includes(t))return msg("✓ Você já votou neste turno.");
+    if(Math.abs(carro.v)>.2||Math.hypot(carro.x-interior.a.x,carro.z-interior.a.z)>55)
+      return msg("Estacione seu veículo perto da prefeitura para votar.");
+    janela(t+"º turno · "+Calendario.data(c.dia),'<p>Escolha uma opção ou feche a urna sem votar.</p>'+
+      Calendario.opcoes(c).map(i=>botoes(Calendario.nomes[i],i)).join(""),id=>{
+        const i=Number(id);
+        janela("Confira seu voto","<h3>"+Calendario.nomes[i]+"</h3>"+botoes("Corrigir","voltar")+botoes("Confirmar voto","confirmar"),async cmd=>{
+          if(cmd==="voltar")return votar();
+          if(cmd!=="confirmar"||!Calendario.confirmar(c,t,i))return msg("O turno mudou ou o voto já foi registrado.");
+          Som.sucesso();diaEleitoral();msg("✓ Você votou no "+t+"º turno. Votação concluída.");
+          if(!await salvarJogo(true))avisar("O voto ficou somente nesta sessão.","erro");
+        });
+      });
+  }
+  function cama(){
+    const c=J.calendario;
+    if(rede?.pronto||J.trabalho||J.vida.evento?.aceito){
+      janela("Descanso",rede?.pronto?"O relógio é compartilhado. Durma no modo individual para avançar o tempo.":"Termine o serviço antes de dormir.",()=>{});return;
+    }
+    const dias=J.minutos%1440<420?0:1;
+    janela("Quarto · "+hora(),"<p>Acordar às 07:00 de "+Calendario.data(c.dia+dias)+".</p>"+botoes("DORMIR","manha")+
+      (c.dia<20?botoes("Dormir até 25/10 · pula os dias intermediários","turno"):""),cmd=>{
+        urna.close();dormindo=true;
+        $("sono").classList.add("noite");
+        setTimeout(()=>{
+          const salto=cmd==="turno"?21-c.dia:dias;
+          J.minutos=(Math.floor(J.minutos/1440)+salto)*1440+420;
+          Calendario.avancar(J,salto);interior.acordar();salvarJogo(true);
+          $("sono").classList.remove("noite");dormindo=false;
+        },850);
+      });
+  }
+  function marcas(g,tr){
+    g.save();g.font="bold 14px system-ui";g.textAlign="center";
+    for(const a of locaisPublicos){
+      const [x,y]=tr(a.x,a.z);
+      g.fillStyle="#122e42";g.fillRect(x-10,y-10,20,20);
+      g.fillStyle="#fff";g.fillText(a.casa?"⌂":"🗳",x,y+5);
+    }
+    g.restore();
+  }
+  const locaisPublicos=portas.filter(a=>a.loja==="prefeitura"||a.chave==="an-Casa");
   function visitar(){
     const a=Interiores.perto(portas,ape);
     if(!a || ape.caido || manobra || abastecendo)return;
@@ -30,7 +121,7 @@
     $("hud").classList.add("escondida");
     $("visita").hidden=false;
     $("visita").textContent=a.nome+"  ·  "+T("{peFrente} {peEsq} {peTras} {peDir} andar")+"  ·  ← → girar  ·  Esc sair"+
-      (a.app?"  ·  Enter atendimento":a.empresa?"  ·  Enter retirar caixa":a.casa && a.tipo==="proprio"?"  ·  Enter dormir 6 h":!a.casa?"  ·  Enter falar com atendente":"");
+      (a.app?"  ·  Enter atendimento":a.empresa?"  ·  Enter retirar caixa":a.casa?"  ·  Enter interagir":!a.casa?"  ·  Enter falar com atendente":"");
     for(const k in teclas) teclas[k]=false;
     Som.atualizar(carro,{ape:true,pausado:true});
   }
@@ -41,8 +132,20 @@
     for(const k in teclas) teclas[k]=false;
   }
   function teclaInterior(e){
-    if(e.repeat)return;
+    if(e.repeat||dormindo)return;
     if(e.code==="Escape")return sairInterior();
+    if(e.code==="Enter"){
+      const acao=interior.agir();
+      if(acao==="Urna eletrônica")return votar();
+      if(acao==="Sair de casa")return sairInterior();
+      if(acao==="Dormir"){
+        if(interior.a.tipo==="proprio"||interior.a.chave==="an-Casa")cama();
+        else janela("Casa particular","Durma na casa base ou em um imóvel seu.",()=>{});
+        return;
+      }
+      if(acao){Som.clique();return;}
+      if(interior.a.casa)return;
+    }
     const a=interior.a;
     if(e.code==="Enter" && a.app){
       sairInterior();abrirCelular();celular.abrir(a.app);return;
@@ -52,14 +155,10 @@
       $("visita").textContent=a.nome+" · "+(fala[a.loja]||"Olá! Fique à vontade para conhecer a loja.")+" · Esc sair";
       return;
     }
-    if(e.code==="Enter" && (a.empresa || (a.casa && a.tipo==="proprio"))){
+    if(e.code==="Enter" && a.empresa){
       try {
-        if(a.empresa) Vida.gerir(J,a.cidade,false);
-        else {
-          Vida.exigir(!J.trabalho && !J.vida.evento?.aceito,"Conclua o serviço antes de dormir.");
-          J.minutos+=360;
-        }
-        sairInterior();salvarJogo(true);avisar(a.empresa?"Caixa retirado":"Você dormiu seis horas.","ok");
+        Vida.gerir(J,a.cidade,false);
+        sairInterior();salvarJogo(true);avisar("Caixa retirado","ok");
       }catch(err){$("visita").textContent=err.message+" · Esc sair";}
       return;
     }
@@ -165,7 +264,7 @@
     await new Promise((r) => setTimeout(r, 30));
     olhar.yaw = olhar.pitch = 0;
     noclip=tp=false; ultimoDisparo=-1; J = partida;
-    Vida.iniciar(J);
+    Vida.iniciar(J);Calendario.iniciar(J);ultimoDiaOnline=null;pista=null;
     J.vida.rebaixados??={}; J.vida.custom??={};
     patioHotel.clear();retirados.clear();pedido=null;
     for(const o of M.estacionados){o.retirado=false;o.ocultar?.(false);}
@@ -1210,6 +1309,8 @@
   }
   function trocarCamera(i) { modoCam = i; olhar.yaw = olhar.pitch = 0; avisar("🎥 " + cena.CAMERAS[i].nome, "", "cam", 100); }
   document.addEventListener("keydown", (e) => {
+    if(urna.open||dormindo)return;
+    if(e.code==="Digit8"&&rodando&&!interior&&!telaAberta()&&!emGaragem){if(!e.repeat)agenda();return;}
     if (ConfigUI.aberta()) return;
     if(interior){if(!e.ctrlKey && !e.metaKey && !e.altKey){e.preventDefault();teclaInterior(e);}return;}
     if (telaAberta()==="telaCelular") {
@@ -1462,6 +1563,7 @@
         '<i></i>'.repeat(n)+'</span>'+nome+'<small>'+((op.escape||0)===i?"Instalado":possui?"Equipar":reais(valor))+'</small></button>';
     }).join("");
   }
+  let pista=null;
   let giroToque=false,climaManual=null,ultimoBuraco=null,batidaRua=0;
   const btnGiro=$("cortaGiro");
   btnGiro.onpointerdown=e=>{e.preventDefault();btnGiro.setPointerCapture(e.pointerId);giroToque=true;};
@@ -1485,7 +1587,7 @@
       hit=hit||M.buracoEm(c.x+a*dx-b*dz,c.z+a*dz+b*dx);
     }
     if(hit&&hit!==ultimoBuraco&&Math.abs(c.v)>.6){
-      const forca=Math.min(1,.14+Math.abs(c.v)/25);
+      const forca=Math.min(1,(.14+Math.abs(c.v)/25)*hit.profundidade/.067);
       cena.sacudir(forca);Som.buraco(forca);c.v*=1-.035*forca;
     }
     ultimoBuraco=hit;
@@ -1625,6 +1727,7 @@
     }
     { const [x,y]=tr(M.dismarlub.x,M.dismarlub.z); g.fillStyle="#ffda43";g.font="bold 13px Arial";g.fillText("🛢️ DISMARLUB",x,y); }
     if (e > 0.25) for (const em of M.empresas) { const [x, y] = tr(em.x, em.z); g.font = "13px Arial"; g.fillText(ICONE_EMP[em.cat] || "🏢", x, y); }
+    marcas(g,tr);
     if (carro) { const [x, y] = tr(carro.x, carro.z); g.save(); g.translate(x, y); g.rotate(carro.ang + PI / 2); g.fillStyle = "#ffcc00"; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(-7, 8); g.closePath(); g.fill(); g.restore(); }
     iconesOnline(g,tr,false);
     // escala
@@ -1683,6 +1786,7 @@
     for (const h of M.hoteis) { const [x, y] = tr(h.x, h.z); g.fillText("🏨", x, y + 5); }
     {const [x,y]=tr(M.dismarlub.x,M.dismarlub.z);g.fillText("🛢️",x,y);}
     for (const em of M.empresas) { if (Math.abs(em.x - ref.x) > 450 || Math.abs(em.z - ref.z) > 450) continue; const [x, y] = tr(em.x, em.z); g.fillText(ICONE_EMP[em.cat] || "🏢", x, y + 5); }
+    marcas(g,tr);
     if (ape) { const [x, y] = tr(carro.x, carro.z); g.fillStyle = "#ffcc00"; g.font = "13px Arial"; g.fillText("🚗", x, y + 5); }
     iconesOnline(g,tr,true);
     g.restore();
@@ -1772,7 +1876,7 @@
       if(d<3 && ape)guia=null;
     }
     const porta=ape && Interiores.perto(portas,ape);
-    if(porta)interacaoTxt="Enter · "+porta.nome+(porta.casa && !porta.b.terreno && porta.tipo!=="proprio"?" (visita)":"");
+    if(porta)interacaoTxt="Enter · "+porta.nome+(porta.casa && porta.chave!=="an-Casa" && !porta.b.terreno && porta.tipo!=="proprio"?" (visita)":"");
     $("hInteracao").classList.toggle("escondida", !interacaoTxt);
     $("hInteracao").textContent = interacaoTxt;
   }
@@ -1800,7 +1904,9 @@
         celular.atualizar();
         if(rede.pronto){
           const t=rede.agora()/1000;
-          J.minutos=t%1440;
+          const diaSala=Math.floor(t/1440);
+          if(ultimoDiaOnline!==null&&diaSala>ultimoDiaOnline)Calendario.avancar(J,1);
+          ultimoDiaOnline=diaSala;J.minutos=t%1440;
           trafego.estado.tempo=t%86400-dt;
           if($("celHora").textContent!==hora())$("celHora").textContent=hora();
         }
@@ -1808,7 +1914,21 @@
         if(ape?.carona && (pausado||telaAberta()))seguirCarona(rede.lista());
         rede.enviar(carro,{custom:{...acabamento(),compras:undefined},fm:celular.emitindo(),baixo:baixo(),policia:busca.viaturas.map(({x,z,ang,v})=>({x,z,ang,v})),nome:nomeOnline,cor:corDoVeiculo(carro.modeloId),aPe:!!ape,px:ape?.x,pz:ape?.z,carona:ape?.carona?.id});
       }
-      if(interior){interior.quadro(dt,seg,teclas);agendar(quadro);return;}
+      if(!rede?.pronto&&!urna.open&&!dormindo&&(interior||(!emGaragem&&!pausado&&!telaAberta()))){
+        const dia=Math.floor(J.minutos/1440);J.minutos+=dt;
+        if(Math.floor(J.minutos/1440)>dia)Calendario.avancar(J,1);
+      }
+      diaEleitoral();
+      if(interior){
+        interior.quadro(urna.open||dormindo?0:dt,seg,teclas,J.minutos);
+        const acao=interior.alvo();
+        if(interior.a.casa||interior.a.loja==="prefeitura"){
+          const ajuda=acao?"Enter · "+acao:interior.a.casa?"Vá até uma porta, sofá ou cama":"Aproxime-se da urna";
+          const txt=Calendario.data(J.calendario.dia)+" · "+hora()+" · "+ajuda+" · WASD andar · ← → girar · Esc sair";
+          if($("visita").textContent!==txt)$("visita").textContent=txt;
+        }
+        agendar(quadro);return;
+      }
       if (emGaragem && garagem3d) {
         Som.atualizar(carro, { ape: true, pausado: true });
         const digitando = document.activeElement === $("gBusca");
@@ -1827,9 +1947,12 @@
         return;
       }
       const c = carro;
-      const ativo = !pausado && !telaAberta();
+      const ativo = !pausado && !telaAberta() && !urna.open;
       interacaoTxt = "";
-      const chuva=clima();
+      const chuva=clima(),fase=(J.minutos+80)%240;
+      const alvoAgua=climaManual===null||rede?.pronto?Math.max(0,Math.min(1,fase/18,(170-fase)/86)):chuva;
+      if(pista===null||rede?.pronto)pista=alvoAgua;
+      else if(ativo)pista+=Math.max(-dt/55,Math.min(dt/12,alvoAgua-pista));
       const pad = lerControle();
       btnGiro.hidden=!!ape;
       const girar=ativo&&!ape&&(teclas.Digit0||giroToque);
@@ -1840,7 +1963,7 @@
       if($("tempoRua").textContent!==textoTempo)$("tempoRua").textContent=textoTempo;
       if (ativo) {
         relogio += dt;
-        if(!rede?.pronto)J.minutos += dt;                  // 1 segundo = 1 minuto do jogo
+
         J.stats.tempo += dt;
         const eventoAntes=J.vida.evento;
         const noticia=Vida.atualizar(J,M,c,!J.trabalho && !manobra && !ape);
@@ -1861,7 +1984,7 @@
         c.caido = c.caidoAte > relogio;            // moto no chão: só levanta depois de uns segundos
         if (c.caido) { c.v = 0; c.motorLigado = false; }
         const onde0 = M.ondeEsta(c.x, c.z);
-        const amb = { oleo:!manobra && J.vida.oleo?.[c.modeloId]>c.odometro, toneladas:J.trabalho?.etapa==="entregar"?J.trabalho.toneladas:0, pecas: manobra ? null : J.vida.pecas[c.modeloId], aderencia: onde0.asfalto ? 8.5-1.65*chuva : 5.5-chuva, terra: !onde0.asfalto };
+        const amb = { oleo:!manobra && J.vida.oleo?.[c.modeloId]>c.odometro, toneladas:J.trabalho?.etapa==="entregar"?J.trabalho.toneladas:0, pecas: manobra ? null : J.vida.pecas[c.modeloId], aderencia: onde0.asfalto ? 8.5-1.65*pista : 5.5-pista, terra: !onde0.asfalto };
         const odo0 = c.odometro,rpmAntes=c.rpm;
         for (let k = 0; k < 2; k++) Fisica.atualizarCarro(c, ent, dt / 2, amb);
         if(c.cortando){
@@ -1987,7 +2110,7 @@
         const t=J.trabalho;
         cena.jogador.cargaVisual(t?.toneladas && t.etapa==="entregar" ? (t.item.includes("cana-de-açúcar")?"cana":"caixas") : null);
       }
-      cena.atualizar({ ape, custom:acabamento(),chuva,pulso,baixo:baixo(), relogio, meuId:rede?.meuId, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
+      cena.atualizar({ ape, custom:acabamento(),chuva,molhado:pista,pulso,baixo:baixo(), relogio, meuId:rede?.meuId, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
       tGps -= dt;
       if (tGps <= 0 && (cena.cockpit.moto || cena.cockpit.multimidia)) { tGps = 0.25; GPS.desenharTela(cena.cockpit.cvGps, M, c, rota, progresso, { instrucao: destino && progresso ? GPS.instrucao(progresso, destino.nome).curta : "", estrada: est.onde.e ? (est.onde.e.sigla || est.onde.e.nome) : est.onde.cidade ? est.onde.cidade.nome : "", limite: est.limite, eta: etaSeg() }); cena.cockpit.texGps.needsUpdate = true; }
       const desenhar = !pularQuadros || diag.quadros % pularQuadros === 0 || diag.quadros < 3;
