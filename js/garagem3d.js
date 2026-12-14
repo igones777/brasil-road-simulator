@@ -50,7 +50,7 @@
     scene.add(spot2);
 
     // ---------- estrutura da garagem (18 m x 14 m, altura 4,8 m) ----------
-    const W = 18, D = 14, H = 4.8;
+    const W = 44, D = 44, H = 11;
     const mChao = regMat(new T.MeshStandardMaterial({ color: 0x222730, roughness: 0.35, metalness: 0.15 }));
     const mParede = regMat(new T.MeshStandardMaterial({ color: 0x2c3340, roughness: 0.85 }));
     const mFaixa = regMat(new T.MeshStandardMaterial({ color: 0xf2b705, roughness: 0.5 }));
@@ -86,19 +86,19 @@
     }
 
     // portão de saída (+x) + placa SAÍDA
-    box(0.12, 3.5, 5.4, mat("metalEscuro"), W / 2 - 0.16, 1.75, 0);
-    for (let y = 0.4; y < 3.4; y += 0.45) box(0.15, 0.05, 5.3, mat("metal"), W / 2 - 0.17, y, 0);
+    box(0.12, 5, 5.4, mat("metalEscuro"), W / 2 - 0.16, 2.5, 0);
+    for (let y = 0.4; y < 5; y += 0.45) box(0.15, 0.05, 5.3, mat("metal"), W / 2 - 0.17, y, 0);
     const placaSaida = new T.Mesh(regGeo(new T.PlaneGeometry(1.8, 0.5)), regMat(new T.MeshBasicMaterial({ map: tex("saida") })));
     placaSaida.rotation.y = -PI / 2;
-    placaSaida.position.set(W / 2 - 0.16, 3.9, 0);
+    placaSaida.position.set(W / 2 - 0.16, 5.4, 0);
     scene.add(placaSaida);
 
     // colunas do elevador hidráulico (laterais do box)
     for (const z of [-2.85, 2.85]) {
-      box(0.32, 3.1, 0.32, mAzul, 0.25, 1.55, z);
+      box(0.32, 5.2, 0.32, mAzul, 0.25, 2.6, z);
       box(0.65, 0.08, 0.65, mat("metalEscuro"), 0.25, 0.04, z);
     }
-    box(0.24, 0.24, 5.7, mAzul, 0.25, 3.1, 0);
+    box(0.24, 0.24, 5.7, mAzul, 0.25, 5.2, 0);
 
     // bancada, armários e pneus ao longo das paredes
     box(4.8, 0.95, 0.85, mVermelho, -2.5, 0.475, -D / 2 + 0.6);     // armário / bancada traseira
@@ -150,6 +150,7 @@
       const S = Fisica.CARROS[id];
       if (!S) return false;
       limparVeiculo();
+      orbita.dist=S.capacidade?Math.max(7,S.comp*1.1):5.2;
       modeloAtual = id;
       corAtual = cor || S.corPadrao || "#c0392b";
       veiculo = MD.criarVeiculo(S.modelo || id, corAtual, { jogador: true, proprios: true, pinturaPropria: true });
@@ -163,7 +164,7 @@
       // desenha o painel parado e o GPS desligado/standby
       const ficticio = Fisica.criarCarro({ modelo: id, freioMao: true });
       cockpit.atualizar(ficticio, { dt: 0.016, hora: "12:00", pisca: false, freio: 0, limpador: 0 });
-      carroBox = { x: 0, z: 0, ang: 0, comp: S.comp, larg: S.larg, v: 0 };
+      carroBox = { modeloId:id, dobra:0, x: 0, z: 0, ang: 0, comp: S.comp, larg: S.larg, v: 0 };
       portaAlvo = 0; portaAng = 0;
       return true;
     }
@@ -202,7 +203,7 @@
     function definirModo(m) {
       if (!["pe", "fora", "dentro"].includes(m)) return;
       modo = m;
-      if (m === "dentro") { dentro.yaw = 0; dentro.pitch = -0.06; }
+      if (m === "dentro") { dentro.yaw = 0; dentro.pitch = cockpit?.inclinacaoOlhar || -0.21; }
       tAutoGiro = 0;
     }
 
@@ -222,7 +223,7 @@
     }
 
     function zoom(delta) {
-      if (modo === "fora") orbita.dist = Math.max(2.6, Math.min(8.5, orbita.dist * (delta > 0 ? 1.1 : 0.9)));
+      if (modo === "fora") orbita.dist = Math.max(2.6, Math.min(21, orbita.dist * (delta > 0 ? 1.1 : 0.9)));
     }
 
     let relogioG = 0;
@@ -301,7 +302,7 @@
           0.75 + Math.sin(orbita.pitch) * orbita.dist,
           Math.sin(orbita.yaw) * Math.cos(orbita.pitch) * orbita.dist
         );
-        cam.lookAt(0, 0.72, 0);
+        cam.lookAt(0, veiculo.perfil.carga?1.85:0.72, 0);
       } else {
         pessoa.grupo.visible = false;
         const o = cockpit ? cockpit.olho : new T.Vector3(-0.24, 1.22, -0.37);

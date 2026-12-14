@@ -362,6 +362,20 @@
       relacoes: montarRelacoes(c.vmax, c.forca1, c.marchas, 30),
     }, c);
   }
+  // Caminhões rígidos. Capacidade em toneladas, peso vazio em kg.
+  for(const [id,nome,comp,larg,entreEixos,peso,capacidade,corPadrao,potencia] of [
+    ["carga34","Paulista 3/4",6.1,2.15,3.4,3200,3,"#237b9e","160 cv"],
+    ["toco","Estradeiro Toco",7.65,2.36,4.6,5200,7,"#ce422b","240 cv"],
+    ["gigante","Gigante 540 Baú",16.8,2.58,3.46,14700,30,"#ffcf18","540 cv"],
+    ["truck","Canavieiro Truck",9,2.45,5.45,7600,13,"#e8af24","330 cv"]
+  ]){
+    const relacoes={R:{vmax:16/3.6,forca:2.4}};
+    [19,33,51,72,94,115].forEach((v,i)=>relacoes[i+1]={vmax:v/3.6,forca:[3.6,2.95,2.35,1.95,1.65,1.45][i]*(1-capacidade*.012)});
+    CARROS[id]={nome,modelo:id,modeloNome:nome,marca:"Rodobras",grupo:"carga",naGaragem:true,tipo:"carga",diesel:true,
+      comp,larg,entreEixos,peso,capacidade,corPadrao,potencia,desc:"Diesel · "+capacidade+" t · fretes nos centros de entrega",
+      raioRoda:.46,direcaoMax:.63,marchaLenta:700,rpmMax:3300,corte:3600,grip:.96,arrasto:1.15,terra:.8,
+      relacoes,marchas:6,tanque:100+capacidade*10,somGrave:true,consumo:2.35,freio:.8,suspensao:.8,tracao:"traseira"};
+  }
   // Tração: com tração dianteira o peso vai para trás na arrancada e as rodas da frente patinam
   // antes; a traseira aproveita a transferência de peso; a integral usa as quatro rodas.
   const TRACAO = { besouro: "traseira", classico: "traseira", perua: "traseira", turbojp: "traseira", cupe: "traseira", muscle: "traseira",
@@ -380,6 +394,46 @@
   };
   for (const id in AJUSTES) if (CARROS[id]) [CARROS[id].freio, CARROS[id].suspensao] = AJUSTES[id];
   CARROS.hatch.desc = "O hatch 1.0 de todo dia: econômico e fácil de dirigir. Máxima de ~160 km/h.";
+  // Dimensões em metros e desempenho aproximado para a simulação.
+  // id, marca, versão, segmento, comprimento, largura, altura, eixos, raio, kg, cv, km/h, cor, tração
+  const modernos=[
+    ["sahara300","Honda","XRE 300 Sahara","trail",2.19,.82,1.78,1.43,.345,149,25,149,"#ed3924","traseira"],
+    ["mt07","Yamaha","MT-07","street",2.08,.78,1.65,1.40,.31,184,73,210,"#224ddd","traseira"],
+    ["r1300gs","BMW","R 1300 GS","trail",2.21,1,1.81,1.52,.34,237,145,225,"#ebedf0","traseira"],
+    ["ram3500","RAM","3500","picape",6.07,2.12,2.04,3.79,.423,3600,377,170,"#393b41","integral"],
+    ["raptor","Ford","Ranger Raptor","picape",5.38,2.03,1.93,3.27,.42,2450,397,180,"#ea561d","integral"],
+    ["strada","Fiat","Strada Ultra","picape",4.48,1.73,1.60,2.74,.326,1250,130,180,"#a32a2b","dianteira"],
+    ["saveiro_extreme","Volkswagen","Saveiro Extreme","picape",4.49,1.72,1.56,2.75,.32,1150,116,177,"#e3e5e4","dianteira"],
+    ["amarokv6","Volkswagen","Amarok V6","picape",5.25,1.95,1.84,3.10,.39,2180,258,205,"#214e77","integral"],
+    ["jetta","Volkswagen","Jetta","seda",4.74,1.80,1.46,2.69,.321,1340,150,210,"#abb6bf","dianteira"],
+    ["jetta_gli","Volkswagen","Jetta GLI","esporte",4.75,1.80,1.46,2.69,.326,1480,231,249,"#cb1826","dianteira"],
+    ["m2","BMW","M2","cupe",4.58,1.89,1.40,2.75,.342,1730,480,250,"#74c1ea","traseira"],
+    ["m3","BMW","M3 Competition","esporte",4.79,1.90,1.44,2.86,.349,1780,510,250,"#1c725c","traseira"],
+    ["m4","BMW","M4 Competition","cupe",4.79,1.89,1.39,2.86,.346,1750,510,250,"#dbcf2e","traseira"],
+    ["m5","BMW","M5","esporte",5.10,1.97,1.51,3.01,.362,2440,727,250,"#28364d","integral"],
+    ["golf_gti","Volkswagen","Golf GTI","hatch",4.29,1.79,1.46,2.63,.323,1430,265,250,"#fafafa","dianteira"],
+    ["corolla_cross","Toyota","Corolla Cross","suv",4.46,1.83,1.62,2.64,.352,1450,175,195,"#49606e","dianteira"],
+    ["civic_g10","Honda","Civic G10","seda",4.64,1.80,1.43,2.70,.32,1320,173,210,"#555e6a","dianteira"],
+    ["clio_2004","Renault","Clio 2004","hatch",3.81,1.64,1.42,2.47,.288,930,70,155,"#103959","dianteira"],
+    ["polo_gts","Volkswagen","Polo GTS","hatch",4.08,1.75,1.47,2.56,.312,1210,150,206,"#214899","dianteira"]
+  ];
+  for(const [id,marca,modeloNome,forma,comp,larg,altura,entreEixos,raioRoda,peso,cv,vmax,corPadrao,tracao] of modernos){
+    const moto=["trail","street"].includes(forma),picape=forma==="picape",alto=picape||forma==="suv";
+    const sport=id!=="clio_2004"&&["cupe","esporte","hatch"].includes(forma),diesel=id==="ram3500"||id==="amarokv6";
+    const grupo=moto?"motos":marca==="BMW"||marca==="Volkswagen"?"alemaes":marca==="RAM"||marca==="Ford"?"americanos":(marca==="Fiat"||marca==="Renault")?"brasileiros":"japoneses";
+    const forca=Math.min(13,3.3+cv/peso*(moto?16:31)),corte=moto?9900:diesel?4400:sport?7250:6600;
+    const relacoes=montarRelacoes(vmax,forca,5,moto?6:28);
+    [.2,.36,.53,.69,.85,1].forEach((v,i)=>relacoes[i+1]={vmax:vmax*v/3.6,forca:forca*[1,.77,.6,.49,.41,.36][i]});
+    if(id==="clio_2004"){
+      delete relacoes[6];
+      [.25,.46,.68,.86,1].forEach((v,i)=>relacoes[i+1].vmax=v*vmax/3.6);
+    }
+    CARROS[id]={modelo:id,nome:marca+" "+modeloNome,marca,modeloNome,grupo,forma,altura,comp,larg,entreEixos,raioRoda,peso,corPadrao,tracao,
+      tipo:moto?"moto":sport?"esportivo":"carro",potencia:cv+" cv",desc:cv+" cv · "+tracao+" · máxima simulada de "+vmax+" km/h",
+      naGaragem:true,relacoes,marchas:id==="clio_2004"?5:6,corte,rpmMax:corte-480,marchaLenta:moto?1300:800,direcaoMax:moto? .72:alto? .59:.56,
+      grip:sport?1.17:1,terra:forma==="trail"? .36:alto? .68:1.13,arrasto:alto?1.08:.78,freio:sport?1.16:1,
+      suspensao:alto?1.18:sport? .79:1,tanque:moto?17:alto?78:54,consumo:moto? .48:peso/1190,somGrave:cv>240,diesel};
+  }
   const ehMoto = (id) => !!(CARROS[id] && CARROS[id].tipo === "moto");
 
   const MOTOR = {
@@ -454,8 +508,8 @@
   function criarCarro(ini) {
     const id = CARROS[ini.modelo] ? ini.modelo : "hatch", S = CARROS[id];
     return {
-      modeloId: id,
-      x: ini.x, z: ini.z, ang: ini.ang, v: 0, direcao: 0,
+      modeloId: id, dobra:S.articulacao?limitarDobra(ini.dobra):0, giroBau:0,
+      x: ini.x, z: ini.z, ang: ini.ang, v: 0, direcao: 0, grau: 0,
       marcha: ini.marcha || "N",
       freioMao: ini.freioMao !== undefined ? ini.freioMao : true,
       embreagem: false, acoplamento: 1,
@@ -473,6 +527,24 @@
     };
   }
 
+  // Origem do modelo preservada para as partidas antigas. A quinta roda
+  // fica no centro do tandem do cavalo. Distâncias em metros.
+  const articulacao = CARROS.gigante.articulacao = {
+    pino: 3.64, eixo: 9.44, frenteBau: 5.02, limite: 75 * PI / 180
+  };
+  function limitarDobra(a) {
+    return Math.max(-articulacao.limite, Math.min(articulacao.limite, Number.isFinite(a) ? a : 0));
+  }
+  function corpos(c) {
+    const S=CARROS[c.modeloId || c.modelo];
+    const caixa=(x,z,ang,comp)=>({x,z,ang,comp,larg:S.larg,v:c.v});
+    if(!S.articulacao) return [caixa(c.x,c.z,c.ang,S.comp)];
+    const {pino,frenteBau}=S.articulacao, fr=S.comp/2;
+    const a=c.ang+limitarDobra(c.dobra), fx=Math.cos(c.ang), fz=Math.sin(c.ang);
+    const centro=fr-3.1, recuo=pino+(fr-frenteBau)/2;
+    return [caixa(c.x+centro*fx,c.z+centro*fz,c.ang,6.2),
+      caixa(c.x+pino*fx-recuo*Math.cos(a),c.z+pino*fz-recuo*Math.sin(a),a,fr+frenteBau)];
+  }
   const ficha = (c) => CARROS[c.modeloId];
 
   // ---------- câmbio (tecla de subir / reduzir / ré) ----------
@@ -570,6 +642,7 @@
     amb = amb || {};
     const S = ficha(c), R = S.relacoes;
     const acelPedal = c.motorLigado && c.combustivel > 0 ? Math.max(0, Math.min(1, +ent.acelerar || 0)) : 0;
+    const pesoCarga=S.capacidade ? Math.min(1,(amb.toneladas||0)/S.capacidade) : 0;
     const freioPedal = Math.max(0, Math.min(1, +ent.frear || 0));
     c.acelerador = acelPedal;
     c.pedalFreio = freioPedal;
@@ -590,17 +663,41 @@
 
     // --- volante (sensível à velocidade) ---
     const av = Math.abs(c.v);
-    const maxDir = S.direcaoMax / (1 + Math.pow(av / 14, 2) * 0.9);
-    const taxa = MOTOR.volanteVel / (1 + av / 12);
+    // O auxílio urbano desaparece gradualmente até 72 km/h.
+    const urbano = Math.max(0, Math.min(1, (20 - av) / 9));
+    const moto = S.tipo === "moto";
+    const maxDir = S.direcaoMax * (1 + urbano * (moto ? 0.29 : 0.34)) / (1 + Math.pow(av / 14, 2) * 0.9);
+    const taxa = MOTOR.volanteVel * (1 + 1.4 * urbano) / (1 + av / 12);
+    if (moto) {
+      // L puxa a frente, soltar deixa a gravidade baixar. O freio interrompe a manobra.
+      const pode = c.motorLigado && !c.caido && !c.freioMao && c.v > 1.5 &&
+        c.marcha !== "R" && freioPedal < 0.05;
+      if (!ent.grau) c.bloqueioGrau = false;
+      if (!pode || c.bloqueioGrau) {
+        c.grau = c.caido ? 0 : Math.max(0,c.grau - 2.4 * dt);
+        c.velGrau = 0;
+      } else {
+        const alvo = ent.grau ? 0.88 + acelPedal * 0.22 : -1.12;
+        c.velGrau = alvo + ((c.velGrau || 0) - alvo) * Math.exp(-7 * dt);
+        c.grau = Math.max(0, c.grau + c.velGrau * dt);
+        if (!c.grau) c.velGrau = 0;
+        if (c.grau > 1.12) {
+          c.bloqueioGrau = true;
+          c.perdeuGrau = true;
+          c.velGrau = 0;
+          c.v *= 0.65;
+        }
+      }
+    }
     if (typeof ent.volante === "number" && ent.analogico) {
       const alvo = Math.max(-1, Math.min(1, ent.volante)) * maxDir;
       const d = alvo - c.direcao, passo = taxa * 2.5 * dt;
       c.direcao += Math.abs(d) < passo ? d : Math.sign(d) * passo;
     } else {
       const comando = (ent.direita ? 1 : 0) - (ent.esquerda ? 1 : 0);
-      if (comando !== 0) c.direcao += comando * taxa * dt;
+      if (comando !== 0) c.direcao += comando * taxa * dt * (comando*c.direcao < 0 ? 1 + urbano : 1);
       else {
-        const r = (MOTOR.volanteRetorno + av * MOTOR.volanteRetornoPorVel) * dt;
+        const r = (MOTOR.volanteRetorno + av * MOTOR.volanteRetornoPorVel) * (1 + 1.6 * urbano) * dt;
         c.direcao = Math.abs(c.direcao) <= r ? 0 : c.direcao - Math.sign(c.direcao) * r;
       }
     }
@@ -658,27 +755,33 @@
       let fator = torque(patina ? c.rpm / S.rpmMax : Math.max(r, c.rpm / S.rpmMax));
       if (rpmRodas > S.corte) fator = 0;                                    // no corte não há força
       if (!marchaDeSaida && rpmRodas < 1300 && !c.automatico) fator *= c.assistencia ? 0.6 : 0.4;  // marcha alta devagar: carro "afoga"
-      if (acelPedal > 0) a = sentido * rel.forca * fator * acelPedal * c.acoplamento * (1 - c.danoMotor / 250);
+      if (acelPedal > 0) a = sentido * rel.forca * (1-.32*pesoCarga) * (amb.pecas?.motor ? 1.12 : 1) * fator * acelPedal * c.acoplamento * (1 - c.danoMotor / 250);
       else if (marchaDeSaida && freioPedal < 0.05 && c.v * sentido < MOTOR.creepVel) a = sentido * MOTOR.creepAcel * c.acoplamento;
       else freioMotor = (0.12 + Math.min(rpmRodas, S.corte + 2500) / S.rpmMax * 0.55) * c.acoplamento;
     }
     c.acelerando = acelPedal > 0.05;
     c.freando = freioPedal > 0.05;
 
-    const ader = (amb.aderencia || 8.5) * (S.grip || 1);
+    const ader = (amb.aderencia || 8.5) * (S.grip || 1) * (amb.pecas?.pneus && !amb.terra ? 1.1 : 1);
     const limTracao = ader * (FATOR_TRACAO[S.tracao] || 0.9);       // na arrancada, quem limita é a tração
     c.patinando = a > limTracao * 1.02 && av < 25;
     c.v += Math.max(-ader, Math.min(limTracao, a)) * dt;
     const terra = S.terra === undefined ? 1 : S.terra;
     let desacel = MOTOR.rolamento + MOTOR.arrasto * (S.arrasto || 1) * c.v * c.v + freioMotor + (amb.terra ? (MOTOR.terra + av * 0.03) * terra : 0);
-    desacel += Math.min(ader, MOTOR.freio * (S.freio || 1) * freioPedal);
+    desacel += Math.min(ader, MOTOR.freio * (1-.23*pesoCarga) * (S.freio || 1) * (amb.pecas?.freios ? 1.15 : 1) * freioPedal);
     if (c.freioMao) desacel += Math.min(ader * 0.6, MOTOR.freioMao);
+    // Em curva fechada, alivie a velocidade progressivamente para não abrir a trajetória.
+    const batente = Math.abs(c.direcao) / maxDir;
+    if (!amb.terra && !c.grau && av>7) {
+      const assistencia = Math.max(0,(batente-0.55)/0.45) * urbano;
+      desacel += assistencia * Math.min(4.8,(av-7)*1.3);
+    }
     const q = desacel * dt;
     c.v = Math.abs(c.v) <= q ? 0 : c.v - Math.sign(c.v) * q;
 
     // --- combustível (litros), temperatura e hodômetro ---
     if (amb.consumo !== false && c.motorLigado) {
-      c.combustivel -= ((0.25 + (c.rpm / 1000) * (0.15 + 0.85 * acelPedal)) / 3600) * MOTOR.consumoK * (S.consumo || 1) * (S.rpmMax ? 6200 / S.rpmMax : 1) * dt;
+      c.combustivel -= ((0.25 + (c.rpm / 1000) * (0.15 + 0.85 * acelPedal)) / 3600) * MOTOR.consumoK * (amb.oleo ? .95 : 1) * (1+.25*pesoCarga) * (S.consumo || 1) * (S.rpmMax ? 6200 / S.rpmMax : 1) * dt;
       if (c.combustivel <= 0) {
         c.combustivel = 0; c.motorLigado = false;
         c.eventos.push({ tipo: "semCombustivel", msg: "Acabou o combustível! Chame o guincho ou empurre até o posto" });
@@ -691,10 +794,25 @@
 
     // --- movimento (modelo de bicicleta) com limite de aderência ---
     let giro = (c.v / S.entreEixos) * Math.tan(c.direcao);
+    // Limite lateral independente da força de aceleração e frenagem.
+    const limiteCurva = ader * (1 + (amb.terra ? 0 : urbano * (moto ? 0.96 : 0.81))) * (1 - 0.55 * c.grau);
+    giro *= 1 - 0.65 * c.grau;
     const lateral = Math.abs(c.v * giro);
-    c.derrapando = lateral > ader;
-    if (c.derrapando) giro *= ader / lateral;           // sai de frente: o carro não vira tudo
-    const meio = S.entreEixos / 2;
+    c.derrapando = lateral > limiteCurva;
+    if (c.derrapando) giro *= limiteCurva / lateral;           // sai de frente: o carro não vira tudo
+    if(S.articulacao && dt>0){
+      // No batente, impeça a cabine de atravessar o baú. Na ré, freie
+      // somente se a manobra fechar ainda mais o ângulo.
+      const {limite,eixo}=S.articulacao;
+      const livre=c.dobra-c.v*dt*Math.sin(c.dobra)/eixo;
+      if(Math.abs(livre-giro*dt)>limite){
+        if(c.v<0){ c.v=0; giro=0; }
+        else giro=(livre-limitarDobra(livre-giro*dt))/dt;
+      }
+    }
+    // O eixo traseiro guia o cavalo. O centro original fica atrás do engate.
+    const meio = S.articulacao ? -S.articulacao.pino : S.entreEixos / 2;
+    const anterior=c.ang;
     let fx = Math.cos(c.ang), fz = Math.sin(c.ang);
     const rx = c.x - fx * meio + fx * c.v * dt, rz = c.z - fz * meio + fz * c.v * dt;
     c.ang = normalizarAng(c.ang + giro * dt);
@@ -713,6 +831,15 @@
       const atrito = Math.exp(-4.5 * dt);
       c.empX *= atrito; c.empZ *= atrito;
       if (Math.hypot(c.empX, c.empZ) < 0.05) c.empX = c.empZ = 0;
+    }
+
+    if(S.articulacao){
+      // Projeta o eixo da carreta na direção do novo engate. Deslocamento
+      // assinado: em ré a diferença cresce até o batente da quinta roda.
+      const ds=c.v*dt, d=c.dobra, eixo=S.articulacao.eixo;
+      const delta=Math.atan2(-ds*Math.sin(d),eixo+ds*Math.cos(d));
+      c.dobra=limitarDobra(normalizarAng(anterior-c.ang+d+delta));
+      c.giroBau+=ds*Math.cos(d+delta/2)/S.raioRoda;
     }
 
     // --- suspensão: mergulha na freada, agacha na arrancada, inclina para fora na curva ---
@@ -754,7 +881,7 @@
     }
     function vizinhos(x, z) {
       const vistos = new Set(), r = [];
-      for (const dx of [-12, 12]) for (const dz of [-12, 12]) for (const o of perto(x + dx, z + dz)) if (!vistos.has(o)) { vistos.add(o); r.push(o); }
+      for (const dx of [-12, 12]) for (const dz of [-12, 12]) for (const o of perto(x + dx, z + dz)) if (!o.retirado && !vistos.has(o)) { vistos.add(o); r.push(o); }
       return r;
     }
     return { vizinhos, total: caixas.length + (circulos || []).length };
@@ -762,7 +889,20 @@
 
   // Resolve as colisões do carro do jogador. moveis = carros do trânsito/online {x,z,ang,comp,larg}
   function colisoes(c, colisor, moveis, relogio, ultimaBatida) {
-    const S = ficha(c), ev = [];
+    if(!ficha(c).articulacao) return colidirCorpo(c,ficha(c),colisor,moveis,relogio,ultimaBatida);
+    const eventos=[];
+    for(let i=0;i<2;i++){
+      const parte=corpos(c)[i], x=parte.x, z=parte.z;
+      const local={...c,...parte};
+      eventos.push(...colidirCorpo(local,parte,colisor,moveis,relogio,ultimaBatida));
+      // Uma correção de penetração desloca o conjunto sem soltar o pino.
+      c.x+=local.x-x; c.z+=local.z-z;
+      for(const k of ["v","dano","batidas","giroImpacto","empX","empZ"]) c[k]=local[k];
+    }
+    return eventos;
+  }
+  function colidirCorpo(c,S,colisor,moveis,relogio,ultimaBatida){
+    const ev = [];
     let A = cantos(c.x, c.z, c.ang, S.comp, S.larg);
     // px/pz: centro do que bateu (para saber de que lado veio o golpe e girar o carro)
     const resolver = (m, chave, tipo, px, pz, outro) => {
@@ -802,11 +942,13 @@
     };
     for (const o of colisor.vizinhos(c.x, c.z)) {
       if (o.circulo) {
-        const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), lim = o.r + S.larg / 2;
+        const eixo=Math.max(0,(S.comp-S.larg)/2);
+        const t=c.modeloId==="gigante"?Math.max(-eixo,Math.min(eixo,paraLocal(o.x,o.z,c).lx)):0;
+        const dx = c.x+t*Math.cos(c.ang)-o.x, dz = c.z+t*Math.sin(c.ang)-o.z, d = Math.hypot(dx, dz), lim = o.r + S.larg / 2;
         if (d >= lim || d === 0) continue;
         resolver({ nx: dx / d, nz: dz / d, prof: lim - d }, o.id, o.tipo || "obstaculo", o.x, o.z);
       } else {
-        const dx = o.x - c.x, dz = o.z - c.z, r = Math.hypot(o.comp, o.larg) / 2 + 3;
+        const dx = o.x - c.x, dz = o.z - c.z, r = Math.hypot(o.comp, o.larg) / 2 + Math.hypot(S.comp,S.larg)/2;
         if (dx * dx + dz * dz > r * r) continue;
         const m = sat(A, o.cantos);
         if (m) resolver(m, o.id, o.tipo || "obstaculo", c.x - m.nx * S.comp * 0.4, c.z - m.nz * S.comp * 0.4);
@@ -814,7 +956,7 @@
     }
     for (const mv of moveis) {
       const dx = mv.x - c.x, dz = mv.z - c.z;
-      if (dx * dx + dz * dz > 100) continue;
+      if (dx * dx + dz * dz > ((Math.hypot(S.comp,S.larg)+Math.hypot(mv.comp,mv.larg))/2)**2) continue;
       const m = sat(A, cantos(mv.x, mv.z, mv.ang, mv.comp, mv.larg));
       if (!m) continue;
       if (mv.tipo === "pedestre" || mv.tipo === "bike") {
@@ -841,17 +983,15 @@
 
   // O carro está dentro de uma vaga {x,z,ang,comp,larg}, alinhado (qualquer sentido)?
   function naVaga(c, vaga) {
-    const S = ficha(c);
-    const A = cantos(c.x, c.z, c.ang, S.comp, S.larg);
-    const dentro = A.every((p) => pontoNaCaixa(p.x, p.z, vaga, 0.05));
-    const dif = Math.abs(normalizarAng(c.ang - vaga.ang));
-    const erro = Math.min(dif, PI - dif);
+    const partes=corpos(c);
+    const dentro=partes.every(b=>cantos(b.x,b.z,b.ang,b.comp,b.larg).every(p=>pontoNaCaixa(p.x,p.z,vaga,.05)));
+    const erro=Math.max(...partes.map(b=>Math.abs(normalizarAng(2*(b.ang-vaga.ang)))/2));
     return { dentro, alinhado: erro < 0.2, dist: Math.hypot(c.x - vaga.x, c.z - vaga.z), ok: dentro && erro < 0.2 };
   }
 
   global.Fisica = {
     CARROS, MOTOR, TRACAO, FATOR_TRACAO, ehMoto, normalizarAng, cantos, sat, paraLocal, pontoNaCaixa, torque, nomeMarcha,
     criarCarro, ficha, atualizarCarro, subirMarcha, reduzirMarcha, engatarRe, alternarFreioMao, ignicao,
-    criarColisor, colisoes, naVaga,
+    criarColisor, colisoes, naVaga, corpos,
   };
 })(typeof window !== "undefined" ? window : globalThis);

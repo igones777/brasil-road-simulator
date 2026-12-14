@@ -5,16 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Brazil Road Simulator — Interior Paulista</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b6b3a'/%3E%3Cpath d='M7 2h2l2 12H5z' fill='%23333'/%3E%3Cpath d='M7.6 4h.8v2h-.8zm0 3.5h.8v2h-.8zm0 3.5h.8v2h-.8z' fill='%23ffd200'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" onerror="const n=Number(this.dataset.retry||0)+1;if(n<=2){this.dataset.retry=n;this.href=this.href.split('&retry=')[0]+'&retry='+n}" href="estilo.css?v=47cf59770e59">
 </head>
 <body>
+  <dialog id="urna"></dialog><div id="sono"></div><div id="visita" hidden></div>
   <div id="palco"></div>
+  <div id="telaCelular" class="tela escondida">
+    <section id="fone" role="dialog" aria-label="Celular">
+      <header><span>BR　● 4G</span><span id="celHora"></span></header>
+      <nav><button id="celVoltar" aria-label="Início">‹</button><b id="celTitulo"></b><button id="celSair" aria-label="Fechar">×</button></nav>
+      <div id="celAviso" role="status"></div><div id="apps"></div>
+      <footer>BRASIL ROAD　 · 　Tab PARA FECHAR</footer>
+    </section>
+  </div>
 
   <!-- ================= HUD ================= -->
   <div id="hud" class="escondida">
+    <canvas id="vidroChuva" width="800" height="450" hidden style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+    <div id="manobras"><div id="procurado" hidden></div><div id="equilibrio" hidden>GRAU · dose L <div><i id="ponteiro"></i></div></div></div>
+    <div id="livreHud"><small id="fantasma" hidden>NOCLIP</small><button id="descerLivre" hidden>Sair</button><button hidden id="roubar">Roubar · X</button><button hidden id="disparo">Atirar</button></div>
+    <div id="passos" hidden><button data-tecla="ArrowLeft">↶</button><button data-tecla="ArrowUp">▲</button><button data-tecla="ArrowDown">▼</button><button data-tecla="ArrowRight">↷</button></div>
+    <div id="clarão" hidden>✦</div>
+    <div id="ruaBotoes"><button id="cortaGiro">GIRO · 0</button><button id="tempoRua" title="Alternar chuva, tempo seco e automático">☀ Auto</button></div>
+    <button id="hCelular">📱 Celular　Tab</button>
     <div id="hTopo" class="vidro">
       <div><span class="rotulo">Dinheiro</span><b id="hDinheiro">R$ 0</b></div>
-      <div><span class="rotulo">Hora</span><b id="hHora">07:00</b></div>
+      <div><span class="rotulo">Hora</span><b id="hHora">07:00</b> <button id="abrirAgenda" title="Calendário eleitoral e casa · 8">04/10</button></div>
       <div><span class="rotulo">Local</span><b id="hLocal">—</b></div>
     </div>
     <div id="hTrabalho" class="vidro escondida"></div>
@@ -38,15 +54,17 @@
     </div>
     <div id="hInteracao" class="vidro escondida"></div>
     <div id="avisos"></div>
-    <div id="hOnline" class="vidro escondida"></div>
+    <div id="hOnline" class="vidro escondida"><span id="hRede"></span>
+      <button type="button" id="hAcaoOnline">Garagem</button>
+    </div>
   </div>
 
   <!-- ================= MENU PRINCIPAL ================= -->
-  <div id="telaMenu" class="tela fundoMenu">
+  <div id="telaMenu" class="tela fundoMenu escondida">
     <div class="caixa menu">
       <div class="logo"><span>BRAZIL ROAD</span><span>SIMULATOR</span><small>Interior Paulista</small></div>
       <div class="botoesMenu">
-        <button class="botao" id="mContinuar">Continuar</button>
+        <button class="botao" id="mContinuar" disabled>Continuar</button>
         <button class="botao" id="mNovo">Novo jogo</button>
         <button class="botao sec" id="mOnline">Jogar online</button>
         <button class="botao sec" id="mMapa">Mapa</button>
@@ -87,6 +105,12 @@
           <option value="maverick_gt_1974">Ford Maverick GT V8 (1974)</option>
           <option value="del_rey_1989">Ford Del Rey Ghia (1989)</option>
         </optgroup>
+        <optgroup label="🚛 Caminhões a diesel">
+          <option value="carga34">Paulista 3/4 · 3 t</option>
+          <option value="toco">Estradeiro Toco · 7 t</option>
+          <option value="truck">Canavieiro Truck · 13 t</option>
+          <option value="gigante">Gigante 540 Baú · 30 t</option>
+        </optgroup>
         <optgroup label="🏍️ Motos">
           <option value="moto">Street 160</option>
           <option value="trail">Trail 300</option>
@@ -104,7 +128,10 @@
   <div id="telaOnline" class="tela escondida">
     <div class="caixa">
       <h1>Jogar online</h1>
-      <p class="sub">Um amigo roda o servidor (pasta <code>servidor</code>, comando <code>npm start</code>) e todo mundo usa o mesmo endereço. Você vê o carro dos outros na estrada.</p>
+      <p class="sub">Escolha seu veículo e entre no mesmo servidor dos seus amigos. Para pegar carona, vá a pé até o carro parado e use o botão Carona.</p>
+      <label class="cfgLinha"><span>Nome online</span><input id="oNome" type="text" maxlength="16"></label>
+      <p class="sub">Carros com até três passageiros · WhatsZap e Rádio Rodovia no celular.</p>
+      <label class="cfgLinha"><span>Escolher veículo</span><select id="oVeiculo" style="max-width:62%"></select></label>
       <div class="cfgLinha"><span>Endereço do servidor</span><input type="text" id="oEndereco" spellcheck="false"></div>
       <p class="aviso" id="oAviso"></p>
       <div class="botoes">
@@ -122,6 +149,7 @@
       <div class="botoes coluna">
         <button class="botao" id="pContinuar">Continuar (Esc)</button>
         <button class="botao sec" id="pSalvar">Salvar agora</button>
+        <button class="botao sec" id="pCelular">📱 Celular (Tab)</button>
         <button class="botao sec" id="pGaragem">🏁 Garagem (carros, esportivos e motos)</button>
         <button class="botao sec" id="pGuincho">Chamar guincho</button>
         <button class="botao sec" id="pConfig">Configurações</button>
@@ -146,7 +174,7 @@
   <div id="telaMapa" class="tela escondida">
     <div class="mapaBox">
       <canvas id="mapaGrande"></canvas>
-      <div class="mapaLegenda">Clique numa cidade para traçar a rota no GPS · <kbd>M</kbd> ou <kbd>Esc</kbd> fecha · roda do mouse: zoom</div>
+      <button class="botao" hidden id="cancelarTp">TP · Toque no mapa ou cancele aqui</button><div class="mapaLegenda">Clique numa cidade para traçar a rota no GPS · <kbd>M</kbd> ou <kbd>Esc</kbd> fecha · roda do mouse: zoom</div>
     </div>
   </div>
 
@@ -192,24 +220,67 @@
   <div id="carregando" class="tela escondida"><div class="caixa"><h1>Carregando o interior paulista…</h1><div class="progresso"><div id="progBarra"></div></div><p class="sub" id="progTexto">Iniciando...</p><button id="progRetry" class="botao escondida" onclick="location.reload()">Tentar novamente</button></div></div>
   <pre id="diagnostico"></pre>
 
-  <script src="libs/three.min.js"></script>
-  <script src="js/config.js"></script>
-  <script src="js/config-ui.js"></script>
-  <script src="js/fisica.js"></script>
-  <script src="js/mapa-osm.js"></script>
-  <script src="js/mapa.js"></script>
-  <script src="js/economia.js"></script>
-  <script src="js/gps.js"></script>
-  <script src="js/trafego.js"></script>
-  <script src="js/pedestres.js"></script>
-  <script src="js/ape.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/salvar.js"></script>
-  <script src="js/rede.js"></script>
-  <script src="js/modelos.js"></script>
-  <script src="js/cockpit.js"></script>
-  <script src="js/garagem3d.js"></script>
-  <script src="js/cena.js"></script>
-  <script src="js/jogo.js"></script>
+  <link rel="preload" as="script" href="libs/three.min.js?v=3b3a1c97de3c">
+  <link rel="preload" as="script" href="js/config.js?v=908281ba6d55">
+  <link rel="preload" as="script" href="js/config-ui.js?v=58fc13c5e499">
+  <link rel="preload" as="script" href="js/fisica.js?v=f57c9ca1bb4f">
+  <link rel="preload" as="script" href="js/mapa.js?v=014b6a6294c3">
+  <link rel="preload" as="script" href="js/economia.js?v=8a41e24f863a">
+  <link rel="preload" as="script" href="js/gps.js?v=e7f9563a0384">
+  <link rel="preload" as="script" href="js/trafego.js?v=2819f796000c">
+  <link rel="preload" as="script" href="js/perseguicao.js?v=a0fe4b1077dc">
+  <link rel="preload" as="script" href="js/pedestres.js?v=21e04277b228">
+  <link rel="preload" as="script" href="js/ape.js?v=5b509b6d0e18">
+  <link rel="preload" as="script" href="js/audio.js?v=9c2c159ad6b3">
+  <link rel="preload" as="script" href="js/salvar.js?v=3f9f5b83f540">
+  <link rel="preload" as="script" href="js/rede.js?v=7008a985d74e">
+  <link rel="preload" as="script" href="js/modelos.js?v=5b0e6b3ce533">
+  <link rel="preload" as="script" href="js/cockpit.js?v=8d4c99eaf72c">
+  <link rel="preload" as="script" href="js/garagem3d.js?v=fe80c7ae7c8b">
+  <link rel="preload" as="script" href="js/cena.js?v=a8a987441e20">
+  <link rel="preload" as="script" href="js/vida.js?v=0ee7f821e763">
+  <link rel="preload" as="script" href="js/celular.js?v=2c94b46de583">
+  <link rel="preload" as="script" href="js/interiores.js?v=a13e14a5c548">
+<link rel="preload" as="script" href="js/calendario.js?v=e856ab3f6de2">
+  <link rel="preload" as="script" href="js/jogo.js?v=5b8ee8470b83">
+  <div id="boot" style="position:fixed;inset:0;z-index:99999;background:#08131d;color:white;display:grid;place-content:center;text-align:center;font:600 18px system-ui">
+    <p id="progresso">Carregando Brasil Road…</p>
+    <button hidden id="repetir" class="botao" onclick="location.replace('jogar.html?v='+Date.now())">Tentar novamente</button>
+  </div>
+  <script>
+    // Baixa em paralelo, mas só executa cada módulo depois das dependências.
+    function falhaInicial(e){
+      const aviso=document.getElementById("boot");
+      document.getElementById("progresso").textContent="Não foi possível abrir o jogo. "+String(e?.message||e).slice(0,160);
+      document.getElementById("repetir").hidden=false;
+      aviso.style.display="grid";
+    }
+    window.addEventListener("error",e=>{if(!window.menuPronto)falhaInicial(e);});
+    // INICIO DO CARREGADOR
+    (async()=>{
+      const status=document.getElementById('progresso');
+      const arquivos=document.querySelectorAll('link[rel=preload][as=script]');
+      let i=0;
+      for(const arquivo of arquivos){
+        status.textContent='Carregando Brasil Road… '+ (++i)+' / '+arquivos.length;
+        let ok=false;
+        for(let tentativa=0;tentativa<3 && !ok;tentativa++){
+          ok=await new Promise(resolve=>{
+            const tag=document.createElement('script');
+            tag.onload=()=>resolve(true);
+            tag.onerror=()=>{tag.remove();resolve(false);};
+            tag.src=arquivo.href+(tentativa?'&retry='+tentativa:'');
+            document.body.appendChild(tag);
+          });
+        }
+        if(!ok){
+          status.textContent='Falha ao carregar '+arquivo.pathname.split('/').pop()+'. Verifique sua conexão.';
+          document.getElementById('repetir').hidden=false;
+          return;
+        }
+      }
+      if(!window.menuPronto)throw Error('O menu não iniciou.');
+    })().catch(falhaInicial);
+  </script>
 </body>
 </html>

@@ -1,0 +1,56 @@
+BRASIL ROAD SIMULATOR | Interior paulista
+
+No Windows, clique com o botão direito no ZIP e escolha Extrair tudo.
+Abra index.html no Chrome ou Edge com aceleração gráfica ativada.
+Para jogar sozinho, mantenha as pastas js e libs junto do index.html.
+O modo online exige servidor separado.
+
+Com o veículo parado, R engata a ré. Y sobe marcha e T reduz.
+No manual sem assistência, mantenha Q pressionado durante a troca.
+Durante a partida, aperte Tab para abrir o celular. Esc fecha.
+• Convites trazem missões com prazo. Aceite, siga o GPS e pare perto do destino.
+• Compre veículos nos Classificados ou na Loja 0 km. Em Meus veículos,
+  escolha o que dirigir. Para vender, primeiro troque de veículo.
+• A Garagem 3D continua permitindo testes grátis, sem revenda.
+• Use a oficina móvel com o veículo parado.
+• Casas e terrenos rendem aluguel ao terminar trabalhos ou eventos.
+  Use Localizar para encontrar o imóvel.
+• A reputação de cada cidade melhora os pagamentos locais.
+• Deposite dinheiro no Banco antes de fazer um Pix fictício para personagens.
+  Todas as operações usam apenas dinheiro do jogo.
+
+O progresso fica salvo no navegador. O ZIP não inclui partidas pessoais.
+Use o mesmo navegador e mantenha a pasta no mesmo lugar para continuar.
+
+NOVIDADES NOS BAIRROS
+• Tab → Preparação. Instale motor, pneus ou freios com o veículo parado.
+• Em Imóveis compre um terreno. Na cidade do terreno, abra Empresas
+  para construir um café, oficina ou mercado. Retire receitas no caixa
+  ou no celular. Encerrar devolve metade do investimento mais o saldo.
+• Toque em Localizar no anúncio do seu imóvel ou empresa e siga a seta
+  de direção em linha reta. E sai do veículo, Enter na fachada entra.
+• Caminhe com WASD, gire com as setas esquerda/direita e saia com Esc.
+  Na sua casa, Enter dorme seis horas. Na empresa, retira o caixa.
+  No banco e na autopeças, Enter abre o atendimento. Outras lojas são
+  para visita. Os interiores usam dois modelos e pausam a simulação local.
+• A patrulha também pode iniciar perseguição ao presenciar excesso de
+  mais de 40 km/h acima do limite. As viaturas podem cortar caminho.
+
+CÂMERA INTERNA
+Aperte 1 para ver a cabine. Na seleção inicial, procure a indicação
+Multimídia (GPS e câmera de ré) ou Rádio (mostrador decorativo e relógio).
+O minimapa continua disponível em todos os carros.
+
+Caminhões e fretes
+------------------
+Escolha um 3/4 (3 t), Toco (7 t), Truck (13 t) ou Gigante 540 Baú (30 t) na Garagem 3D. Abasteça com diesel S10.
+O Gigante tem seis eixos e 16,8 m de comprimento. A carreta articula até 75°. Na ré, manobre devagar e avance para alinhar se fechar demais. Use as câmeras 4 e 5 para manobrar.
+Abra Trabalhos pelo celular (Tab) ou use U no perfil WASD. Em Artur Nogueira, a primeira oferta leva cana a Cosmópolis.
+Siga o GPS, alinhe o caminhão inteiro na doca amarela e puxe o freio de mão. Aguarde a confirmação e repita na entrega.
+Com carga, comece a frear mais cedo. Use 1 para dirigir da cabine.
+O caminhão próprio rende 45% a mais no frete. Para comprá-lo, selecione outro veículo e abra Classificados ou Loja 0 km.
+Com terreno livre, abra Empresas e construa a Transportadora. Você pode contratar um motorista por R$ 500 para um caminhão próprio disponível.
+A receita entra no caixa por trabalho ou evento concluído. Dispense o motorista antes de usar ou vender o caminhão.
+
+Dismarlub em Artur Nogueira
+Escolha Dismarlub no GPS. Entre no box à direita das vitrines, pare, desligue o motor e use o comando de interação indicado na tela.

@@ -16,8 +16,155 @@
   const T = (texto) => Config.textoComTeclas(cfg, texto);
 
   // ---------- estado ----------
-  let M = null;
-  let colisor = null;
+  const M = Mapa.criar();
+  const portas=Interiores.enderecos(M);
+  let interior=null, guia=null;
+  const urna=$("urna"),cal=$("abrirAgenda");
+  let dormindo=false,ultimoDiaOnline=null;
+  const botoes=(txt,id)=>'<button type="button" data-id="'+id+'">'+txt+'</button>';
+  function janela(titulo,html,acao){
+    if(document.pointerLockElement)document.exitPointerLock();
+    for(const k in teclas)teclas[k]=false;
+    urna.innerHTML='<small>BRASIL ROAD · SIMULAÇÃO</small><h2>'+titulo+'</h2>'+html+botoes("Fechar","sair");
+    urna.onclick=e=>{
+      const b=e.target.closest("button");
+      if(!b)return;
+      Som.clique();
+      if(b.dataset.id==="sair")urna.close();else acao(b.dataset.id);
+    };
+    if(!urna.open)urna.showModal();
+    urna.querySelector('[data-id=sair]').focus();
+  }
+  function diaEleitoral(){
+    const c=J.calendario,t=Calendario.turno(c);
+    const txt=Calendario.data(c.dia)+(t?(c.confirmados.includes(t)?" ✓":" 🗳"):"");
+    if(cal.textContent!==txt)cal.textContent=txt;
+    if(t&&c.avisado!==c.dia){
+      c.avisado=c.dia;
+      if(!c.confirmados.includes(t))avisar("Hoje é dia de eleição · "+t+"º turno opcional · abra o calendário","ok");
+    }
+  }
+  function agenda(){
+    const c=J.calendario;
+    const etapa=(d,t)=>'<p><b>'+Calendario.data(d)+' · '+t+'º turno</b> — '+
+      (c.confirmados.includes(t)?"✓ Voto confirmado":c.dia===d?"Aberto hoje":c.dia>d?"Encerrado":"Agendado")+'</p>';
+    const casa=portas.find(a=>a.chave==="an-Casa");
+    const lista=portas.filter(a=>a.loja==="prefeitura");
+    const resultado=c.dia>21&&c.segundo?'<p>Resultado da simulação · '+Calendario.finalistas(c).map(i=>Calendario.nomes[i]+" ("+c.segundo[i]+")").join(" · ")+'</p>':"";
+    janela("Calendário · "+Calendario.data(c.dia),etapa(0,1)+etapa(21,2)+resultado+
+      '<p>Voto opcional. Cem eleitores fictícios votam na simulação local. Os dois mais votados avançam. Empates no primeiro turno são resolvidos por sorteio.</p>'+
+      '<p>Estacione na prefeitura, desça, entre e aproxime-se da urna. Use Enter.</p>'+
+      lista.map(a=>botoes("🗳 "+a.cidade.nome,a.cidade.id)).join("")+
+      botoes("⌂ Casa base · Artur Nogueira","casa"),id=>{
+        const a=id==="casa"?casa:lista.find(o=>o.cidade.id===id);
+        if(!a)return;
+        urna.close();guia=a;
+        if(id!=="casa"&&!J.trabalho&&!manobra)definirDestino({comercio:"prefeitura_"+id});
+        avisar("Destino marcado · "+a.nome,"ok");
+      });
+  }
+  cal.onclick=agenda;
+  function votar(){
+    const c=J.calendario,t=Calendario.turno(c);
+    const msg=texto=>janela("Urna eletrônica","<p>"+texto+"</p>",()=>{});
+    if(!t)return msg("Urna fechada. Votação em 04/10 e 25/10.");
+    if(c.confirmados.includes(t))return msg("✓ Você já votou neste turno.");
+    if(Math.abs(carro.v)>.2||Math.hypot(carro.x-interior.a.x,carro.z-interior.a.z)>55)
+      return msg("Estacione seu veículo perto da prefeitura para votar.");
+    janela(t+"º turno · "+Calendario.data(c.dia),'<p>Escolha uma opção ou feche a urna sem votar.</p>'+
+      Calendario.opcoes(c).map(i=>botoes(Calendario.nomes[i],i)).join(""),id=>{
+        const i=Number(id);
+        janela("Confira seu voto","<h3>"+Calendario.nomes[i]+"</h3>"+botoes("Corrigir","voltar")+botoes("Confirmar voto","confirmar"),async cmd=>{
+          if(cmd==="voltar")return votar();
+          if(cmd!=="confirmar"||!Calendario.confirmar(c,t,i))return msg("O turno mudou ou o voto já foi registrado.");
+          Som.sucesso();diaEleitoral();msg("✓ Você votou no "+t+"º turno. Votação concluída.");
+          if(!await salvarJogo(true))avisar("O voto ficou somente nesta sessão.","erro");
+        });
+      });
+  }
+  function cama(){
+    const c=J.calendario;
+    if(rede?.pronto||J.trabalho||J.vida.evento?.aceito){
+      janela("Descanso",rede?.pronto?"O relógio é compartilhado. Durma no modo individual para avançar o tempo.":"Termine o serviço antes de dormir.",()=>{});return;
+    }
+    const dias=J.minutos%1440<420?0:1;
+    janela("Quarto · "+hora(),"<p>Acordar às 07:00 de "+Calendario.data(c.dia+dias)+".</p>"+botoes("DORMIR","manha")+
+      (c.dia<20?botoes("Dormir até 25/10 · pula os dias intermediários","turno"):""),cmd=>{
+        urna.close();dormindo=true;
+        $("sono").classList.add("noite");
+        setTimeout(()=>{
+          const salto=cmd==="turno"?21-c.dia:dias;
+          J.minutos=(Math.floor(J.minutos/1440)+salto)*1440+420;
+          Calendario.avancar(J,salto);interior.acordar();salvarJogo(true);
+          $("sono").classList.remove("noite");dormindo=false;
+        },850);
+      });
+  }
+  function marcas(g,tr){
+    g.save();g.font="bold 14px system-ui";g.textAlign="center";
+    for(const a of locaisPublicos){
+      const [x,y]=tr(a.x,a.z);
+      g.fillStyle="#122e42";g.fillRect(x-10,y-10,20,20);
+      g.fillStyle="#fff";g.fillText(a.casa?"⌂":"🗳",x,y+5);
+    }
+    g.restore();
+  }
+  const locaisPublicos=portas.filter(a=>a.loja==="prefeitura"||a.chave==="an-Casa");
+  function visitar(){
+    const a=Interiores.perto(portas,ape);
+    if(!a || ape.caido || manobra || abastecendo)return;
+    if(busca.viatura)return avisar("Despiste as viaturas antes de entrar.","erro");
+    if(a.b?.terreno && !a.empresa) { abrirCelular(); celular.abrir("empresa"); return; }
+    if(document.pointerLockElement)document.exitPointerLock();
+    interior=Interiores.entrar(a,cena.renderer);
+    if(guia===a)guia=null;
+    $("hud").classList.add("escondida");
+    $("visita").hidden=false;
+    $("visita").textContent=a.nome+"  ·  "+T("{peFrente} {peEsq} {peTras} {peDir} andar")+"  ·  ← → girar  ·  Esc sair"+
+      (a.app?"  ·  Enter atendimento":a.empresa?"  ·  Enter retirar caixa":a.casa?"  ·  Enter interagir":!a.casa?"  ·  Enter falar com atendente":"");
+    for(const k in teclas) teclas[k]=false;
+    Som.atualizar(carro,{ape:true,pausado:true});
+  }
+  function sairInterior(){
+    interior.sair();interior=null;
+    $("visita").hidden=true;
+    $("hud").classList.remove("escondida");
+    for(const k in teclas) teclas[k]=false;
+  }
+  function teclaInterior(e){
+    if(e.repeat||dormindo)return;
+    if(e.code==="Escape")return sairInterior();
+    if(e.code==="Enter"){
+      const acao=interior.agir();
+      if(acao==="Urna eletrônica")return votar();
+      if(acao==="Sair de casa")return sairInterior();
+      if(acao==="Dormir"){
+        if(interior.a.tipo==="proprio"||interior.a.chave==="an-Casa")cama();
+        else janela("Casa particular","Durma na casa base ou em um imóvel seu.",()=>{});
+        return;
+      }
+      if(acao){Som.clique();return;}
+      if(interior.a.casa)return;
+    }
+    const a=interior.a;
+    if(e.code==="Enter" && a.app){
+      sairInterior();abrirCelular();celular.abrir(a.app);return;
+    }
+    if(e.code==="Enter" && !a.casa && !a.empresa){
+      const fala={prefeitura:"Bem-vindo ao atendimento municipal!",cinemania:"Bem-vindo à bilheteria do Cine Mania!",veiling:"Qual flor você procura hoje?",crocase:"Para qual modelo de celular você quer uma capinha?",variedade:"Pode conferir as novidades nas prateleiras!",marson_co:"Posso ajudar com a sua obra?",marson_an:"Que material você procura hoje?",construtor:"Qual equipamento você procura para a obra?",paguemenos:"Boas compras! Os produtos ficam nas prateleiras laterais.",buena:"Bem-vindo ao Buena Gente de Artur Nogueira!",montreal:"Quer conhecer os móveis e eletros da Montreal?",magalu:"Posso te mostrar os eletrônicos da Magazine Luiza.",bras:"Pode olhar as araras dos dois lados!",farmalar:"Olá! Como posso ajudar na Farmalar?"};
+      $("visita").textContent=a.nome+" · "+(fala[a.loja]||"Olá! Fique à vontade para conhecer a loja.")+" · Esc sair";
+      return;
+    }
+    if(e.code==="Enter" && a.empresa){
+      try {
+        Vida.gerir(J,a.cidade,false);
+        sairInterior();salvarJogo(true);avisar("Caixa retirado","ok");
+      }catch(err){$("visita").textContent=err.message+" · Esc sair";}
+      return;
+    }
+    teclas[e.code]=true;
+  }
+  const colisor = Fisica.criarColisor(M.caixas, M.circulos);
   let cena = null, trafego = null, rede = null, gente = null;
   let J = null;              // partida atual (o que é salvo)
   let carro = null;
@@ -27,56 +174,6 @@
   let ultimoMouse = -10;
   const diag = { quadros: 0, erros: [], eventos: [], multas: [] };
   window.addEventListener("error", (e) => diag.erros.push(e.message + " @" + (e.filename || "").split("/").pop() + ":" + e.lineno));
-
-  // Carrega mapa assincronamente com progresso
-  async function carregarMapa() {
-    const progBarra = $("progBarra");
-    const progTexto = $("progTexto");
-    const progRetry = $("progRetry");
-
-    function atualizar(porcentagem, texto) {
-      if (progBarra) progBarra.style.width = porcentagem + "%";
-      if (progTexto) progTexto.textContent = texto;
-    }
-
-    try {
-      atualizar(5, "Baixando mapa OSM...");
-      // mapa-osm.js já está no index.html, só espera estar disponível
-      await new Promise((r) => setTimeout(r, 50));
-
-      atualizar(15, "Gerando cidades e estradas procedurais...");
-      await new Promise((r) => setTimeout(r, 10));
-
-      atualizar(25, "Integrando dados reais do OpenStreetMap...");
-      await new Promise((r) => setTimeout(r, 10));
-
-      atualizar(40, "Construindo malha urbana (ruas, avenidas, rotatórias)...");
-      await new Promise((r) => setTimeout(r, 10));
-
-      atualizar(60, "Adicionando sinalização (semáforos, PARE, lombadas, radares)...");
-      await new Promise((r) => setTimeout(r, 10));
-
-      atualizar(75, "Criando cenário rural (fazendas, canaviais, animais, empresas)...");
-      await new Promise((r) => setTimeout(r, 10));
-
-      atualizar(85, "Montando colisores e otimizando...");
-      await new Promise((r) => setTimeout(r, 10));
-
-      atualizar(95, "Finalizando mapa...");
-      // Cria o mapa (síncrono mas rápido agora)
-      M = Mapa.criar();
-      colisor = Fisica.criarColisor(M.caixas, M.circulos);
-
-      atualizar(100, "Pronto!");
-      await new Promise((r) => setTimeout(r, 100));
-      return true;
-    } catch (e) {
-      console.error("[JOGO] Erro ao carregar mapa:", e);
-      if (progTexto) progTexto.textContent = "Erro: " + e.message;
-      if (progRetry) progRetry.classList.remove("escondida");
-      return false;
-    }
-  }
 
   function novaPartida(perfil) {
     return {
@@ -93,7 +190,7 @@
   }
   function montarCarro() {
     const s = J.carro;
-    carro = Fisica.criarCarro({ modelo: s.modelo || "hatch", x: s.x, z: s.z, ang: s.ang, marcha: s.marcha, combustivel: s.combustivel, odometro: s.odometro, dano: s.dano, danoMotor: s.danoMotor, freioMao: s.freioMao, automatico: cfg.op.automatico, assistencia: cfg.op.assistencia });
+    carro = Fisica.criarCarro({ modelo: s.modelo || "hatch", x: s.x, z: s.z, ang: s.ang, dobra:s.dobra, marcha: s.marcha, combustivel: s.combustivel, odometro: s.odometro, dano: s.dano, danoMotor: s.danoMotor, freioMao: s.freioMao, automatico: cfg.op.automatico, assistencia: cfg.op.assistencia });
     carro.contaminado = !!s.contaminado;
     carro.etanol = s.etanol || 0;
     if (s.motorLigado && !carro.contaminado && carro.combustivel > 0) { carro.motorLigado = true; carro.rpm = 850; }
@@ -106,7 +203,7 @@
       return J;
     }
     const c = carro;
-    J.carro = { modelo: c.modeloId, x: c.x, z: c.z, ang: c.ang, marcha: c.marcha, combustivel: c.combustivel, odometro: c.odometro, dano: c.dano, danoMotor: c.danoMotor, freioMao: c.freioMao, motorLigado: c.motorLigado, etanol: c.etanol || 0, contaminado: c.contaminado, luzes: { farol: c.luzes.farol, alto: c.luzes.alto, limpador: c.luzes.limpador } };
+    J.carro = { modelo: c.modeloId, x: c.x, z: c.z, ang: c.ang, dobra:c.dobra, marcha: c.marcha, combustivel: c.combustivel, odometro: c.odometro, dano: c.dano, danoMotor: c.danoMotor, freioMao: c.freioMao, motorLigado: c.motorLigado, etanol: c.etanol || 0, contaminado: c.contaminado, luzes: { farol: c.luzes.farol, alto: c.luzes.alto, limpador: c.luzes.limpador } };
     J.destinoSalvo = salvarDestino(destino);
     return J;
   }
@@ -133,11 +230,12 @@
   }
 
   // ---------- telas ----------
-  const TELAS = ["telaMenu", "telaNovo", "telaOnline", "telaPausa", "telaPainel", "telaMapa", "carregando"];
+  const TELAS = ["telaCelular", "telaMenu", "telaNovo", "telaOnline", "telaPausa", "telaPainel", "telaMapa", "carregando"];
   function mostrar(nome) { TELAS.forEach((t) => $(t).classList.toggle("escondida", t !== nome)); }
   const telaAberta = () => TELAS.find((t) => !$(t).classList.contains("escondida")) || (ConfigUI.aberta() ? "config" : null);
 
   async function abrirMenu() {
+    celular.pararRadio();
     mostrar("telaMenu");
     $("hud").classList.add("escondida");
     rodando = false;
@@ -151,39 +249,78 @@
   let menuSave = null;
 
   async function iniciarJogo(partida, online) {
-    mostrar("carregando");
-    // Carrega mapa se ainda não carregou
-    if (!M) {
-      const ok = await carregarMapa();
-      if (!ok) return;
+    try {
+      await prepararPartida(partida, online);
+      return true;
+    } catch(e) {
+      rodando=false;
+      console.error(e);
+      falhaInicial(/webgl/i.test(e.message) ? "WebGL indisponível. Ative a aceleração gráfica do navegador e reinicie." : e);
+      return false;
     }
-    J = partida;
+  }
+  async function prepararPartida(partida, online) {
+    mostrar("carregando");
+    await new Promise((r) => setTimeout(r, 30));
+    olhar.yaw = olhar.pitch = 0;
+    noclip=tp=false; ultimoDisparo=-1; J = partida;
+    Vida.iniciar(J);Calendario.iniciar(J);ultimoDiaOnline=null;pista=null;
+    J.vida.rebaixados??={}; J.vida.custom??={};
+    patioHotel.clear();retirados.clear();pedido=null;
+    for(const o of M.estacionados){o.retirado=false;o.ocultar?.(false);}
+    for(const b of M.caixas)if(b.tipo==="carro")b.retirado=false;
     montarCarro();
     if (!cena) {
       cena = Cena.criar($("palco"), M, { graficos: cfg.op.graficos, cor: corDoVeiculo(carro.modeloId), capturavel: modoTeste, modelo: carro.modeloId });
     } else cena.trocarVeiculo(carro.modeloId, corDoVeiculo(carro.modeloId));
+    guia=null;
+    Interiores.atualizar(portas,J,cena.scene);
+    busca = Perseguicao.criar((a,b)=>{
+      const n=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/1.5);
+      for(let i=0;i<=n;i++){
+        const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;
+        if(!M.ondeEsta(x,z).asfalto || colisor.vizinhos(x,z).some(o=>o.circulo ?
+          Math.hypot(x-o.x,z-o.z)<o.r+1.2 : Fisica.pontoNaCaixa(x,z,o,1.2)))return false;
+      }
+      return true;
+    });
     trafego = Trafego.criar(M);
     gente = Pedestres.criar(M, { densidade: modoTeste && params.has("semTrafego") ? 0 : 1 });
     destino = null; rota = null; manobra = null; ape = null;
     J.app = J.app || { notas: [], corridas: 0 };
     if (J.destinoSalvo) definirDestino(lerDestino(J.destinoSalvo), true);
     if (J.trabalho) restaurarTrabalho();
+    if(Fisica.ficha(carro).capacidade)modoCam=3;
     if (online) {
       if (rede) rede.fechar();
-      rede = Rede.conectar(online, J.perfil, (st, erro) => { $("hOnline").textContent = "🌐 " + st + (erro ? " — " + erro : ""); });
+      rede = Rede.conectar(online, {...J.perfil,nome:nomeOnline}, (st, erro) => { $("hRede").textContent = "🌐 " + st + (erro ? " — " + erro : ""); },eventoRede);
+      const escolhido=$("oVeiculo").value;
+      if(escolhido && escolhido!==carro.modeloId) trocarVeiculo(escolhido);
       $("hOnline").classList.remove("escondida");
     } else $("hOnline").classList.add("escondida");
     mostrar(null);
     $("hud").classList.remove("escondida");
     Som.iniciar(); Som.definirVolume(cfg.op.volume);
     rodando = true; pausado = false;
-    avisar(T(carro.motorLigado ? "Boa viagem!" : carro.automatico || carro.assistencia
+    avisar(T(Fisica.ficha(carro).capacidade ? "🚛 {trabalhos} fretes · {ignicao} dar partida · {subir} engatar · 1 cabine" : carro.motorLigado ? "Boa viagem!" : carro.automatico || carro.assistencia
       ? "{ignicao} liga o motor · {subir} engata a marcha · {acelerar} acelera (o freio de mão solta sozinho) · {gps}: destino"
       : "Aperte {ignicao} para ligar o motor (segure {embreagem}). {gps}: destino · {trabalhos}: trabalhos"), "ok");
   }
 
   // ---------- menu ----------
-  $("mContinuar").onclick = async () => { const s = menuSave || (await Salvar.ler()); if (s) iniciarJogo(Object.assign(novaPartida(s.perfil), s)); };
+  $("mContinuar").onclick = async () => { const s = menuSave || (await Salvar.ler()); if (s) {
+      const base=novaPartida(s.perfil);
+      for(const k of ["carro","stats","app","perfil","garagem"])base[k]=Object.assign(base[k],s[k]);
+      iniciarJogo({...base,...s,carro:base.carro,stats:base.stats,app:base.app,perfil:base.perfil,garagem:base.garagem});
+    } };
+  const novos=document.createElement("optgroup");
+  novos.label="Novos modelos";
+  for(const [id,f] of Object.entries(Fisica.CARROS))if(f.forma)novos.append(new Option(f.nome,id));
+  $("nVeiculo").append(novos);
+  for(const opcao of $("nVeiculo").options){
+    const ficha=Fisica.CARROS[opcao.value];
+    if(ficha && ficha.tipo!=="moto") opcao.textContent+=Cockpit.temMultimidia(ficha.modelo)?" · Multimídia":" · Rádio";
+  }
   $("mNovo").onclick = () => {
     $("nNome").value = cfg.op.nome;
     const vSel = $("nVeiculo").value, S = Fisica.CARROS[vSel];
@@ -204,11 +341,18 @@
       Object.assign(partida.carro, { modelo: id, combustivel: Fisica.CARROS[id].tanque * 0.7, odometro: 0, dano: 0 });
       partida.garagem[id] = { combustivel: Fisica.CARROS[id].tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false, cor: $("nCor").value };
     }
-    iniciarJogo(partida).then(() => salvarJogo(true));
+    iniciarJogo(partida).then(ok => ok && salvarJogo(true));
   };
-  $("mOnline").onclick = () => { $("oEndereco").value = localStorage.getItem("brs.servidor") || Rede.sugestao(); $("oAviso").textContent = ""; mostrar("telaOnline"); };
+  $("mOnline").onclick = () => {
+    $("oNome").value=menuSave?.perfil?.nome||cfg.op.nome||"Motorista";
+    const seletor=$("oVeiculo");
+    seletor.replaceChildren();
+    for(const [id,ficha] of catalogoGaragem()) seletor.add(new Option(ficha.nome,id));
+    if(menuSave?.carro?.modelo) seletor.value=menuSave.carro.modelo;
+    if(!seletor.value) seletor.selectedIndex=0;
+    $("oEndereco").value = localStorage.getItem("brs.servidor") || Rede.sugestao(); $("oAviso").textContent = ""; mostrar("telaOnline"); };
   $("oVoltar").onclick = abrirMenu;
-  const partidaParaOnline = async () => { const s = await Salvar.ler(); return s ? Object.assign(novaPartida(s.perfil), s) : novaPartida({ nome: cfg.op.nome, cor: cfg.op.cor }); };
+  const partidaParaOnline = async () => { nomeOnline=$("oNome").value.trim()||"Motorista"; const s = await Salvar.ler(); return s ? Object.assign(novaPartida(s.perfil), s) : novaPartida({ nome: cfg.op.nome, cor: cfg.op.cor }); };
   $("oConectar").onclick = async () => {
     const end = $("oEndereco").value.trim();
     if (!/^wss?:\/\//.test(end)) { $("oAviso").textContent = "O endereço deve começar com ws:// ou wss://"; return; }
@@ -245,6 +389,151 @@
   $("pControles").onclick = () => abrirPainel("Controles", htmlControles(), "telaPausa");
   $("pMenu").onclick = async () => { await salvarJogo(true); if (rede) { rede.fechar(); rede = null; } abrirMenu(); };
 
+  function cidadeAtual() {
+    const alvo=ape || carro;
+    const d=c=>Math.hypot(c.x-alvo.x,c.z-alvo.z);
+    return M.cidades.reduce((a,b)=>d(a)<d(b)?a:b);
+  }
+  function limparEvento(e=J.vida.evento) {
+    if (e?.aceito && destino && !J.trabalho) {
+      const p=Vida.local(M,e);
+      if (destino.hotel===p || destino.posto===p) definirDestino(null);
+    }
+  }
+  function fecharCelular() { celular.fechar(); continuar(); }
+  let noclip=false, tp=false, ultimoDisparo=-1;
+  const vazio={vizinhos:()=>[]};
+  const itens=[["Pistola 9 mm",0],["Revólver",850],["Pistola dourada",1600]];
+  function livre(id){
+    Vida.exigir(!ape?.carona,"Desça da carona primeiro.");
+    fecharCelular();
+    if(id==="noclip"){
+      noclip=!noclip;
+      avisar(noclip?"Noclip ligado":"Noclip desligado","ok");
+    }else abrirMapa(false,true);
+  }
+  function teleportar(x,z){
+    const a=ape||carro;
+    if(!noclip){
+      const l=M.localizar(x,z,5);
+      if(!l)return avisar("Escolha um ponto perto de uma via ou ligue o noclip.","erro");
+      const p=M.pontoEm(l.e,l.s),d=M.offsetFaixa(l.e,0);
+      x=p.x+p.nx*d; z=p.z+p.nz*d; a.ang=Math.atan2(p.tz,p.tx);
+    }
+    Object.assign(a,{x,z,v:0,vx:0,vz:0,dobra:0});
+    if(ape) Object.assign(ape,{camAng:a.ang,y:0,vy:0});
+    else { carro.freioMao=true; sensor.ok=false; }
+    tp=false; continuar(); avisar("TP concluído","ok");
+  }
+  $("cancelarTp").onclick=()=>{tp=false;continuar();};
+  const similares={sedan:"sedajp",kombi:"kombi_1975",picape:"picapeus",suv:"perua",van:"kombi_1975"};
+  function civilPerto(){
+    if(!ape || ape.carona || ape.caido || J.trabalho || manobra)return null;
+    let melhor=null,d=3.6;
+    for(const grupo of [trafego.carros,M.estacionados,estacionadosHotel()]){
+      for(const o of grupo){
+        if(!(Fisica.CARROS[o.modelo]||similares[o.modelo]) || o.giroflex || o.retirado || Math.abs(o.v||0)>.01 || Fisica.ehMoto(o.modelo))continue;
+        const raio=Math.hypot(ape.x-o.x,ape.z-o.z);
+        if(raio<d){melhor=o;d=raio;}
+      }
+    }
+    return melhor;
+  }
+  function roubar(){
+    const o=civilPerto();
+    if(!o)return avisar("Chegue a pé junto de um carro civil parado, fora de serviço.","erro");
+    const modelo=Fisica.CARROS[o.modelo]?o.modelo:similares[o.modelo];
+    if(!modelo)return avisar("Escolha um carro de passeio.","erro");
+    if(Vida.emServico(J,modelo))return;
+    if(rede?.compartilhado){
+      if(pedido && performance.now()-pedido.quando<2500)return;
+      const alvo=chaveCivil(o);
+      if(rede.mundo("roubo",alvo))pedido={alvo,o,modelo,quando:performance.now()};
+      return;
+    }
+    retirarCivil(o);assumirCivil(o,modelo);
+  }
+  const retirados=new Set();
+  let pedido=null;
+  function chaveCivil(o){
+    const i=M.estacionados.indexOf(o);
+    if(i>=0)return "vaga:"+i;
+    return o.chaveOnline??o.id;
+  }
+  function retirarCivil(o){
+    const i=trafego.carros.indexOf(o);
+    if(i>=0)trafego.carros.splice(i,1);
+    else if(M.estacionados.includes(o)){
+      o.retirado=true;o.ocultar?.();
+      for(const b of colisor.vizinhos(o.x,o.z)) if(b.tipo==="carro" && Math.hypot(b.x-o.x,b.z-o.z)<.1)b.retirado=true;
+    }else for(const lista of patioHotel.values()){
+      const k=lista.indexOf(o); if(k>=0)lista.splice(k,1);
+    }
+  }
+  function assumirCivil(o,modelo){
+    const antigo=fotografar().carro;
+    J.garagem[antigo.modelo]={...J.garagem[antigo.modelo],combustivel:antigo.combustivel,dano:antigo.dano,danoMotor:antigo.danoMotor,odometro:antigo.odometro,etanol:antigo.etanol,contaminado:antigo.contaminado,cor:corDoVeiculo(antigo.modelo)};
+    ape=null; olhar.yaw=olhar.pitch=0;
+    pegarCarro(modelo,o.cor,o.x,o.z,o.ang,o.dano);
+    J.garagem[modelo]={...J.garagem[modelo],cor:o.cor,combustivel:carro.combustivel,dano:carro.dano};
+    busca.alertar("Roubo de veículo"); Som.porta(true); salvarJogo(true);
+    avisar("Veículo roubado · "+Fisica.ficha(carro).nome,"erro");
+  }
+  function disparar(){
+    if(!ape || ape.carona || ape.caido || J.vida.equipado<0 || relogio-ultimoDisparo<.4)return;
+    ape.disparo={tempo:relogio,estilo:J.vida.equipado};
+    ultimoDisparo=relogio; Som.disparo(); busca.alertar("Disparo em via pública");
+    $("clarão").style.color=["#fff8bd","#ff9c63","#ffdf29"][J.vida.equipado];
+    $("clarão").hidden=false;setTimeout(()=>$("clarão").hidden=true,85);
+    const ang=ape.camAng+(ape.cam===1?Math.PI:0),cx=Math.cos(ang),cz=Math.sin(ang);
+    let alvo=null,dist=32;
+    for(const p of gente.lista){
+      if(p.caido || p.tipo==="bike")continue;
+      const dx=p.x-ape.x,dz=p.z-ape.z,t=dx*cx+dz*cz;
+      if(t>0 && t<dist && Math.abs(dx*cz-dz*cx)<.55+t*.04){dist=t;alvo=p;}
+    }
+    if(!alvo)return rede?.mundo("disparo");
+    for(let i=.5;i<dist;i+=.5){
+      const x=ape.x+cx*i,z=ape.z+cz*i;
+      if(colisor.vizinhos(x,z).some(o=>o.circulo?Math.hypot(x-o.x,z-o.z)<o.r:Fisica.pontoNaCaixa(x,z,o,0)))return rede?.mundo("disparo");
+    }
+    rede?.mundo("disparo",alvo.id);gente.derrubar(alvo); cena.mancha(alvo.x,alvo.z);
+    avisar("Acertou","erro","acerto",400);
+  }
+  for(const b of $("passos").children){
+    b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);teclas[b.dataset.tecla]=true;};
+    b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>{teclas[b.dataset.tecla]=false;};
+  }
+  $("roubar").onclick=roubar; $("disparo").onclick=disparar;
+  $("descerLivre").onclick=()=>alternarApe(true);
+  const celular=Celular.criar({
+    rede:()=>rede,livre,itens,noclip:()=>noclip,
+    estado:()=>({j:J,c:carro,m:M,cidade:cidadeAtual()}),
+    fechar:fecharCelular,limparEvento,
+    localizar:chave=>{guia=portas.find(a=>a.chave===chave);fecharCelular();},
+    salvar:async()=>{ Interiores.atualizar(portas,J,cena.scene); if (!await salvarJogo(true) && !modoTeste) $("celAviso").textContent="Falha ao salvar. Tente salvar pelo menu."; },
+    rota:d=>{ Vida.exigir(!J.trabalho,"Termine o trabalho atual primeiro."); fecharCelular(); definirDestino(d); },
+    dirigir:id=>{
+      Vida.exigir(!ape && !J.trabalho && Math.abs(carro.v)<0.5,"Pare ao volante e termine o trabalho antes de trocar.");
+      if (trocarVeiculo(id)) fecharCelular();
+    },
+    atalho:id=>{
+      if(id==="garagem") Vida.exigir(!ape && Math.abs(carro.v)<0.5,"Pare ao volante para acessar a garagem.");
+      fecharCelular();
+      if(id==="gps") abrirGps();
+      if(id==="trabalho") abrirTrabalhos();
+      if(id==="garagem") abrirGaragem();
+    }
+  });
+  function abrirCelular() {
+    if (!rodando || emGaragem) return;
+    if (manobra || abastecendo) return avisar("Termine o turno ou abastecimento antes de abrir o celular.","erro");
+    if (document.pointerLockElement) document.exitPointerLock();
+    for (const k in teclas) teclas[k]=false;
+    pausado=true; mostrar("telaCelular"); celular.abrir();
+  }
+  $("pCelular").onclick=$("hCelular").onclick=abrirCelular;
+
   // ---------- painel genérico ----------
   let voltarPara = null;
   function abrirPainel(titulo, html, voltar) {
@@ -271,13 +560,14 @@
     ["alemaes", "🇩🇪 Alemães", (S) => S.grupo === "alemaes"],
     ["europeus", "🌍 Europeus", (S) => S.grupo === "europeus"],
     ["americanos", "🇺🇸 Americanos", (S) => S.grupo === "americanos"],
+    ["carga","🚛 Caminhões", S=>S.tipo==="carga"],
     ["motos", "🏍️ Motos", (S) => S.grupo === "motos"],
   ];
   const PALETA_CORES = ["#1b4f9c", "#c82829", "#dfd6b8", "#f2efe4", "#242930", "#7a2026", "#e6b800", "#4a535c", "#2d6a4f", "#d67b27"];
   let garagem3d = null, emGaragem = false, garagemVoltar = null, garagemGrupo = "todos", garagemBusca = "";
 
   function catalogoGaragem() {
-    return Object.entries(Fisica.CARROS).filter(([, S]) => S.naGaragem !== false);
+    return Object.entries(Fisica.CARROS);
   }
   function fichaTexto(S) {
     const extras = [S.potencia, S.peso ? S.peso + " kg" : null, S.marchas + " marchas", "tração " + (S.tracao || "dianteira"), "tanque " + S.tanque + " L"].filter(Boolean);
@@ -367,6 +657,7 @@
   }
   function abrirGaragem(voltar) {
     if (!cena || !carro) return false;
+    if(ape){ avisar("Entre no seu veículo para abrir a garagem","erro"); return false; }
     if (manobra) { avisar("Você está no turno de manobrista: termine ou largue o turno antes", "erro"); return false; }
     if (Math.abs(carro.v) > 0.5) { avisar("Pare o veículo para entrar na garagem", "erro"); return false; }
     if (document.pointerLockElement) document.exitPointerLock();
@@ -402,7 +693,7 @@
     J.garagem = J.garagem || {};
     J.garagem[id] = Object.assign(J.garagem[id] || { combustivel: Fisica.CARROS[id].tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false }, { cor });
     const trocou = id !== carro.modeloId;
-    if (trocou) trocarVeiculo(id, cor);
+    if (trocou) { if(!trocarVeiculo(id, cor)) return; }
     else cena.trocarVeiculo(id, cor);
     fecharGaragem(null);
     if (!Fisica.ehMoto(id)) { cena.abrirPorta(0.9); Som.porta(true); }
@@ -428,15 +719,20 @@
     if (!Fisica.CARROS[id] || !carro || id === carro.modeloId) return false;
     if (manobra) { avisar("Você está no turno de manobrista: termine ou largue o turno antes", "erro"); return false; }
     if (Math.abs(carro.v) > 0.5) { avisar("Pare o veículo para trocar", "erro"); return false; }
+    if(Vida.emServico(J,id)){avisar("Libere o caminhão na transportadora.","erro");return false;}
+    if(J.trabalho && (J.trabalho.toneladas || Fisica.CARROS[id].capacidade)){
+      avisar("Conclua ou cancele o trabalho antes de trocar de veículo.","erro");return false;
+    }
     const atual = fotografar().carro;
     J.garagem = J.garagem || {};
     J.garagem[atual.modelo] = { combustivel: atual.combustivel, dano: atual.dano, danoMotor: atual.danoMotor, odometro: atual.odometro, etanol: atual.etanol, contaminado: atual.contaminado, cor: corDoVeiculo(atual.modelo) };
     const S = Fisica.CARROS[id], g = J.garagem[id] || { combustivel: S.tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false };
     const cor = corOpcional || g.cor || S.corPadrao || J.perfil.cor;
     J.garagem[id] = Object.assign({}, g, { cor });
-    J.carro = Object.assign({}, atual, g, { modelo: id, marcha: "N", motorLigado: false, freioMao: true });
+    J.carro = Object.assign({}, atual, g, { modelo: id, dobra:0, marcha: "N", motorLigado: false, freioMao: true });
     abastecendo = null;
     montarCarro();
+    olhar.yaw = olhar.pitch = 0;
     cena.trocarVeiculo(id, cor);
     avisar((S.tipo === "moto" ? "🏍️ " : S.tipo === "esportivo" ? "🏎️ " : "🚗 ") + S.nome + " pronto! " + T("{ignicao} liga o motor"), "ok");
     Som.clique();
@@ -459,19 +755,26 @@
   }
   function htmlControles() {
     const grupo = (ctx, tit) => '<h3 class="cfgGrupo">' + tit + '</h3><div class="grade2">' + Config.ACOES.filter((a) => a.ctx === ctx).map((a) => "<span><kbd>" + K(a.id) + "</kbd></span><span>" + a.nome + "</span>").join("") + "</div>";
-    return grupo("carro", "🚗 Dirigindo") + grupo("pe", "🚶 A pé") + grupo("geral", "🔁 Nos dois") + '<div class="grade2">' +
+    return "<p><kbd>Tab</kbd> Celular e banco</p>"+grupo("carro", "🚗 Dirigindo") + grupo("pe", "🚶 A pé") + grupo("geral", "🔁 Nos dois") + '<div class="grade2">' +
       "<span>🖱️</span><span>Olhar em volta (clique na tela para travar o mouse; duplo clique centraliza)</span><span><kbd>1</kbd>–<kbd>7</kbd></span><span>Escolher câmera direto</span>" +
       "<span>🎮</span><span>Controle: RT acelera, LT freia, analógico esquerdo vira, LB embreagem, A sobe, X reduz, B ré, Y câmera, RB freio de mão, Start pausa</span></div>" +
       '<p class="sub" style="margin-top:10px">Câmbio manual: segure a embreagem, aperte sobe/reduz, solte a embreagem. Soltar em marcha alta parado faz o motor morrer; reduzir rápido demais passa do giro e estraga o motor.</p>';
   }
 
   // ---------- destino / GPS ----------
-  const salvarDestino = (d) => !d ? null : d.cidade ? { cidade: d.cidade.id } : d.hotel ? { hotel: M.hoteis.indexOf(d.hotel) } : d.posto ? { posto: M.postos.indexOf(d.posto) } : d.vaga ? { vaga: M.vagas.indexOf(d.vaga) } : null;
-  const lerDestino = (s) => !s ? null : s.cidade ? { cidade: M.porId[s.cidade] } : s.hotel !== undefined ? (M.hoteis[s.hotel] ? { hotel: M.hoteis[s.hotel] } : null) : s.posto !== undefined ? (M.postos[s.posto] ? { posto: M.postos[s.posto] } : null) : M.vagas[s.vaga] ? { vaga: M.vagas[s.vaga] } : null;
+  const destinosLocais={...M.comercios,...Object.fromEntries(M.morros.map(m=>[m.id,m]))};
+  const salvarDestino = (d) => !d ? null : d.comercio ? {comercio:d.comercio} : d.cidade ? { cidade: d.cidade.id } : d.hotel ? { hotel: M.hoteis.indexOf(d.hotel) } : d.posto ? { posto: M.postos.indexOf(d.posto) } : d.vaga ? { vaga: M.vagas.indexOf(d.vaga) } : null;
+  const lerDestino = (s) => !s ? null : s.dismarlub ? {comercio:"dismarlub"} : s.comercio && destinosLocais[s.comercio] ? {comercio:s.comercio} : s.cidade ? { cidade: M.porId[s.cidade] } : s.hotel !== undefined ? (M.hoteis[s.hotel] ? { hotel: M.hoteis[s.hotel] } : null) : s.posto !== undefined ? (M.postos[s.posto] ? { posto: M.postos[s.posto] } : null) : M.vagas[s.vaga] ? { vaga: M.vagas[s.vaga] } : null;
   let destino = null, rota = null, progresso = null, tRota = 0, ultimaFala = "", marcoFala = null, avisoFala = 0;
   function definirDestino(d, silencioso) {
     destino = d;
     if (!d) { rota = null; progresso = null; return; }
+    if(d.dismarlub)d.comercio="dismarlub";
+    if(d.comercio){
+      const l=destinosLocais[d.comercio];
+      Object.assign(d,{nome:l.nome,x:l.box.x,z:l.box.z,e:l.rua,s:l.s});
+      rota=null;
+    }
     if (d.vaga) { d.e = d.vaga.lote.e; d.s = d.vaga.lote.s; d.nome = d.nome || d.vaga.lote.nome; }
     if (d.posto) { d.e = d.posto.e; d.s = d.posto.s; d.nome = d.posto.nome; }
     if (d.hotel) { d.e = d.hotel.e; d.s = d.hotel.s; d.nome = d.hotel.nome; }
@@ -482,7 +785,18 @@
   function recalcular(forcar) {
     if (!destino || !carro) return;
     const pos = GPS.posicaoNaRede(M, carro.x, carro.z, carro.ang);
+    if(destino.comercio){
+      const l=destinosLocais[destino.comercio], r=l.rua;
+      const {lx,lz}=Fisica.paraLocal(carro.x,carro.z,{x:r.x0,z:r.z0,ang:Math.atan2(r.tz,r.tx)});
+      if(pos?.cidade===l.cidade || (lx>=-8 && lx<=r.L+15 && Math.abs(lz)<32)){
+        const dist=Math.abs(l.s-lx)+Math.abs(lz-((l.box.x-r.x0)*r.nx+(l.box.z-r.z0)*r.nz));
+        rota={passos:[],pontos:[M.pontoEm(r,Math.max(0,Math.min(lx,r.L))),M.pontoEm(r,l.s),l.box],total:dist,tempo:dist/9};
+        progresso={loja:true,falta:dist,ateManobra:dist,chegando:true,idx:0};
+        return;
+      }
+    }
     const nova = GPS.calcular(M, pos, destino.cidade ? { cidade: destino.cidade } : { e: destino.e, s: destino.s });
+    if(nova && destino.comercio) nova.pontos.push(destinosLocais[destino.comercio].box);
     if (nova) rota = nova;
     progresso = GPS.progresso(M, rota, pos);
     if (progresso && progresso.foraDaRota && !forcar) {
@@ -491,6 +805,14 @@
   }
   function atualizarGps(dt) {
     if (!destino) { progresso = null; return; }
+    if(destino.comercio){
+      const l=destinosLocais[destino.comercio];
+      if(l.vias ? Math.hypot(carro.x-l.box.x,carro.z-l.box.z)<12 : Fisica.pontoNaCaixa(carro.x,carro.z,l.box)){
+        avisar("Você chegou · "+l.nome,"ok"); definirDestino(null); return;
+      }
+      if((tRota-=dt)<=0){tRota=.4; recalcular(true);}
+      return;
+    }
     tRota -= dt;
     const pos = GPS.posicaoNaRede(M, carro.x, carro.z, carro.ang);
     progresso = GPS.progresso(M, rota, pos);
@@ -516,6 +838,8 @@
   function falar(t) { if (t && t !== ultimaFala || performance.now() - avisoFala > 8000) { ultimaFala = t; avisoFala = performance.now(); GPS.falar(t, cfg.op.vozGps && !modoTeste); } }
 
   function abrirGps() {
+    const locais=Object.values(M.comercios).filter(l=>l.marca);
+    const itemLocal=l=>'<div class="item"><div class="txt"><b>'+l.nome+'</b><br><small>'+l.rua.nome+'</small></div><button class="botao sec" data-acao="irLoja" data-x="'+l.id+'">Ir</button></div>';
     const cid = M.cidades.map((c) => {
       const d = M.distCid;
       return '<div class="item"><div class="txt"><b>' + c.nome + "</b><br><small>Centro (rotatória)</small></div><button class=\"botao\" data-acao=\"irCidade\" data-x=\"" + c.id + "\">Ir</button></div>";
@@ -523,8 +847,24 @@
     const postos = M.postos.map((p, i) => '<div class="item"><div class="txt"><b>⛽ ' + p.nome + '</b><br><small>Combustível, oficina</small></div><button class="botao sec" data-acao="irPosto" data-x="' + i + '">Ir</button></div>').join("");
     const hoteis = M.hoteis.map((h, i) => '<div class="item"><div class="txt"><b>🏨 ' + h.nome + "</b><br><small>" + h.cidade.nome + ' · trampo de manobrista</small></div><button class="botao sec" data-acao="irHotel" data-x="' + i + '">Ir</button></div>').join("");
     abrirPainel("GPS — escolher destino", (destino ? '<div class="item"><div class="txt">Destino atual: <b>' + destino.nome + '</b></div><button class="botao sec" data-acao="limparGps">Cancelar rota</button></div>' : "") +
+      '<div class="item"><div class="txt"><b>🛢️ Dismarlub · Troca de óleo</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irOleo">Ir</button></div>'+
+      [M.comercios.farmalar,M.comercios.bras].map(l=>'<div class="item"><div class="txt"><b>'+(l.id==="bras"?"👕 ":"💊 ")+l.nome+'</b><br><small>Artur Nogueira · Avenida de Acesso</small></div><button class="botao" data-acao="irLoja" data-x="'+l.id+'">Ir</button></div>').join("")+
+      '<details><summary class="botao sec">Comunidades · entrada das ladeiras</summary>'+M.morros.map(itemLocal).join("")+'</details>'+
+      '<details><summary class="botao sec">Giro Baixo Customs · Personalização</summary>'+locais.filter(l=>l.cat==="custom").map(itemLocal).join("")+'</details>'+
+      '<details><summary class="botao sec">Prefeituras</summary>'+locais.filter(l=>l.cat==="prefeitura").map(itemLocal).join("")+'</details>'+
+      '<details><summary class="botao sec">Marson, Cine Mania e Veiling Holambra</summary>'+locais.filter(l=>["marson_co","marson_an","cinemania","veiling"].includes(l.marca)).map(itemLocal).join("")+'</details>'+
+      '<details><summary class="botao sec">Shopping da Variedade e Crocase</summary>'+locais.filter(l=>["variedade","crocase"].includes(l.marca)).map(itemLocal).join("")+'</details>'+
+      locais.filter(l=>["montreal","magalu","ws"].includes(l.marca)).map(itemLocal).join("")+
+      '<details><summary class="botao sec">Supermercados</summary>'+locais.filter(l=>l.cat==="mercado").map(itemLocal).join("")+'</details>'+
+      '<details><summary class="botao sec">Casa do Construtor</summary>'+locais.filter(l=>l.marca==="construtor").sort((a,b)=>Number(b.cidade.id==="co")-Number(a.cidade.id==="co")).map(itemLocal).join("")+'</details>'+
+      '<details><summary class="botao sec">Bancos · Itaú e Nubank</summary>'+locais.filter(l=>l.cat==="banco").map(itemLocal).join("")+'</details>'+
       "<h2>Cidades</h2><div class=\"lista\">" + cid + "</div><h2>Postos</h2><div class=\"lista\">" + postos + "</div><h2>Hotéis</h2><div class=\"lista\">" + hoteis + "</div>");
   }
+  ACOES_PAINEL.irOleo=()=>ACOES_PAINEL.irLoja("dismarlub");
+  ACOES_PAINEL.irLoja=id=>{
+    if(J.trabalho || manobra)return avisar("Conclua o trabalho antes de mudar a rota.","erro");
+    definirDestino({comercio:id}); fecharPainel();
+  };
   ACOES_PAINEL.irCidade = (id) => { definirDestino({ cidade: M.porId[id] }); fecharPainel(); };
   ACOES_PAINEL.irPosto = (i) => { definirDestino({ posto: M.postos[+i] }); fecharPainel(); };
   ACOES_PAINEL.irHotel = (i) => { if (J.trabalho) { avisar("Você está num trabalho: a rota segue o trabalho", "erro"); return; } definirDestino({ hotel: M.hoteis[+i] }); fecharPainel(); };
@@ -533,17 +873,18 @@
   // ---------- trabalhos ----------
   let ofertas = [], tOfertas = 0, ofertasPara = "";
   const tipoVeiculo = () => Fisica.ficha(carro).tipo || "carro";
-  const NOME_TIPO = { carro: "carro", esportivo: "esportivo", moto: "moto" };
+  const NOME_TIPO = { carga:"caminhão",carro: "carro", esportivo: "esportivo", moto: "moto" };
   const notaApp = () => Economia.mediaApp(J.app && J.app.notas);
   const estrelasTxt = (n) => "★".repeat(n) + "☆".repeat(5 - n);
   const nota1 = (n) => n.toFixed(2).replace(".", ",");
   function abrirTrabalhos() {
     if (manobra) { abrirHotel(manobra.hotel); return; }
     const tipo = tipoVeiculo();
-    if (!ofertas.length || performance.now() - tOfertas > 120000 || ofertasPara !== tipo) { ofertas = Economia.gerarOfertas(M, 5, null, { veiculo: tipo, nota: notaApp() }); tOfertas = performance.now(); ofertasPara = tipo; }
+    if (tipo==="carga" || !ofertas.length || performance.now() - tOfertas > 120000 || ofertasPara !== tipo) { ofertas = Economia.gerarOfertas(M, 5, null, { veiculo: tipo, nota: notaApp(), cidade:cidadeAtual().id, capacidade:Fisica.ficha(carro).capacidade, proprio:!!J.vida.frota[carro.modeloId] }); tOfertas = performance.now(); ofertasPara = tipo; }
     const t = J.trabalho, app = J.app || { notas: [] };
     let h = '<p class="sub">📱 Sua nota no app de corrida: <b>' + (app.notas.length ? "★ " + nota1(notaApp()) + "</b> (" + app.notas.length + " avaliações)" : "★ 5,00</b> (nenhuma corrida ainda)") +
       (tipo === "esportivo" ? " · corridas <b>Black</b> pagam mais e exigem nota 4,5+" : tipo === "moto" ? " · de moto: moto-táxi e documentos" : " · de esportivo aparecem corridas Black") + "</p>";
+    if(tipo==="carga")h='<p class="sub">🚛 '+Fisica.ficha(carro).nome+' · '+Fisica.ficha(carro).capacidade+' t · Diesel S10 · Caminhão próprio rende 45% a mais. Estacione paralelo à pista na doca amarela e puxe o freio de mão.</p>';
     if (t) {
       h += '<div class="item"><div class="txt">Trabalho atual: <b>' + t.icone + " " + t.nome + "</b> — " + t.item + "<br><small>" + (t.etapa === "coletar" ? "Buscar em " + t.origemNome : "Entregar em " + t.destinoNome) + " · " + reais(t.pagamento) + "</small></div><button class=\"botao sec\" data-acao=\"cancelarTrab\">Desistir (multa " + reais(Math.round(t.pagamento * 0.25)) + ")</button></div>";
     } else {
@@ -553,17 +894,19 @@
       h += "</div>";
     }
     h += '<p class="sub">🏨 Também dá pra trampar de <b>manobrista</b>: vá até um hotel (GPS → Hotéis), pare no pátio e aperte <kbd>' + K("interagir") + "</kbd>.</p>";
-    abrirPainel("Trabalhos", h);
+    abrirPainel(tipo==="carga"?"Central de fretes":"Trabalhos", h);
   }
   ACOES_PAINEL.aceitarTrab = (i) => {
+    if (J.vida.evento?.aceito) return avisar("Cancele o convite no celular ou conclua o evento primeiro.","erro");
     const o = ofertas[+i]; if (!o) return;
     if (manobra) { avisar("Termine o turno de manobrista antes", "erro"); return; }
     const tp = Economia.tipoDe(o.tipo) || {};
-    J.trabalho = { tipo: o.tipo, nome: o.nome, icone: o.icone, item: o.item, pagamento: o.pagamento, prazo: o.prazo, fragil: o.fragil,
+    J.trabalho = { toneladas:o.toneladas||0, tipo: o.tipo, nome: o.nome, icone: o.icone, item: o.item, pagamento: o.pagamento, prazo: o.prazo, fragil: o.fragil,
       app: !!tp.app, exigencia: tp.exigencia || 1, veiculos: tp.veiculos,
       origem: M.vagas.indexOf(o.origem), destino: M.vagas.indexOf(o.destino), origemNome: o.origem.lote.nome, destinoNome: o.destino.lote.nome,
       etapa: "coletar", tempo: 0, danoInicio: 0, parado: 0 };
     ofertas.splice(+i, 1);
+    if(o.toneladas) salvarJogo(true);
     restaurarTrabalho();
     fecharPainel();
     avisar(tp.app ? "📱 Corrida aceita: " + o.item + " te espera em " + o.origem.cidade.nome : "✅ Trabalho aceito: busque " + o.item + " em " + o.origem.cidade.nome, "ok");
@@ -572,18 +915,22 @@
   ACOES_PAINEL.cancelarTrab = () => {
     const multa = Math.round(J.trabalho.pagamento * 0.25);
     J.dinheiro -= multa; J.trabalho = null; cena.definirMarcador(null); definirDestino(null);
+    salvarJogo(true);
     avisar("Trabalho cancelado: −" + reais(multa), "erro"); fecharPainel();
   };
   function restaurarTrabalho() {
     const t = J.trabalho; if (!t) return;
-    const v = M.vagas[t.etapa === "coletar" ? t.origem : t.destino];
+    const vaga=M.vagas[t.etapa === "coletar" ? t.origem : t.destino];
+    const v=t.toneladas?vaga.lote.doca:vaga;
     if (cena) cena.definirMarcador(v);
     definirDestino({ vaga: v, trabalho: true, nome: t.etapa === "coletar" ? t.origemNome : t.destinoNome }, true);
   }
   function atualizarTrabalho(dt) {
     const t = J.trabalho; if (!t) return;
     if (t.etapa === "entregar") t.tempo += dt;
-    const v = M.vagas[t.etapa === "coletar" ? t.origem : t.destino];
+    const vaga=M.vagas[t.etapa === "coletar" ? t.origem : t.destino];
+    const v=t.toneladas?vaga.lote.doca:vaga;
+    if(t.toneladas && (ape || !(Fisica.ficha(carro).capacidade>=t.toneladas))){t.parado=0;return;}
     const nv = Fisica.naVaga(carro, v);
     const icone = t.app ? "🧍" : "📦";
     if (nv.dist < 25 && !nv.ok) mostrarInteracao("Estacione dentro da vaga amarela" + (nv.dentro && !nv.alinhado ? " (alinhe o carro)" : ""));
@@ -601,6 +948,7 @@
           if (t.app) { t.av = Economia.criarAvaliacao(t.exigencia); Som.clique(); avisar("🧍 “Opa, boa! Me leva até " + M.vagas[t.destino].cidade.nome + "?” (prazo " + Math.ceil(t.prazo / 60) + " min) — dirija com suavidade", "ok"); }
           else { Som.caixa(); avisar("Coletado! Agora leve até " + t.destinoNome + " (prazo " + Math.ceil(t.prazo / 60) + " min)", "ok"); }
           restaurarTrabalho();
+          if(t.toneladas)salvarJogo(true);
         } else {
           const atraso = t.tempo - t.prazo;
           const r = Economia.calcularPagamento(t, carro.dano - t.danoInicio, atraso);
@@ -614,6 +962,9 @@
             diag.eventos.push("estrelas:" + est);
           }
           J.dinheiro += r.valor; J.stats.trabalhos++; J.stats.ganhos += r.valor;
+          Vida.registrar(J,t.app?"Corrida":"Entrega",r.valor);
+          const bonusVida=Vida.concluir(J,M.vagas[t.destino].cidade,r.valor);
+          if (bonusVida) extra+=" · bônus e aluguéis +"+reais(bonusVida);
           Som.sucesso();
           avisar((t.app ? "🏁 Corrida concluída! +" : "🏁 Entregue! +") + reais(r.valor) + (r.descDano ? " (−" + r.descDano + "% por dano)" : "") + (r.descAtraso ? " (−" + r.descAtraso + "% atraso)" : "") + (r.bonus ? " (+" + r.bonus + "% bônus de rapidez)" : "") + extra, "ok");
           J.trabalho = null; cena.definirMarcador(null); definirDestino(null);
@@ -664,7 +1015,19 @@
   function parados(h) {
     if (!patioHotel.has(h)) {
       const l = [];
-      h.vagas.forEach((v) => { if (Math.random() < 0.45) l.push(clienteParado(v, sortearModelo(), sortear(CORES), v.x, v.z, v.ang + (Math.random() < 0.5 ? 0 : PI), Math.random() * 3)); });
+      const raro={ca:["super","#f9c51a"],co:["gol_gti_1993","#2450cf"],ho:["muscle","#aa212a"]}[h.cidade.id];
+      let seed=719+M.hoteis.indexOf(h)*443;
+      const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+      h.vagas.forEach((v,i) => {
+        const chave="hotel:"+M.hoteis.indexOf(h)+":"+i;
+        const antes=l.length;
+        if(raro && i===2)l.push(clienteParado(v,raro[0],raro[1],v.x,v.z,v.ang,0));
+        else if (rand()<.45)l.push(clienteParado(v,CLIENTES[Math.floor(rand()*(CLIENTES.length-2))][0],CORES[Math.floor(rand()*CORES.length)],v.x,v.z,v.ang+(rand()<.5?0:PI),rand()*3));
+        if(l.length>antes){
+          l.at(-1).chaveOnline=chave;
+          if(retirados.has(chave))l.pop();
+        }
+      });
       patioHotel.set(h, l);
     }
     return patioHotel.get(h);
@@ -673,7 +1036,7 @@
   function estacionadosHotel() {
     const l = [];
     for (const h of M.hoteis) {
-      if (Math.hypot(h.x - carro.x, h.z - carro.z) > 350) continue;
+      if (Math.hypot(h.x - (ape||carro).x, h.z - (ape||carro).z) > 350) continue;
       for (const p of parados(h)) l.push(p);
       if (manobra && manobra.hotel === h) l.push(manobra.meuParado);
     }
@@ -769,6 +1132,8 @@
     const classe = Fisica.CARROS[a.modelo].tipo === "esportivo" ? "esportivo" : "carro";
     const dano = Math.max(0, carro.dano - a.dano0);
     const r = Economia.pagamentoManobra({ classe, tempo: a.tempo, prazo: a.prazo, dano, excesso: a.excesso });
+    Vida.registrar(J,"Manobrista",r.total);
+    Vida.reputacao(J,h.cidade,r.desconto?-1:1);
     J.dinheiro += r.total; m.ganhos += r.total; m.feitos++;
     J.stats.manobras = (J.stats.manobras || 0) + 1; J.stats.ganhosManobra = (J.stats.ganhosManobra || 0) + r.total;
     if (a.tipo === "chegada") parados(h).push(clienteParado(a.alvo, a.modelo, a.cor, carro.x, carro.z, carro.ang, carro.dano));
@@ -800,7 +1165,7 @@
   function abrirPosto(posto) {
     const S = Fisica.ficha(carro);
     const livre = S.tanque - carro.combustivel;
-    const linhas = Economia.COMBUSTIVEIS.map((c) => '<div class="item"><div class="txt"><b>' + c.nome + "</b> — " + reais(c.preco) + "/L" + (c.id === "diesel" ? '<br><small style="color:#ff8a8a">Seu veículo é flex (gasolina/etanol): diesel estraga o motor!</small>' : "") + "</div>" +
+    const linhas = Economia.COMBUSTIVEIS.filter(c=>!S.diesel || c.id==="diesel").map((c) => '<div class="item"><div class="txt"><b>' + c.nome + "</b> — " + reais(c.preco) + "/L" + (c.id === "diesel" && !S.diesel ? '<br><small style="color:#ff8a8a">Seu veículo é flex (gasolina/etanol): diesel estraga o motor!</small>' : "") + "</div>" +
       [10, 20].map((l) => '<button class="botao sec" data-acao="abastecer" data-x="' + c.id + "|" + l + '">' + l + " L</button>").join("") +
       '<button class="botao" data-acao="abastecer" data-x="' + c.id + '|cheio">Encher (' + livre.toFixed(0) + " L ≈ " + reais(livre * c.preco) + ")</button></div>").join("");
     const lat = Math.round(carro.dano), mot = Math.round(carro.danoMotor);
@@ -809,6 +1174,7 @@
     abrirPainel(posto.nome, '<p class="sub">Tanque: ' + carro.combustivel.toFixed(1) + " / " + S.tanque + " L · Dinheiro: " + reais(J.dinheiro) + '</p><h2>Combustível</h2><div class="lista">' + linhas + '</div><h2>Oficina</h2><div class="lista">' + oficina + "</div>");
     ACOES_PAINEL.abastecer = (x) => {
       const [tipo, qtd] = x.split("|"), c = Economia.COMBUSTIVEIS.find((k) => k.id === tipo);
+      if(S.diesel && tipo!=="diesel")return;
       let litros = qtd === "cheio" ? S.tanque - carro.combustivel : Math.min(+qtd, S.tanque - carro.combustivel);
       litros = Math.max(0, Math.floor(litros * 10) / 10);
       if (litros < 0.5) { avisar("O tanque já está cheio", "erro"); return; }
@@ -830,7 +1196,7 @@
     if (a.tipo === "etanol") carro.etanol = Math.min(1, ((carro.etanol || 0) * (carro.combustivel - l) + l) / carro.combustivel);
     else if (a.tipo === "gasolina") carro.etanol = ((carro.etanol || 0) * (carro.combustivel - l)) / carro.combustivel;
     mostrarInteracao("⛽ " + (a.litros - a.restante).toFixed(1) + " L · " + reais((a.litros - a.restante) * a.preco));
-    if (a.restante <= 0.001) { cobrar(a.litros); if (a.tipo === "diesel") { carro.contaminado = true; avisar("⚠️ Você colocou DIESEL num veículo flex! O motor não vai pegar. Chame o guincho (menu Esc).", "erro"); } abastecendo = null; Som.clique(); }
+    if (a.restante <= 0.001) { cobrar(a.litros); if (a.tipo === "diesel" && !Fisica.ficha(carro).diesel) { carro.contaminado = true; avisar("⚠️ Você colocou DIESEL num veículo flex! O motor não vai pegar. Chame o guincho (menu Esc).", "erro"); } abastecendo = null; Som.clique(); }
     function cobrar(litros) {
       const v = Math.round(litros * a.preco * 100) / 100;
       J.dinheiro -= v; J.stats.combustivel += v; J.stats.litros += litros;
@@ -849,15 +1215,30 @@
     if (carro.contaminado) { valor += Economia.SERVICOS.limpezaTanque; carro.contaminado = false; carro.combustivel = 0; extra = " + limpeza do tanque"; }
     if (carro.danoMotor >= 100) carro.danoMotor = 90;
     const pa = melhor.paradas[0];
-    Object.assign(carro, { x: pa.x, z: pa.z, ang: pa.ang, v: 0, motorLigado: false, freioMao: true, marcha: "N", direcao: 0 });
+    Object.assign(carro, { x: pa.x, z: pa.z, ang: pa.ang, dobra:0, v: 0, motorLigado: false, freioMao: true, marcha: "N", direcao: 0 });
     if (carro.combustivel < 3) carro.combustivel = 3;
     J.dinheiro -= valor; J.stats.guinchos++;
     avisar("🚛 Guincho levou você até o " + melhor.nome + ": −" + reais(valor) + extra, "multa");
   }
 
   // ---------- regras de trânsito: radar, semáforo, polícia ----------
+  let busca;
+  function comPatrulha() {
+    return busca.viatura ? trafego.carros.concat(busca.viaturas) : trafego.carros;
+  }
+  function perseguir(dt,c) {
+    const evento = busca.atualizar(dt,ape || c,ape ? 0 : c.grau);
+    if (evento === "inicio") avisar("Três viaturas na cola! Abra 220 m e mantenha a distância por mais 350 m.", "erro");
+    if (evento === "multa") multar({valor:Economia.MULTA.gravissima,texto:busca.motivo},"abordagem");
+    if (evento === "fuga") avisar("Você despistou a viatura", "ok");
+    if (c.perdeuGrau) {
+      c.perdeuGrau = false;
+      avisar("Passou do ponto! Solte L e tente de novo.", "erro");
+    }
+  }
   let antes = null, ultimaPolicia = -999, relogio = 0;
   function multar(m, onde) {
+    Vida.reputacao(J,cidadeAtual(),-4); Vida.registrar(J,"Multa",-m.valor);
     J.dinheiro -= m.valor; J.stats.multas++; J.stats.valorMultas += m.valor; multouAgora = true;
     J.multas.push({ texto: m.texto, valor: m.valor, onde, quando: J.minutos });
     if (J.multas.length > 50) J.multas.shift();
@@ -866,6 +1247,12 @@
     avisar("📸 MULTA: " + m.texto + " — " + reais(m.valor), "multa");
   }
   function regras(loc, kmh, limite) {
+    // polícia vê excesso de velocidade
+    if (!ape && !busca.viatura && kmh > limite + 20 && relogio - ultimaPolicia > 60) {
+      const pol = trafego.carros.find((t) => t.tipo === "policia" && Math.hypot(t.x - carro.x, t.z - carro.z) < 60);
+      if (pol && kmh>limite+40) { ultimaPolicia=relogio; busca.alertar(); }
+      else if (pol) { ultimaPolicia = relogio; const m = Economia.multaVelocidade(kmh, limite) || { valor: Economia.MULTA.media, texto: "Excesso de velocidade" }; multar(Object.assign({}, m, { texto: "Polícia Rodoviária: " + m.texto }), "abordagem (" + Math.round(kmh) + " km/h)"); }
+    }
     if (!loc || loc.dist > loc.e.hw + 1) { antes = null; return; }
     const dirCarro = Math.cos(carro.ang) * loc.p.tx + Math.sin(carro.ang) * loc.p.tz >= 0 ? 1 : -1;
     if (antes && antes.e === loc.e && Math.abs(loc.s - antes.s) < 60) {   // pulo grande = guincho: não conta
@@ -882,11 +1269,7 @@
       }
     }
     antes = { e: loc.e, s: loc.s };
-    // polícia vê excesso de velocidade
-    if (kmh > limite + 20 && relogio - ultimaPolicia > 60) {
-      const pol = trafego.carros.find((t) => t.tipo === "policia" && Math.hypot(t.x - carro.x, t.z - carro.z) < 60);
-      if (pol) { ultimaPolicia = relogio; const m = Economia.multaVelocidade(kmh, limite) || { valor: Economia.MULTA.media, texto: "Excesso de velocidade" }; multar(Object.assign({}, m, { texto: "Polícia Rodoviária: " + m.texto }), "abordagem (" + Math.round(kmh) + " km/h)"); }
-    }
+
   }
 
   // ---------- teclado ----------
@@ -900,6 +1283,7 @@
   }
   function acao(a) {
     const c = carro, lz = c.luzes;
+    if(ape?.carona && a!=="sair") return;
     if (a === "sair") { alternarApe(); return; }
     if (ape) {
       // a pé: só os comandos que fazem sentido fora do veículo
@@ -929,7 +1313,17 @@
   }
   function trocarCamera(i) { modoCam = i; olhar.yaw = olhar.pitch = 0; avisar("🎥 " + cena.CAMERAS[i].nome, "", "cam", 100); }
   document.addEventListener("keydown", (e) => {
+    if(urna.open||dormindo)return;
+    if(e.code==="Digit8"&&rodando&&!interior&&!telaAberta()&&!emGaragem){if(!e.repeat)agenda();return;}
     if (ConfigUI.aberta()) return;
+    if(interior){if(!e.ctrlKey && !e.metaKey && !e.altKey){e.preventDefault();teclaInterior(e);}return;}
+    if (telaAberta()==="telaCelular") {
+      if (e.code==="Escape" || e.code==="Tab") { e.preventDefault(); if(!e.repeat) fecharCelular(); }
+      return;
+    }
+    if (rodando && !emGaragem && !telaAberta() && e.code==="Tab" && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault(); if(!e.repeat) abrirCelular(); return;
+    }
     if (emGaragem && garagem3d) {
       if (document.activeElement === $("gBusca")) {
         if (e.code === "Escape") $("gBusca").blur();
@@ -961,6 +1355,9 @@
       }
       return;
     }
+    if(rodando && ape && !telaAberta() && (e.code==="Enter" || e.code===cfg.teclas.interagir)){
+      e.preventDefault();if(!e.repeat)visitar();return;
+    }
     const a = Config.acaoDaTecla(cfg, e.code, ape ? "pe" : "carro");
     if (BLOQUEAR.includes(e.code) || (a && rodando)) e.preventDefault();
     Som.iniciar();
@@ -975,13 +1372,23 @@
       return;
     }
     if (!rodando) return;
+    if (!ape && e.code === "KeyL" && Fisica.ehMoto(carro.modeloId)) {
+      if (!e.repeat) {
+        if (e.shiftKey) acao("farol");
+        else teclas.grau = true;
+      }
+      return;
+    }
     teclas[e.code] = true;
     if (e.repeat) return;
-    if (!carro.automatico) carro.embreagem = seg("embreagem");   // vale já neste quadro (Q e E quase juntos)
+    if(ape && a==="sair" && e.shiftKey)return alternarApe(true);
+    if(ape && e.code==="KeyX")return roubar();
+    if(ape && e.code==="KeyB")return disparar();
+    if (!carro.automatico) carro.embreagem = seg("embreagem");   // vale já neste quadro (Q e Y quase juntos)
     if (/^Digit[1-7]$/.test(e.code)) { trocarCamera(Number(e.code.slice(5)) - 1); return; }
     if (a) acao(a);
   });
-  document.addEventListener("keyup", (e) => { teclas[e.code] = false; });
+  document.addEventListener("keyup", (e) => { teclas[e.code] = false; if (e.code === "KeyL") teclas.grau = false; });
   window.addEventListener("blur", () => { for (const k in teclas) teclas[k] = false; });
 
   // ---------- mouse ----------
@@ -1031,11 +1438,100 @@
   // ---------- a pé: sair do veículo e andar ----------
   let ape = null;
   const CAMS_PE = ["1ª pessoa (olhos)", "2ª pessoa (de frente)", "3ª pessoa (atrás)"];
-  function alternarApe() {
+  let nomeOnline="Motorista",tempoMapa=0;
+  function eventoRede(m){
+    if(!rede)return;
+    if(m.t==="evento"){
+      if(m.acao==="negado"){pedido=null;avisar("Veículo indisponível.","erro");return;}
+      if(m.acao==="roubo"){
+        if(typeof m.alvo==="string")retirados.add(m.alvo);
+        const o=[...M.estacionados,...trafego.carros,...Array.from(patioHotel.values()).flat()].find(p=>chaveCivil(p)===m.alvo);
+        if(o)retirarCivil(o);
+        if(m.id===rede.meuId && pedido?.alvo===m.alvo){
+          const pend=pedido;pedido=null;
+          if(ape && !ape.carona && Math.hypot(ape.x-pend.o.x,ape.z-pend.o.z)<6)assumirCivil(pend.o,pend.modelo);
+        }
+        return;
+      }
+      const ref=ape||carro;
+      if(m.id===rede.meuId || Math.hypot(ref.x-m.x,ref.z-m.z)>110)return;
+      if(m.acao==="disparo"){
+        Som.disparo();if(m.alvo)cena.mancha(m.x,m.z);
+      }
+      if(m.acao==="batida" || m.acao==="queda")Som.batida(m.impacto||4);
+      return;
+    }
+    if(m.t==="lotado" && ape?.carona){desembarcar();avisar("Carro lotado ou indisponível.","erro");}
+    if(m.t==="radio")avisar("📻 Nova música na Rádio Rodovia","ok");
+    if(m.t==="chat"){
+      celular.historico();
+      if(m.id!==rede.meuId)avisar("💬 "+m.nome+" · "+(m.para?"Privado":"Grupo")+" · "+m.texto.slice(0,48),"ok");
+    }
+  }
+  function iconesOnline(g,tr,mini){
+    if(!rede)return;
+    const lista=rede.lista(),ocupados=[];
+    g.save();g.textAlign="center";g.font="bold 11px Arial";
+    for(const p of lista){
+      const motorista=lista.find(o=>o.id===p.carona);
+      const ref=motorista||p;
+      const pe=!motorista && p.aPe && Number.isFinite(p.px);
+      let [x,y]=tr(pe?p.px:ref.x,pe?p.pz:ref.z);
+      if(mini){
+        const r=g.canvas.width/2,d=Math.hypot(x-r,y-r);
+        if(d>r-18){x=r+(x-r)*(r-18)/d;y=r+(y-r)*(r-18)/d;}
+      }
+      const y0=y;
+      while(ocupados.some(o=>Math.abs(o.x-x)<65 && Math.abs(o.y-y)<23))y-=24;
+      ocupados.push({x,y});
+      g.strokeStyle="#91f7ce";g.lineWidth=1.5;g.beginPath();g.moveTo(x,y0);g.lineTo(x,y);g.stroke();
+      g.fillStyle="#032129";g.beginPath();g.arc(x,y,10,0,7);g.fill();g.stroke();
+      g.fillText(motorista?"👤":pe?"🚶":Fisica.ehMoto(p.modelo)?"🏍️":"🚗",x,y+4);
+      const nome=p.nome.slice(0,mini?7:16)+" · "+p.id.slice(-3);
+      g.lineWidth=3;g.strokeStyle="#061722";g.strokeText(nome,x,y-12);g.fillStyle="white";g.fillText(nome,x,y-12);
+    }
+    g.restore();
+  }
+  function pertoParaCarona(){
+    if(!rede || !ape || ape.caido || ape.carona) return null;
+    const dist=r=>{
+      const frente=Fisica.CARROS[r.modelo].capacidade?r.comp/2-1.2:0;
+      return Math.hypot(ape.x-r.x-frente*Math.cos(r.ang),ape.z-r.z-frente*Math.sin(r.ang));
+    };
+    return rede.lista().filter(r=>!r.aPe && !Fisica.ehMoto(r.modelo) && Math.abs(r.v)<.85 &&
+      dist(r)<=5.5).sort((a,b)=>dist(a)-dist(b))[0];
+  }
+  function desembarcar(){
+    const r=ape.carona;
+    ape=Ape.sair(r);
+    olhar.yaw=olhar.pitch=0;
+    Som.porta(false);
+    avisar("Carona encerrada · seu veículo ficou estacionado no mapa.","ok");
+  }
+  function seguirCarona(lista){
+    const r=lista.find(o=>o.id===ape.carona.id);
+    if(!r || r.aPe || r.modelo!==ape.carona.modelo){ desembarcar(); return; }
+    Object.assign(ape,{carona:r,x:r.x,z:r.z,ang:r.ang,camAng:r.ang+olhar.yaw,v:0,y:0});
+  }
+  $("hAcaoOnline").onclick=()=>{
+    if(!rodando || pausado || telaAberta()) return;
+    if(ape) alternarApe(); else abrirGaragem();
+  };
+  function alternarApe(proprio=false) {
     if (!cena.aoFecharPortaDefinido) { cena.aoFecharPorta = () => Som.porta(false); cena.aoFecharPortaDefinido = true; }
     const c = carro;
     if (ape) {
       if (ape.caido) return;
+      if(ape.carona){
+        if(Math.abs(ape.carona.v)>=.85){ avisar("Espere o motorista parar para descer.","erro"); return; }
+        desembarcar(); return;
+      }
+      const r=proprio?null:pertoParaCarona();
+      if(r && rede.lista().filter(o=>o.carona===r.id).length>=3){avisar("Carro lotado.","erro");return;}
+      if(r){
+        ape.carona=r; seguirCarona([r]); ape.cam=2; olhar.yaw=olhar.pitch=0;
+        Som.porta(true); avisar("Carona com "+r.nome,"ok"); return;
+      }
       if (!Ape.pertoDoVeiculo(ape, c)) { avisar("Chegue perto do seu veículo para entrar (" + K("sair") + ")", "erro", "ape", 600); return; }
       ape = null; olhar.yaw = olhar.pitch = 0;
       if (!Fisica.ehMoto(c.modeloId)) { cena.abrirPorta(0.9); Som.porta(true); }
@@ -1050,7 +1546,148 @@
     avisar(T("🚶 Você saiu. {peFrente}{peEsq}{peTras}{peDir} andam (o mouse gira a câmera), {correr} corre, {pular} pula, {camera} troca a visão, {sair} entra de novo"), "ok", "ape", 300);
   }
   function mostrarInteracao(t) { interacaoTxt = t; }
+  function noBox(){
+    if(ape || manobra)return null;
+    if(Fisica.pontoNaCaixa(carro.x,carro.z,M.dismarlub.box))return M.dismarlub;
+    for(const c of M.cidades){
+      const loja=M.comercios["giro_"+c.id];
+      if(Fisica.pontoNaCaixa(carro.x,carro.z,loja.box)||loja.baias.some(b=>Fisica.pontoNaCaixa(carro.x,carro.z,b)))return loja;
+    }
+    const ws=M.comercios.ws;
+    return ws.baias.some(b=>Fisica.pontoNaCaixa(carro.x,carro.z,b))?ws:null;
+  }
+  const escapamentos=[
+    ["Original",0,""],["Ponteira inox",380,"#d8e5ed"],["Duplo preto",740,"#353843"],
+    ["Titânio azul",990,"#5688df"],["Quádruplo",1450,"#e5b368"]
+  ];
+  function catalogoEscape(op){
+    return escapamentos.map(([nome,valor,cor],i)=>{
+      const possui=!i||op.compras?.includes(i),n=[0,1,2,1,4][i];
+      return '<button class="escapeEscolha" data-acao="custom" data-x="escape'+i+'"><span style="--metal:'+cor+'">'+
+        '<i></i>'.repeat(n)+'</span>'+nome+'<small>'+((op.escape||0)===i?"Instalado":possui?"Equipar":reais(valor))+'</small></button>';
+    }).join("");
+  }
+  let pista=null;
+  let giroToque=false,climaManual=null,ultimoBuraco=null,batidaRua=0;
+  const btnGiro=$("cortaGiro");
+  btnGiro.onpointerdown=e=>{e.preventDefault();btnGiro.setPointerCapture(e.pointerId);giroToque=true;};
+  btnGiro.onpointercancel=btnGiro.onpointerup=btnGiro.onlostpointercapture=()=>giroToque=false;
+  window.addEventListener("blur",()=>giroToque=false);
+  function clima(){
+    if(!rede?.pronto&&climaManual!==null)return climaManual;
+    const fase=(J.minutos+80)%240;
+    return Math.max(0,Math.min(1,fase/12,(100-fase)/16));
+  }
+  $("tempoRua").onclick=()=>{
+    if(rede?.pronto)return avisar("Clima compartilhado com a sala","ok");
+    climaManual=climaManual===null?1:climaManual===1?0:null;
+    avisar(climaManual===null?"Clima automático":climaManual?"Chuva":"Tempo seco","ok");
+  };
+  let raspando=false;
+  function impactoRua(c){
+    const contato=M.raspaLombada(c,baixo());
+    if(contato&&!raspando&&Math.abs(c.v)>.05){
+      const intensidade=Math.min(1,.38+Math.abs(c.v)/16);
+      Som.raspar(intensidade);
+      cena.sacudir(.55*intensidade);
+      c.v*=1-.06*intensidade;
+      avisar("Raspou o assoalho!","erro");
+      raspando=true;
+    }
+    if(!contato)raspando=false;
+    const s=Fisica.ficha(c),dx=Math.cos(c.ang),dz=Math.sin(c.ang);
+    let hit;
+    for(const eixo of [-1,1])for(const lado of [-1,1]){
+      const a=eixo*s.entreEixos/2,b=Fisica.ehMoto(c.modeloId)?0:lado*s.larg*.39;
+      hit=hit||M.buracoEm(c.x+a*dx-b*dz,c.z+a*dz+b*dx);
+    }
+    if(hit&&hit!==ultimoBuraco&&Math.abs(c.v)>.6){
+      const forca=Math.min(1,(.14+Math.abs(c.v)/25)*hit.profundidade/.067);
+      cena.sacudir(forca);Som.buraco(forca);c.v*=1-.035*forca;
+    }
+    ultimoBuraco=hit;
+  }
+  const acabamento=()=>manobra?{}:J.vida.custom[carro.modeloId]||{};
+  function abrirCustom(){
+    const loja=noBox();
+    if(loja?.cat!=="custom" || carro.motorLigado || Math.abs(carro.v)>.1)
+      return avisar(T("Pare e desligue o motor ({ignicao})."),"erro");
+    const id=carro.modeloId,op=acabamento(),cor=corDoVeiculo(id);
+    const botao=(k,t)=>'<button class="botao sec" data-acao="custom" data-x="'+k+'">'+t+'</button>';
+    const cores=(k,valor)=>'<input type="color" id="'+k+'" value="'+valor+'">';
+    const pecas=Object.entries(Vida.catalogo).map(([k,[nome,valor,efeito]])=>
+      '<div class="item"><div class="txt"><b>'+nome+'</b><br><small>'+efeito+'</small></div>'+
+      (J.vida.pecas[id]?.[k]?"✓ Instalado":botao(k,reais(valor)))+'</div>').join("");
+    abrirPainel(loja.nome,'<div class="customLoja"><b>'+Fisica.ficha(carro).nome+'</b> · '+reais(J.dinheiro)+
+      '<p>Cores e acessórios básicos grátis · As alterações ficam salvas neste veículo.</p><div class="customCores">'+
+      '<label>Pintura '+cores("corCustom",cor)+'</label><label>Faróis '+cores("farolCustom",op.farol||"#fff4e0")+'</label>'+
+      '<label>LED '+cores("ledCustom",op.led||"#16e8b2")+'</label></div>'+
+      botao("cores","Aplicar cores")+botao("suspensao",baixo()?"Altura original":"Rebaixar")+
+      botao("neon",op.neon?"Remover neon":"Instalar neon")+botao("som",op.som?"Remover caixas":(id==="picapeus"||id==="saveiro_summer_1997"||Fisica.CARROS[id].forma==="picape")?"Paredão na caçamba":"Instalar caixas de som")+
+      botao("rodas",op.rodas?"Aros originais":"Aros com LED")+
+      '<p>Com as caixas instaladas, abra Som do carro e escolha uma música. O grave acompanha a batida.</p>'+
+      '<h3>Escapamentos esportivos</h3><div class="escapes">'+catalogoEscape(op)+'</div><h3>Desempenho</h3>'+pecas+'</div>');
+  }
+  ACOES_PAINEL.custom=k=>{
+    if(noBox()?.cat!=="custom" || carro.motorLigado || Math.abs(carro.v)>.1)return;
+    const id=carro.modeloId,op=J.vida.custom[id]??={};
+    if(/^escape[0-4]$/.test(k)){
+      const i=Number(k.slice(-1)),valor=escapamentos[i][1];
+      op.compras??=[];
+      if(i&&!op.compras.includes(i)){
+        if(J.dinheiro<valor){$("painelTitulo").textContent="Saldo insuficiente";return;}
+        J.dinheiro-=valor;op.compras.push(i);
+      }
+      op.escape=i;
+    }else if(k==="cores"){
+      const cor=$("corCustom").value;
+      (J.garagem[id]??={}).cor=cor;
+      op.farol=$("farolCustom").value;op.led=$("ledCustom").value;
+      cena.trocarVeiculo(id,cor);
+    }else if(k==="suspensao")J.vida.rebaixados[id]=!baixo();
+    else if(["neon","som","rodas"].includes(k))op[k]=!op[k];
+    else if(Object.hasOwn(Vida.catalogo,k)){
+      try{Vida.equipar(J,id,k);}catch(e){$("painelTitulo").textContent=e.message;return;}
+    }else return;
+    salvarJogo(true);abrirCustom();
+  };
+  const podeBaixar=()=>!manobra;
+  const baixo=()=>podeBaixar() && !!J.vida.rebaixados[carro.modeloId];
+  ACOES_PAINEL.altura=()=>{
+    if(!noBox() || carro.motorLigado || Math.abs(carro.v)>.1 || !podeBaixar())return;
+    J.vida.rebaixados[carro.modeloId]=!baixo();
+    salvarJogo(true);abrirOleo();
+  };
+  function precoOleo(){
+    const moto=Fisica.ehMoto(carro.modeloId), pesado=Fisica.ficha(carro).capacidade;
+    if(noBox()===M.comercios.ws)return moto?49:pesado?405:149;
+    return moto?55:pesado?390:159;
+  }
+  function abrirOleo(){
+    if(Math.abs(carro.v)>.1 || carro.motorLigado)return avisar(T("Pare e desligue o motor ({ignicao})."),"erro");
+    const restante=Math.ceil(((J.vida.oleo?.[carro.modeloId]||0)-carro.odometro)*M.ESCALA/1000);
+    abrirPainel(noBox().nome,'<h2>'+Fisica.ficha(carro).nome+'</h2><p>Óleo e filtro · 5% de economia de combustível por 5.000 km no jogo.</p>'+
+      '<button class="botao sec" data-acao="garagemOleo">🚗 Garagem · Escolher veículo</button>'+
+      (podeBaixar()?'<button class="botao" data-acao="altura">'+(baixo()?"Voltar à altura original":"Rebaixar veículo")+'</button>':'')+
+      (restante>0?'<p>Troca em dia. Restam '+restante+' km.</p>':'<button class="botao" data-acao="trocarOleo">Trocar por '+reais(precoOleo())+'</button>'));
+  }
+  ACOES_PAINEL.garagemOleo=()=>{
+    if(!noBox() || carro.motorLigado || Math.abs(carro.v)>.1)return;
+    fecharPainel();
+    abrirGaragem();
+  };
+  ACOES_PAINEL.trocarOleo=()=>{
+    if(!noBox() || carro.motorLigado || Math.abs(carro.v)>.1)return;
+    const id=carro.modeloId, custo=precoOleo();
+    J.vida.oleo??={};
+    if(J.vida.oleo[id]>carro.odometro)return;
+    if(J.dinheiro<custo)return avisar("Dinheiro insuficiente","erro");
+    J.dinheiro-=custo; J.stats.oficina=(J.stats.oficina||0)+custo;
+    J.vida.oleo[id]=carro.odometro+5000000/M.ESCALA;
+    fecharPainel(); salvarJogo(true); avisar(noBox().nome+" · Óleo e filtro trocados!","ok");
+  };
   function interagir() {
+    if(noBox())return noBox().cat==="custom"?abrirCustom():abrirOleo();
     const onde = M.ondeEsta(carro.x, carro.z);
     if (onde.tipo === "posto") {
       if (Math.abs(carro.v) > 0.3) return avisar("Pare o carro para usar o posto", "erro");
@@ -1063,18 +1700,21 @@
 
   // ---------- mapa grande ----------
   let mapaDoMenu = false, zoomMapa = 1, centroMapa = null;
-  function abrirMapa(doMenu) {
+  function abrirMapa(doMenu,escolher=false) {
+    tp=escolher;
+    $("cancelarTp").hidden=!tp;
+    document.querySelector(".mapaLegenda").hidden=tp;
     mapaDoMenu = doMenu;
     if (document.pointerLockElement) document.exitPointerLock();
     mostrar("telaMapa");
     const cv = $("mapaGrande");
     cv.width = cv.clientWidth; cv.height = cv.clientHeight;
-    centroMapa = carro && !doMenu ? { x: carro.x, z: carro.z } : { x: (M.limites.x0 + M.limites.x1) / 2, z: (M.limites.z0 + M.limites.z1) / 2 };
+    centroMapa = carro && !doMenu && !tp ? { x: carro.x, z: carro.z } : { x: (M.limites.x0 + M.limites.x1) / 2, z: (M.limites.z0 + M.limites.z1) / 2 };
     zoomMapa = 1;
     desenharMapa();
   }
   function escalaMapa(cv) { return Math.min(cv.width / (M.limites.x1 - M.limites.x0), cv.height / (M.limites.z1 - M.limites.z0)) * zoomMapa; }
-  const ICONE_EMP = { delegacia: "🚓", mercado: "🛒", lanche: "🍔", banco: "🏦", farmacia: "💊", loja: "🛍️", padaria: "🥖", pecas: "🔧", academia: "🏋️", ceramica: "🏭", usina: "🏭", refinaria: "🏭", shopping: "🏬", flores: "🌷", fabrica: "🏭" };
+  const ICONE_EMP = { custom:"🔊", prefeitura:"🏛️", oleo:"🛢️", delegacia: "🚓", mercado: "🛒", lanche: "🍔", banco: "🏦", farmacia: "💊", loja: "🛍️", padaria: "🥖", pecas: "🔧", academia: "🏋️", ceramica: "🏭", usina: "🏭", refinaria: "🏭", shopping: "🏬", flores: "🌷", fabrica: "🏭" };
   function desenharMapa() {
     const cv = $("mapaGrande"), g = cv.getContext("2d"), W = cv.width, H = cv.height, e = escalaMapa(cv);
     const tr = (x, z) => [W / 2 + (x - centroMapa.x) * e, H / 2 + (z - centroMapa.z) * e];
@@ -1095,16 +1735,27 @@
     for (const l of M.lotes) { const [x, y] = tr(l.x, l.z); g.font = "14px Arial"; g.fillText("📦", x, y); }
     for (const h of M.hoteis) { const [x, y] = tr(h.x, h.z); g.font = "14px Arial"; g.fillText("🏨", x, y); }
     g.strokeStyle = "#bfc6cc"; g.lineWidth = 2;
-    for (const r of M.ruas) { const [x0, y0] = tr(r.x0, r.z0), [x1, y1] = tr(r.balao.x, r.balao.z); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+    for (const r of M.ruas.concat(M.viasMorro)) { const [x0, y0] = tr(r.x0, r.z0), [x1, y1] = tr(r.balao.x, r.balao.z); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+    for (const pr of M.pracas) {
+      const [x,y] = tr(pr.x,pr.z);
+      g.fillStyle="#4fb56e"; g.beginPath(); g.arc(x,y,Math.max(2,18*e),0,2*PI); g.fill();
+    }
+    { const [x,y]=tr(M.dismarlub.x,M.dismarlub.z); g.fillStyle="#ffda43";g.font="bold 13px Arial";g.fillText("🛢️ DISMARLUB",x,y); }
     if (e > 0.25) for (const em of M.empresas) { const [x, y] = tr(em.x, em.z); g.font = "13px Arial"; g.fillText(ICONE_EMP[em.cat] || "🏢", x, y); }
+    marcas(g,tr);
     if (carro) { const [x, y] = tr(carro.x, carro.z); g.save(); g.translate(x, y); g.rotate(carro.ang + PI / 2); g.fillStyle = "#ffcc00"; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(-7, 8); g.closePath(); g.fill(); g.restore(); }
-    if (rede) for (const r of rede.lista()) { const [x, y] = tr(r.x, r.z); g.fillStyle = r.cor; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = "11px Arial"; g.fillText(r.nome, x, y - 8); }
+    iconesOnline(g,tr,false);
     // escala
     g.fillStyle = "#fff"; g.fillRect(20, H - 30, 1000 * e, 4); g.font = "12px Arial"; g.textAlign = "left"; g.fillText("1 km", 20, H - 36);
   }
   $("mapaGrande").addEventListener("click", (ev) => {
     const cv = $("mapaGrande"), r = cv.getBoundingClientRect(), e = escalaMapa(cv);
     const x = centroMapa.x + (ev.clientX - r.left - cv.width / 2) / e, z = centroMapa.z + (ev.clientY - r.top - cv.height / 2) / e;
+    if(tp){
+      const l=M.limites;
+      if(x<l.x0 || x>l.x1 || z<l.z0 || z>l.z1)return avisar("Toque dentro do mapa.","erro");
+      return teleportar(x,z);
+    }
     const c = M.cidades.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
     if (mapaDoMenu || !rodando) return;
     if (J.trabalho) { avisar("Você está num trabalho: a rota segue o trabalho", "erro"); return; }
@@ -1131,22 +1782,28 @@
       }
       g.stroke();
     }
-    for (const r of M.ruas) {
-      if (Math.abs(r.x0 - ref.x) > 450 || Math.abs(r.z0 - ref.z) > 450) continue;
-      const [x0, y0] = tr(r.x0, r.z0), [x1, y1] = tr(r.x0 + r.tx * r.L, r.z0 + r.tz * r.L), [bx, by] = tr(r.balao.x, r.balao.z);
+    for (const r of M.ruas.concat(M.viasMorro)) {
+
+      const [x0, y0] = tr(r.x0, r.z0), [x1, y1] = tr(r.x0 + r.tx * r.L, r.z0 + r.tz * r.L);
       g.strokeStyle = "#b9c1c9"; g.lineWidth = Math.max(2.5, r.hw * 2 * esc); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-      g.fillStyle = "#b9c1c9"; g.beginPath(); g.arc(bx, by, r.balao.r * esc, 0, 7); g.fill();
     }
     for (const c of M.cidades) { const [x, y] = tr(c.x, c.z); g.fillStyle = "#cfd6dd"; g.beginPath(); g.arc(x, y, (M.R_ROT + 3) * esc, 0, 7); g.fill(); g.fillStyle = "#24361f"; g.beginPath(); g.arc(x, y, M.ILHA * esc, 0, 7); g.fill(); }
     if (rota) { g.strokeStyle = "#2f8cff"; g.lineWidth = 4; g.beginPath(); rota.pontos.forEach((p, i) => { const [x, y] = tr(p.x, p.z); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); }
-    for (const t of trafego.carros) { const [x, y] = tr(t.x, t.z); g.fillStyle = t.tipo === "policia" ? "#4aa3ff" : "#ff7a7a"; g.fillRect(x - 2, y - 2, 4, 4); }
-    if (rede) for (const r of rede.lista()) { const [x, y] = tr(r.x, r.z); g.fillStyle = r.cor; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
+    for (const pr of M.pracas) {
+      const [x,y] = tr(pr.x,pr.z);
+      g.fillStyle="#4fb56e"; g.beginPath(); g.arc(x,y,Math.max(2,18*esc),0,2*PI); g.fill();
+    }
+    for (const t of comPatrulha()) { const [x, y] = tr(t.x, t.z); g.fillStyle = t.tipo === "policia" ? "#4aa3ff" : "#ff7a7a"; g.fillRect(x - 2, y - 2, 4, 4); }
+
     g.font = "14px Arial"; g.textAlign = "center";
     for (const p of M.postos) { const [x, y] = tr(p.x, p.z); g.fillText("⛽", x, y + 5); }
     for (const l of M.lotes) { const [x, y] = tr(l.x, l.z); g.fillText("📦", x, y + 5); }
     for (const h of M.hoteis) { const [x, y] = tr(h.x, h.z); g.fillText("🏨", x, y + 5); }
+    {const [x,y]=tr(M.dismarlub.x,M.dismarlub.z);g.fillText("🛢️",x,y);}
     for (const em of M.empresas) { if (Math.abs(em.x - ref.x) > 450 || Math.abs(em.z - ref.z) > 450) continue; const [x, y] = tr(em.x, em.z); g.fillText(ICONE_EMP[em.cat] || "🏢", x, y + 5); }
+    marcas(g,tr);
     if (ape) { const [x, y] = tr(carro.x, carro.z); g.fillStyle = "#ffcc00"; g.font = "13px Arial"; g.fillText("🚗", x, y + 5); }
+    iconesOnline(g,tr,true);
     g.restore();
     g.fillStyle = "#ffcc00"; g.beginPath(); g.moveTo(W / 2, H / 2 - 9); g.lineTo(W / 2 + 6, H / 2 + 7); g.lineTo(W / 2 - 6, H / 2 + 7); g.closePath(); g.fill();
     g.fillStyle = "#fff"; g.font = "bold 12px Arial"; const [nx, ny] = [W / 2 - Math.sin(a) * (W / 2 - 12), H / 2 - Math.cos(a) * (H / 2 - 12)]; g.fillText("N", nx, ny + 4);
@@ -1157,10 +1814,20 @@
   function hora() { const m = Math.floor(J.minutos) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
   function atualizarHUD(onde, limite, kmh) {
     const c = carro, S = Fisica.ficha(c);
+    $("fantasma").hidden=!noclip;
+    $("descerLivre").hidden=false;
+    const acaoPe=ape?.carona?"Descer":ape?"Meu carro":"Sair";
+    if($("descerLivre").textContent!==acaoPe) $("descerLivre").textContent=acaoPe;
+    $("roubar").hidden=!civilPerto();
+    $("disparo").hidden=!ape || !!ape.carona || J.vida.equipado<0;
+    const legenda="Atirar · B";
+    if($("disparo").textContent!==legenda) $("disparo").textContent=legenda;
+    $("disparo").title=itens[J.vida.equipado]?.[0]||"";
+    $("passos").hidden=!ape || !!ape.carona;
     $("hDinheiro").textContent = reais(J.dinheiro);
     $("hDinheiro").classList.toggle("negativo", J.dinheiro < 0);
     $("hHora").textContent = hora();
-    $("hLocal").textContent = onde.tipo === "estrada" ? (onde.e.sigla ? onde.e.sigla + " · " : "") + onde.e.nome + (onde.cidade ? " · " + onde.cidade.nome : "") : onde.tipo === "rotatoria" ? "Rotatória de " + onde.cidade.nome : onde.tipo === "posto" ? onde.posto.nome : onde.tipo === "lote" ? onde.lote.nome : onde.tipo === "hotel" ? "🏨 " + onde.hotel.nome : onde.tipo === "rua" || onde.tipo === "calcada" ? onde.rua.nome + " · " + onde.rua.cidade.nome : "Fora da estrada" + (onde.cidade ? " · " + onde.cidade.nome : "");
+    $("hLocal").textContent = onde.tipo==="loja" ? onde.nome : onde.tipo === "estrada" ? (onde.e.sigla ? onde.e.sigla + " · " : "") + onde.e.nome + (onde.cidade ? " · " + onde.cidade.nome : "") : onde.tipo === "rotatoria" ? "Rotatória de " + onde.cidade.nome : onde.tipo === "posto" ? onde.posto.nome : onde.tipo === "lote" ? onde.lote.nome : onde.tipo === "hotel" ? "🏨 " + onde.hotel.nome : onde.tipo === "rua" || onde.tipo === "calcada" ? onde.rua.nome + " · " + onde.rua.cidade.nome : "Fora da estrada" + (onde.cidade ? " · " + onde.cidade.nome : "");
     $("hVel").textContent = Math.round(kmh);
     $("hMarcha").textContent = c.automatico && c.marcha !== "N" && c.marcha !== "R" ? "D" + c.marcha : c.marcha;
     $("hMarcha").style.color = c.marcha === "R" ? "#ff5a5a" : c.marcha === "N" ? "#29d3ff" : "#7dff9a";
@@ -1180,9 +1847,27 @@
     $("hDano").textContent = Math.round(c.dano) + "%";
     $("hDanoBar").style.width = c.dano + "%";
     $("hDanoBar").style.background = c.dano > 60 ? "#ff3b3b" : c.dano > 25 ? "#ffb02b" : "#2ecc71";
-    $("hCam").textContent = ape ? "🚶 A pé · " + CAMS_PE[ape.cam] + " — " + K("camera") + " troca · " + K("sair") + " entra" : "🎥 " + cena.CAMERAS[modoCam].nome + " — " + K("camera") + " troca";
+    if(ape?.carona) $("hVel").textContent=Math.round(Math.abs(ape.carona.v)*3.6);
+    $("hCam").textContent = ape?.carona ? "Carona · "+ape.carona.nome : ape ? "🚶 A pé · " + CAMS_PE[ape.cam] + " — " + K("camera") + " troca · " + K("sair") + " entra" : "🎥 " + cena.CAMERAS[modoCam].nome + " — " + K("camera") + " troca";
+    const patrulha = busca.viatura, alvo = ape || c;
+    $("procurado").hidden = !patrulha;
+    if (patrulha) {
+      const d = Math.round(busca.maisProxima(alvo));
+      $("procurado").textContent = "★★★ POLÍCIA · "+busca.estrategia+" · " + d + " m · " +
+        (busca.fuga ? "Faltam " + Math.ceil(busca.distanciaFuga-busca.fuga) + " m" : "Abra " + busca.abertura + " m");
+    }
+    $("equilibrio").hidden = ape || c.grau < 0.02;
+    $("ponteiro").style.left = Math.min(99,c.grau*89)+"%";
+    if(!ape && Fisica.ficha(c).articulacao){
+      const graus=Math.round(Math.abs(c.dobra)*180/Math.PI);
+      $("hCam").textContent+=" · Carreta "+graus+"°"+(graus>=65?" · Avance para alinhar":"");
+    }
+    if (!ape && Fisica.ehMoto(c.modeloId)) $("hCam").textContent += c.grau > 0.05 ? " · GRAU" : " · Dose L em movimento para dar grau · Shift+L farol";
     // GPS
-    if (destino && progresso) {
+    if(destino?.comercio && progresso?.loja){
+      $("hInstrucao").textContent="Av. de Acesso · "+(destino.comercio==="dismarlub"?"Entre no box da Dismarlub":destino.nome);
+      $("hRotaInfo").textContent=GPS.fmtDist(progresso.falta)+" · Artur Nogueira";
+    } else if (destino && progresso) {
       const ins = GPS.instrucao(progresso, destino.nome);
       $("hInstrucao").textContent = ins.curta;
       $("hRotaInfo").textContent = progresso.foraDaRota ? "" : "Faltam " + GPS.fmtDist(progresso.falta) + " · chegada em ~" + Math.max(1, Math.round(etaSeg() / 60)) + " min · " + destino.nome;
@@ -1198,6 +1883,15 @@
       const resta = t.prazo - t.tempo;
       $("hTrabalho").innerHTML = t.icone + " <b>" + t.nome + "</b> · " + reais(t.pagamento) + (t.app && t.av && t.etapa === "entregar" ? ' · <span style="color:#ffd200">★ ' + t.av.nota.toFixed(1).replace(".", ",") + "</span>" : "") + "<br>" + (t.etapa === "coletar" ? "Buscar " + t.item + " em <b>" + t.origemNome + "</b>" : "Entregar em <b>" + t.destinoNome + "</b> · " + (resta >= 0 ? "prazo " + Math.floor(resta / 60) + ":" + String(Math.floor(resta % 60)).padStart(2, "0") : '<span style="color:#ff6b6b">atrasado ' + Math.ceil(-resta / 60) + " min</span>"));
     }
+    if(guia){
+      const p=ape||c,dx=guia.x-p.x,dz=guia.z-p.z,d=Math.hypot(dx,dz);
+      const ang=Math.atan2(dz,dx)-(ape?.camAng??p.ang);
+      const seta="↑↗→↘↓↙←↖"[(Math.round(ang*4/PI)+8)%8];
+      if(!interacaoTxt)interacaoTxt=seta+" "+guia.nome+" · "+Math.round(d)+" m"+(d<18&&!ape?" · Desça do veículo":"");
+      if(d<3 && ape)guia=null;
+    }
+    const porta=ape && Interiores.perto(portas,ape);
+    if(porta)interacaoTxt="Enter · "+porta.nome+(porta.casa && porta.chave!=="an-Casa" && !porta.b.terreno && porta.tipo!=="proprio"?" (visita)":"");
     $("hInteracao").classList.toggle("escondida", !interacaoTxt);
     $("hInteracao").textContent = interacaoTxt;
   }
@@ -1221,6 +1915,35 @@
     const dt = Math.min(0.05, Math.max(0, (agora - ultimo) / 1000));
     ultimo = agora;
     if (rodando && cena) {
+      if(rede){
+        celular.atualizar();
+        if(rede.pronto){
+          const t=rede.agora()/1000;
+          const diaSala=Math.floor(t/1440);
+          if(ultimoDiaOnline!==null&&diaSala>ultimoDiaOnline)Calendario.avancar(J,1);
+          ultimoDiaOnline=diaSala;J.minutos=t%1440;
+          trafego.estado.tempo=t%86400-dt;
+          if($("celHora").textContent!==hora())$("celHora").textContent=hora();
+        }
+        if(telaAberta()==="telaMapa" && agora>tempoMapa){desenharMapa();tempoMapa=agora+300;}
+        if(ape?.carona && (pausado||telaAberta()))seguirCarona(rede.lista());
+        rede.enviar(carro,{custom:{...acabamento(),compras:undefined},fm:celular.emitindo(),baixo:baixo(),policia:busca.viaturas.map(({x,z,ang,v})=>({x,z,ang,v})),nome:nomeOnline,cor:corDoVeiculo(carro.modeloId),aPe:!!ape,px:ape?.x,pz:ape?.z,carona:ape?.carona?.id});
+      }
+      if(!rede?.pronto&&!urna.open&&!dormindo&&(interior||(!emGaragem&&!pausado&&!telaAberta()))){
+        const dia=Math.floor(J.minutos/1440);J.minutos+=dt;
+        if(Math.floor(J.minutos/1440)>dia)Calendario.avancar(J,1);
+      }
+      diaEleitoral();
+      if(interior){
+        interior.quadro(urna.open||dormindo?0:dt,seg,teclas,J.minutos);
+        const acao=interior.alvo();
+        if(interior.a.casa||interior.a.loja==="prefeitura"){
+          const ajuda=acao?"Enter · "+acao:interior.a.casa?"Vá até uma porta, sofá ou cama":"Aproxime-se da urna";
+          const txt=Calendario.data(J.calendario.dia)+" · "+hora()+" · "+ajuda+" · WASD andar · ← → girar · Esc sair";
+          if($("visita").textContent!==txt)$("visita").textContent=txt;
+        }
+        agendar(quadro);return;
+      }
       if (emGaragem && garagem3d) {
         Som.atualizar(carro, { ape: true, pausado: true });
         const digitando = document.activeElement === $("gBusca");
@@ -1239,14 +1962,35 @@
         return;
       }
       const c = carro;
-      const ativo = !pausado && !telaAberta();
+      const ativo = !pausado && !telaAberta() && !urna.open;
       interacaoTxt = "";
+      const chuva=clima(),fase=(J.minutos+80)%240;
+      const alvoAgua=climaManual===null||rede?.pronto?Math.max(0,Math.min(1,fase/18,(170-fase)/86)):chuva;
+      if(pista===null||rede?.pronto)pista=alvoAgua;
+      else if(ativo)pista+=Math.max(-dt/55,Math.min(dt/12,alvoAgua-pista));
       const pad = lerControle();
+      btnGiro.hidden=!!ape;
+      const girar=ativo&&!ape&&(teclas.Digit0||giroToque);
+      c.cortando=!!(girar&&c.motorLigado&&(c.marcha==="N"||Math.abs(c.v)<.65||seg("embreagem")));
+      btnGiro.classList.toggle("aceso",c.cortando);
+      if(girar&&!c.cortando)avisar(c.motorLigado?"Pare ou segure a embreagem":"Ligue o motor","erro","corte",1800);
+      const textoTempo=(chuva>.1?"🌧 ":"☀ ")+(rede?.pronto?"Online":climaManual===null?"Auto":chuva?"Chuva":"Seco");
+      if($("tempoRua").textContent!==textoTempo)$("tempoRua").textContent=textoTempo;
       if (ativo) {
         relogio += dt;
-        J.minutos += dt;                  // 1 segundo = 1 minuto do jogo
+
         J.stats.tempo += dt;
+        const eventoAntes=J.vida.evento;
+        const noticia=Vida.atualizar(J,M,c,!J.trabalho && !manobra && !ape);
+        if (noticia) {
+          if (!J.vida.evento) limparEvento(eventoAntes);
+          avisar(noticia,"ok","vida",1000);
+          salvarJogo(true);
+        }
+        const evento=J.vida.evento;
+        $("hCelular").textContent=evento?.aceito ? "📱 Tab · "+Math.ceil(evento.fim-J.stats.tempo)+" s" : evento ? "📱 Tab · Convite" : "📱 Celular · Tab";
         const ent = {
+          grau: !ape && teclas.grau,
           acelerar: pedal("acel", seg("acelerar"), dt), frear: pedal("freio", seg("frear"), dt),
           esquerda: seg("esquerda"), direita: seg("direita"), embreagem: seg("embreagem"),
         };
@@ -1255,9 +1999,14 @@
         c.caido = c.caidoAte > relogio;            // moto no chão: só levanta depois de uns segundos
         if (c.caido) { c.v = 0; c.motorLigado = false; }
         const onde0 = M.ondeEsta(c.x, c.z);
-        const amb = { aderencia: onde0.asfalto ? 8.5 : 5.5, terra: !onde0.asfalto };
-        const odo0 = c.odometro;
+        const amb = { oleo:!manobra && J.vida.oleo?.[c.modeloId]>c.odometro, toneladas:J.trabalho?.etapa==="entregar"?J.trabalho.toneladas:0, pecas: manobra ? null : J.vida.pecas[c.modeloId], aderencia: onde0.asfalto ? 8.5-1.65*pista : 5.5-pista, terra: !onde0.asfalto };
+        const odo0 = c.odometro,rpmAntes=c.rpm;
         for (let k = 0; k < 2; k++) Fisica.atualizarCarro(c, ent, dt / 2, amb);
+        if(c.cortando){
+          const limite=Fisica.ficha(c).corte;
+          c.rpm=Math.min(limite*(.968+.032*Math.sin(relogio*52)),rpmAntes+dt*limite*2.8);
+        }
+        if(!ape)impactoRua(c);
         J.stats.km += (c.odometro - odo0) / 1000;
         // contaminado (diesel): o motor morre em seguida
         if (c.contaminado && c.motorLigado) { c.motorLigado = false; avisar("O motor engasgou e morreu: tem diesel no tanque!", "erro"); }
@@ -1270,29 +2019,32 @@
         }
         // trânsito, online e colisões
         const quantos = trafego.carga(Math.floor(J.minutos / 60) % 24);
-        trafego.atualizar(dt, ape ? { x: ape.x, z: ape.z, ang: ape.ang, v: ape.v, comp: 0.7, larg: 0.7 } : { x: c.x, z: c.z, ang: c.ang, v: c.v, comp: Fisica.ficha(c).comp, larg: Fisica.ficha(c).larg }, modoTeste && params.has("semTrafego") ? 0 : quantos);
+        if(rede?.compartilhado)rede.aplicarMundo(trafego,gente);
+        else trafego.atualizar(dt, ape ? { x: ape.x, z: ape.z, ang: ape.ang, v: ape.v, comp: 0.7, larg: 0.7 } : { x: c.x, z: c.z, ang: c.ang, v: c.v, comp: Fisica.ficha(c).comp, larg: Fisica.ficha(c).larg, partes:Fisica.ficha(c).articulacao?Fisica.corpos(c):null }, modoTeste && params.has("semTrafego") ? 0 : quantos);
         const remotos = rede ? rede.lista() : [];
-        gente.atualizar(dt, ape || c, (J.minutos / 60) % 24, trafego.estado.tempo);
-        if (ape) {
+        if(!rede?.compartilhado)gente.atualizar(dt, ape || c, (J.minutos / 60) % 24, trafego.estado.tempo);
+        if(ape?.carona) seguirCarona(remotos);
+        else if (ape) {
           // o mouse gira a câmera; as setas também (←/→ giram, ↑/↓ andam) para quem joga só no teclado
           ape.camAng = Fisica.normalizarAng((ape.camAng === undefined ? ape.ang : ape.camAng) + olhar.yaw); olhar.yaw = 0;
           const pisou = ape.y === 0;
           const r = Ape.atualizar(ape, {
             frente: seg("peFrente") || !!teclas.ArrowUp, tras: seg("peTras") || !!teclas.ArrowDown, esquerda: seg("peEsq"), direita: seg("peDir"),
             girar: (teclas.ArrowRight ? 1 : 0) - (teclas.ArrowLeft ? 1 : 0), correr: seg("correr"), pular: seg("pular"),
-          }, dt, colisor,
-            [Object.assign({ x: c.x, z: c.z, ang: c.ang, v: c.v }, { comp: Fisica.ficha(c).comp, larg: Fisica.ficha(c).larg })].concat(trafego.carros, estacionadosHotel(), rede ? rede.lista() : []), relogio);
+          }, dt, noclip?vazio:colisor,
+            noclip?[]:Fisica.corpos(c).concat(trafego.carros, estacionadosHotel(), rede ? rede.lista() : []), relogio);
           if (ape.cam === 0 && ape.v < 0.1) ape.ang = ape.camAng;             // em 1ª pessoa o corpo acompanha o olhar
           if (ape.y === 0 && !ape.caido) { const passo = Math.floor(ape.andou / (ape.v > 3 ? 1.25 : 0.75)); if (passo !== ape.ultimoPasso) { if (ape.ultimoPasso !== undefined) Som.passo(ape.v > 3); ape.ultimoPasso = passo; } }
           if (!pisou && ape.y === 0) Som.passo(true);
           if (r.atropelado) { Som.batida(4); cena.sacudir(0.8); avisar("🤕 Um carro te derrubou! Cuidado ao andar na pista.", "erro", "derrubado", 1500); }
           if (Ape.pertoDoVeiculo(ape, c)) mostrarInteracao(T("{sair} — " + (Fisica.ehMoto(c.modeloId) ? "subir na moto" : "entrar no carro")));
         }
+        perseguir(dt,c);
         const vAntes = Math.abs(c.v);
-        const evs = Fisica.colisoes(c, colisor, trafego.carros.concat(remotos, estacionadosHotel(), gente.lista.filter((p) => !p.caido)), relogio, ultimaBatida);
+        const evs = noclip&&!ape ? [] : Fisica.colisoes(c, colisor, trafego.carros.concat(remotos.flatMap(r=>r.modelo==="gigante"?Fisica.corpos(r).map(b=>({...b,id:r.id})):r), estacionadosHotel(), gente.lista.filter((p) => !p.caido)), relogio, ultimaBatida);
         // atropelou alguém?
         for (const p of gente.lista) if (p.batido === relogio && !p.caido && vAntes > 1.2) {
-          gente.derrubar(p);
+          rede?.mundo("queda",p.id);gente.derrubar(p);
           J.stats.atropelamentos = (J.stats.atropelamentos || 0) + 1;
           multar({ valor: Economia.MULTA.gravissima * 3, texto: "Atropelamento de " + (p.tipo === "bike" ? "ciclista" : "pedestre"), pontos: 7 }, "a " + Math.round(vAntes * 3.6) + " km/h");
           avisar("🚑 Você atropelou " + (p.tipo === "bike" ? "um ciclista" : "um pedestre") + "! A ambulância já foi chamada.", "multa", "atropelou", 1500);
@@ -1305,12 +2057,15 @@
           if (e.impacto > 2.5) cena.estilhacos(e.x, e.z, e.impacto);
           avisar("💥 Batida" + (e.em === "carro" ? " com outro veículo" : e.em === "arvore" ? " numa árvore" : e.em === "predio" ? " num prédio" : "") + "! Dano +" + Math.round(e.dano) + "%", "erro", "batida", 600);
           if (Fisica.ehMoto(c.modeloId) && e.impacto > 5) {
-            Object.assign(c, { v: 0, motorLigado: false, marcha: "N", direcao: 0, caidoAte: relogio + 3.5 });
+            Object.assign(c, { v: 0, motorLigado: false, marcha: "N", direcao: 0, grau: 0, caidoAte: relogio + 3.5 });
             avisar(T("🤕 Você caiu da moto! Levante, ligue de novo ({ignicao}) e vá com calma"), "erro", "caiu", 1500);
           }
           diag.eventos.push("batida:" + e.em);
         }
-        for (const t of trafego.carros) if (t.batido === relogio) t.batido = trafego.estado.tempo;
+        for (const t of trafego.carros) if (t.batido === relogio){
+          t.batido=trafego.estado.tempo;
+          rede?.mundo("batida",t.id,{vbx:t.vbx,vbz:t.vbz,giroBat:t.giroBat,impacto:vAntes});
+        }
         if (c.dano >= 100 && c.motorLigado) { c.motorLigado = false; avisar("O carro ficou muito danificado. Chame o guincho (Esc).", "erro"); }
         // seta desliga sozinha depois da curva
         if (c.luzes.seta) { if (Math.abs(c.direcao) > 0.12) setaVirou = true; else if (setaVirou && Math.abs(c.direcao) < 0.03) { c.luzes.seta = 0; setaVirou = false; } }
@@ -1320,30 +2075,59 @@
         if (c.luzes.limpador) { tLimp += dt * [0, 0.55, 1.1][c.luzes.limpador]; if (tLimp >= 1) { tLimp -= 1; Som.limpador(); } }
         // regras, posto, trabalho, GPS
         const loc = onde0.tipo === "estrada" ? onde0.loc : null;
-        const limite = loc ? M.limite(loc.e, loc.s) : onde0.tipo === "rotatoria" || onde0.tipo === "rua" ? 40 : onde0.tipo === "hotel" ? Economia.MANOBRA.limite : null;
+        const limite = loc ? M.limite(loc.e, loc.s) : onde0.tipo === "rua" ? onde0.rua.vel : onde0.tipo === "rotatoria" ? 40 : onde0.tipo === "hotel" ? Economia.MANOBRA.limite : null;
         const kmh = Math.abs(c.v) * 3.6;
         regras(loc, kmh, limite || 999);
         sentirPassageiro(dt, kmh, limite, evs.length > 0);
         atualizarAbastecimento(dt);
+        const oficina=noBox();
+        if(oficina)mostrarInteracao(T(c.motorLigado || Math.abs(c.v)>.1?oficina.nome+" · Pare e desligue o motor ({ignicao})":"{interagir} — "+oficina.nome+(oficina.cat==="custom"?" · Personalizar":" · Óleo e garagem")));
         if (onde0.tipo === "posto" && !abastecendo) mostrarInteracao(Math.abs(c.v) < 0.3 && !c.motorLigado ? T("{interagir} — abastecer / oficina") : T("Posto: pare e desligue o motor ({ignicao}) para abastecer"));
         atualizarTrabalho(dt);
         atualizarManobra(dt, kmh);
         if (onde0.tipo === "hotel" && !manobra && Math.abs(c.v) < 0.3 && !J.trabalho) mostrarInteracao(T("{interagir} — trampo de manobrista no " + onde0.hotel.nome));
         atualizarGps(dt);
-        if (rede) rede.enviar(c, { nome: J.perfil.nome, cor: corDoVeiculo(c.modeloId) });
+        if (rede) {
+
+          const perto=pertoParaCarona(), passageiros=remotos.filter(r=>r.carona===rede.meuId);
+          const btn=$("hAcaoOnline");
+          const texto=ape?.carona ? "Descer" : perto ? "Pegar carona · "+perto.nome : ape ? "Entrar" : "Garagem";
+          if(btn.textContent!==texto) btn.textContent=texto;
+          if(ape?.carona) mostrarInteracao("Carona com "+ape.carona.nome+" · "+K("sair")+" para descer ao parar");
+          else if(perto) mostrarInteracao(K("sair")+" · Pegar carona com "+perto.nome+(Ape.pertoDoVeiculo(ape,c)?" · Shift + "+K("sair")+" · seu carro":""));
+          else if(passageiros.length) mostrarInteracao("Carona "+passageiros.length+"/3 · "+passageiros.map(p=>p.nome).join(", "));
+        }
         // câmera volta para trás do carro
         if (cfg.op.recentrar && agora / 1000 - ultimoMouse > 1.5 && Math.abs(c.v) > 2 && !arrastando && document.pointerLockElement !== palco) { const k = Math.exp(-dt * 1.5); olhar.yaw *= k; olhar.pitch *= k; }
         tSalvar += dt;
         if (tSalvar > 30) { tSalvar = 0; salvarJogo(true); }
         estadoHud = { onde: onde0, limite, kmh };
       }
-      Som.atualizar(c, { modelo: c.modeloId, tom: Som.VOZES[c.modeloId] ? 1 : Fisica.ficha(c).somGrave ? 0.62 : Fisica.ehMoto(c.modeloId) ? 1.25 : 1, hora: (J.minutos / 60) % 24, ape: !!ape, pausado: !ativo, interna: !ape && cena.CAMERAS[modoCam].id === "interna", buzina: ativo && seg("buzina"), sirene: sireneMaisPerto() });
+      const vizinhos=rede?.lista()||[],ouvinte=ape||c;
+      let grave=acabamento().som?Math.max(0,1-Math.hypot(c.x-ouvinte.x,c.z-ouvinte.z)/36):0;
+      let externo=0,ronco=0;
+      for(const v of vizinhos){
+        const perto=Math.max(0,1-Math.hypot(v.x-ouvinte.x,v.z-ouvinte.z)/36);
+        if(v.custom?.som&&v.fm)externo=Math.max(externo,perto);
+        if(v.cortando)ronco=Math.max(ronco,perto);
+      }
+      const distancia=Math.hypot(c.x-ouvinte.x,c.z-ouvinte.z);
+      const local=ape&&!ape.carona?(acabamento().som?grave:Math.max(0,1-distancia/7)):1;
+      grave=Math.max(grave,externo);
+      const pulso=celular.pulso(grave,local,Math.max(local,externo));
+      batidaRua=batidaRua*.75+pulso*grave*.25;
+      if(batidaRua>.32&&ativo)cena.sacudir(batidaRua*dt*.85);
+      Som.atualizar(c, { chuva,ronco,distancia,escape:acabamento().escape||0,modelo: c.modeloId, tom: Som.VOZES[c.modeloId] ? 1 : Fisica.ficha(c).somGrave ? 0.62 : Fisica.ehMoto(c.modeloId) ? 1.25 : 1, hora: (J.minutos / 60) % 24, ape: !!ape, pausado: !ativo, interna: !ape && cena.CAMERAS[modoCam].id === "interna", buzina: ativo && seg("buzina"), sirene: sireneMaisPerto() });
       const est = estadoHud || { onde: M.ondeEsta(c.x, c.z), limite: null, kmh: 0 };
       const modo = ape ? "pe" + ape.cam : cena.CAMERAS[modoCam].id;
-      const remotos = rede ? rede.lista() : [];
-      cena.atualizar({ ape, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: trafego.carros, remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
+      const remotos = vizinhos;
+      if(cena.jogador.cargaVisual){
+        const t=J.trabalho;
+        cena.jogador.cargaVisual(t?.toneladas && t.etapa==="entregar" ? (t.item.includes("cana-de-açúcar")?"cana":"caixas") : null);
+      }
+      cena.atualizar({ ape, custom:acabamento(),chuva,molhado:pista,pulso,baixo:baixo(), relogio, meuId:rede?.meuId, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
       tGps -= dt;
-      if (tGps <= 0) { tGps = 0.25; GPS.desenharTela(cena.cockpit.cvGps, M, c, rota, progresso, { instrucao: destino && progresso ? GPS.instrucao(progresso, destino.nome).curta : "", estrada: est.onde.e ? (est.onde.e.sigla || est.onde.e.nome) : est.onde.cidade ? est.onde.cidade.nome : "", limite: est.limite, eta: etaSeg() }); cena.cockpit.texGps.needsUpdate = true; }
+      if (tGps <= 0 && (cena.cockpit.moto || cena.cockpit.multimidia)) { tGps = 0.25; GPS.desenharTela(cena.cockpit.cvGps, M, c, rota, progresso, { instrucao: destino && progresso ? GPS.instrucao(progresso, destino.nome).curta : "", estrada: est.onde.e ? (est.onde.e.sigla || est.onde.e.nome) : est.onde.cidade ? est.onde.cidade.nome : "", limite: est.limite, eta: etaSeg() }); cena.cockpit.texGps.needsUpdate = true; }
       const desenhar = !pularQuadros || diag.quadros % pularQuadros === 0 || diag.quadros < 3;
       if (desenhar) cena.renderizar(modo, c);
       if (++tMini % 3 === 0) desenharMinimapa();
@@ -1356,7 +2140,7 @@
   let estadoHud = null;
   function sireneMaisPerto() {
     let d = Infinity;
-    for (const t of trafego.carros) if (t.giroflex) d = Math.min(d, Math.hypot(t.x - carro.x, t.z - carro.z));
+    for (const t of comPatrulha()) if (t.giroflex) d = Math.min(d, Math.hypot(t.x - carro.x, t.z - carro.z));
     return d;
   }
   const pularQuadros = modoTeste ? Number(params.get("pular")) || 0 : 0;
@@ -1376,12 +2160,14 @@
   // ---------- ganchos para os testes automáticos ----------
   if (modoTeste) {
     window.__jogo = {
-      M, get carro() { return carro; }, get J() { return J; }, get cena() { return cena; }, get trafego() { return trafego; }, get gente() { return gente; }, get rota() { return rota; }, get progresso() { return progresso; }, get destino() { return destino; },
+      M,portas,get interior(){return interior;}, get busca() { return busca; }, get carro() { return carro; }, get J() { return J; }, get cena() { return cena; }, get trafego() { return trafego; }, get gente() { return gente; }, get rota() { return rota; }, get progresso() { return progresso; }, get destino() { return destino; },
       get rede() { return rede; }, get relogio() { return relogio; }, teclas, trocarVeiculo, abrirGaragem, olhar, diag, acao, iniciarJogo, novaPartida, definirDestino, salvarJogo, chamarGuincho, abrirPosto, abrirTrabalhos, abrirMapa, abrirGps, trocarCamera, ACOES_PAINEL,
       get manobra() { return manobra; }, get ape() { return ape; }, alternarApe, fotografar, abrirHotel, iniciarTurno, encerrarTurno, parados, interagir,
       get modoCam() { return cena.CAMERAS[modoCam].id; }, mostrar, abrirMenu,
       get garagem3d() { return garagem3d; }, get emGaragem() { return emGaragem; }, fecharGaragem, entrarESairGaragem, aplicarCorGaragem,
     };
   }
-  abrirMenu();
+  window.menuPronto=true;
+  document.getElementById("boot").style.display="none";
+  abrirMenu().catch(falhaInicial);
 })();

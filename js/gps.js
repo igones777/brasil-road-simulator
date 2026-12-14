@@ -11,6 +11,11 @@
 
   // Onde o carro está na rede: {cidade} (rotatória) ou {e, s, dir}
   function posicaoNaRede(M, x, z, ang) {
+    const m=M.morroEm?.(x,z);
+    if(m){
+      const [u,v]=m.local(x,z);
+      if(u>=-10 && u<=190 && Math.abs(v)<=48)return {e:m.rua,s:m.rua.L,dir:-1,x,z,lat:v};
+    }
     const c = M.cidadeEm(x, z, M.R_ROT + 3);
     if (c) return { cidade: c, x, z };
     const l = M.localizar(x, z, 3);
@@ -52,6 +57,8 @@
       if (dist[destino.cidade.id] !== undefined) melhor = { custo: dist[destino.cidade.id], no: destino.cidade.id, ultimo: null };
     } else {
       for (const [no, sFinal, dir] of [[destino.e.A.id, destino.s, 1], [destino.e.B.id, destino.e.L - destino.s, -1]]) {
+        // A avenida começa na rotatória e acaba no bairro. Só a ponta A é acesso.
+        if (destino.e.acessoRodovia && dir===-1) continue;
         if (dist[no] === undefined) continue;
         const custo = dist[no] + sFinal + R / 2;
         if (!melhor || custo < melhor.custo) melhor = { custo, no, ultimo: { e: destino.e, dir } };

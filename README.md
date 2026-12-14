@@ -1,4 +1,5 @@
 # 🚗 Brazil Road Simulator — Interior Paulista
+Confira os controles e as novidades em [LEIA-ME.txt](LEIA-ME.txt).
 
 Simulador de direção 3D no navegador pelas estradas do interior de São Paulo, com carro de passeio, câmbio manual e cockpit por dentro.
 **Etapa 1 jogável**: tudo o que está listado em "O que funciona" foi testado no Chrome.
@@ -6,6 +7,8 @@ Simulador de direção 3D no navegador pelas estradas do interior de São Paulo,
 ## Como jogar
 
 **Jeito mais fácil:** abra o `index.html` no Chrome ou Edge (dois cliques). Não precisa instalar nada.
+
+No Windows, extraia o ZIP, instale o Node.js LTS e abra **JOGAR-ONLINE.bat**. Mantenha a janela aberta durante a partida. Para iniciar manualmente, siga os passos abaixo.
 
 **Para jogar online com os amigos** (precisa do [Node.js](https://nodejs.org) 18 ou mais novo):
 
@@ -32,12 +35,13 @@ Há dois perfis prontos em **Configurações → Teclas**: **WASD** (o padrão) 
 | Acelerar / frear | W / S | ↑ / ↓ |
 | Volante | A / D | ← / → |
 | Embreagem (segurar) | Q | Q |
-| Subir / reduzir marcha (com embreagem) | R / F | E / W |
-| Marcha à ré (com embreagem) | X | R |
+| Subir / reduzir marcha (com embreagem) | Y / T | Y / T |
+| Marcha à ré (com embreagem) | R | R |
 | Ligar / desligar o motor | ↑ | I |
 | Freio de mão | Espaço | Espaço |
 | Seta esquerda / direita · pisca-alerta | G / H · J | Z / X · B |
 | Faróis / farol alto | L / K | L / K |
+| Grau (moto em movimento) / farol da moto | Dose L / Shift+L | Dose L / Shift+L |
 | Buzina (segurar) · limpador | B · P | H · P |
 | Olhar para trás (segurar) | C | V |
 | Interagir (posto, entrega, hotel) | Enter | F |
@@ -50,7 +54,8 @@ Há dois perfis prontos em **Configurações → Teclas**: **WASD** (o padrão) 
 
 | Nos dois | WASD | Setas |
 |---|---|---|
-| Entrar / sair do veículo (a porta abre) | E | T |
+| Entrar / sair do veículo (a porta abre) | E | E |
+| Celular | Tab | Tab |
 | Trocar câmera / visão | V | C |
 | Mapa · GPS · trabalhos | M · N · U | M · G · J |
 | Som · pausa | O · Esc | O · Esc |
@@ -77,12 +82,12 @@ Mouse: olhar em volta (clique para travar; duplo clique centraliza). De dentro d
   - Os bancos podem ser normais, concha (esportivos) ou inteiriços (clássico e perua), e o painel pode ter friso de madeira, alumínio ou carbono.
   - Os volantes também mudam: fino de dois raios nos antigos, esportivo de 3 raios com marca vermelha, e quase deitado na perua (o motorista senta lá na frente).
   - Os quadros de instrumentos são de quatro tipos: clássico com aros cromados (só velocímetro nos carros simples), normal, esportivo com luz de troca de marcha e digital (esportivo japonês e superesportivo).
-  - Nos carros antigos não há tela no painel: o GPS fica num suporte de ventosa e o console tem um toca-fitas.
+  - Os 22 carros com rádio têm mostrador de frequência decorativo e relógio do jogo. O minimapa permanece disponível.
   - Mãos do motorista no volante ("10 e 2"), que acompanham o giro e trocam de pegada nas curvas fechadas.
   - Banco de trás no mesmo tecido da frente, tapetes, quebra-sóis, luz de teto, porta-luvas, cintos, e portas com maçaneta, alto-falante, bolsa e manivela (antigos) ou botões do vidro elétrico.
   - Painel com conta-giros, velocímetro, marcha, hodômetro e parcial, relógio, combustível, temperatura e luzes-espia (setas, farol, farol alto, freio de mão, bateria, motor, embreagem).
   - Volante que gira de verdade, alavanca do câmbio que se mexe no "H", freio de mão, 3 pedais animados, alavancas de seta e limpador, limpadores funcionando.
-  - 3 retrovisores (são câmeras de verdade) e uma tela central com o GPS (vira câmera de ré em R).
+  - Três retrovisores. Os 11 modelos com multimídia têm GPS central e imagem traseira ao engatar a ré.
 - **Garagem** (menu Esc → Garagem, ou na tela de Novo jogo): troque de veículo com ele parado. Cada um guarda o próprio combustível, danos e quilometragem.
 
   | Veículo | Tipo | Marchas | 0–100 | Máxima |
@@ -171,9 +176,8 @@ Mouse: olhar em volta (clique para travar; duplo clique centraliza). De dentro d
 Fica para depois, sem botão decorativo no jogo:
 - Mais cidades: Americana, Limeira, Piracicaba, Mogi Mirim/Guaçu, Araras, Rio Claro, São Carlos, Araraquara, Sumaré, Hortolândia, Indaiatuba, Jundiaí, São Paulo. Também a Anhanguera, a Bandeirantes e a Dom Pedro I.
 - Cruzamentos entre as ruas da cidade e GPS por dentro delas, pedágios, viadutos e relevo (o mapa é plano).
-- Concessionária (comprar os veículos com dinheiro do jogo; hoje a garagem é livre), garagem 3D com personalização e placa Mercosul.
 - Chuva, neblina e pista molhada. O limpador já funciona, mas ainda não há chuva.
-- Polícia que persegue, ambulância que pede passagem, oficinas e lojas de peças separadas.
+- Ambulância que pede passagem, oficinas e lojas de peças separadas.
 
 ## Estrutura
 
@@ -202,3 +206,55 @@ node testes/teste-logica.js      # física, GPS e trânsito (sem navegador)
 node testes/teste-servidor.mjs   # servidor online (precisa do npm install em servidor/)
 node testes/teste-jogo.mjs       # abre o Chrome sem janela e joga: menu, câmbio, câmeras, GPS, posto, trabalho, radar, salvar, online
 ```
+
+## Grau e perseguição
+Na moto em movimento, use a câmera 4 e segure L até o indicador entrar no verde.
+Alterne toques e pausas para equilibrar. Acelerar aumenta a força de subida.
+Frear baixa a roda. Passar do limite reduz a velocidade e exige soltar L.
+Shift + L aciona o farol nas motos.
+
+Três viaturas seguem o trajeto do jogador, inclusive a pé. Para escapar,
+abra mais de 220 m da viatura mais próxima e percorra mais 350 m sem perder
+essa vantagem. Se a distância cair para 220 m ou menos, a contagem recomeça.
+Se ficar a menos de 7 m de uma viatura e abaixo de 7,2 km/h por 2 segundos,
+o jogo aplica uma multa.
+
+## Bairros
+Há 160 vias urbanas. Ruas residenciais têm uma faixa por sentido. Avenidas
+e rodovias têm duas por sentido. Os círculos verdes no mapa marcam as praças.
+As transversais têm placas de PARE e linhas de retenção antes da avenida.
+Em curvas fechadas na cidade, o jogo reduz a velocidade progressivamente
+quando o volante se aproxima do batente.
+
+Caminhões e fretes
+------------------
+Escolha um 3/4 (3 t), Toco (7 t), Truck (13 t) ou Gigante 540 Baú (30 t) na Garagem 3D. Abasteça com diesel S10.
+O Gigante tem seis eixos e 16,8 m de comprimento. A carreta articula até 75°. Na ré, manobre devagar e avance para alinhar se fechar demais. Use as câmeras 4 e 5 para manobrar.
+Abra Trabalhos pelo celular (Tab) ou use U no perfil WASD. Em Artur Nogueira, a primeira oferta leva cana a Cosmópolis.
+Siga o GPS, alinhe o caminhão inteiro na doca amarela e puxe o freio de mão. Aguarde a confirmação e repita na entrega.
+Com carga, comece a frear mais cedo. Use 1 para dirigir da cabine.
+O caminhão próprio rende 45% a mais no frete. Para comprá-lo, selecione outro veículo e abra Classificados ou Loja 0 km.
+Com terreno livre, abra Empresas e construa a Transportadora. Você pode contratar um motorista por R$ 500 para um caminhão próprio disponível.
+A receita entra no caixa por trabalho ou evento concluído. Dispense o motorista antes de usar ou vender o caminhão.
+
+## Dismarlub em Artur Nogueira
+
+![Prévia do modelo 3D da Dismarlub](docs/dismarlub.png)
+
+No GPS, escolha **Dismarlub · Troca de óleo**. A loja fica a cerca de 200 metros da rotatória na Avenida de Acesso. Entre no box à direita das vitrines, pare, desligue o motor e use o comando de interação indicado na tela.
+
+No jogo, a troca de óleo e filtro custa R$ 55 para motos, R$ 159 para carros ou R$ 390 para caminhões. A economia de combustível de 5% dura 5.000 km e fica registrada por veículo.
+
+## Farmalar e Atacadão do Brás
+
+Na Avenida de Acesso de Artur Nogueira, siga da rotatória em direção ao bairro. Depois da Dismarlub, a Farmalar Unidade 2 fica à esquerda e o Atacadão do Brás à direita, mais adiante. Selecione a loja pelo GPS, estacione e aperte Enter a pé junto à porta para visitar o interior. Esc sai da loja.
+
+| Farmalar · Unidade 2 | Atacadão do Brás |
+| --- | --- |
+| ![Fachada da Farmalar](docs/farmalar.png) | ![Fachada do Atacadão](docs/bras.png) |
+
+### Amigos e rádio online
+
+Todos devem usar a mesma versão do jogo e o mesmo servidor. Abra o celular com Tab. WhatsZap tem grupo e mensagens diretas da sessão. Som do carro permite escolher uma faixa para todo o servidor. Silenciar afeta só o seu dispositivo. Se o navegador bloquear o áudio automático, toque em Ouvir rádio. Arquivos escolhidos no aparelho e Spotify são locais.
+
+O servidor envia o relógio e a posição da faixa. Cada navegador baixa a música diretamente da pasta radio. A lista em servidor/radio.json registra nome, URL relativa e duração em segundos de até dez faixas. Ao modificar servidor ou músicas, publique a versão atualizada também no Render.

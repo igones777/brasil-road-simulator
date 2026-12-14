@@ -30,33 +30,52 @@
       }
     }
 
+    // Cada trecho de calçada termina antes do asfalto da transversal.
+    const esquina = (e, s) => e.cortes?.some(k => Math.abs(s-k.s) < k.hw + 3.5);
+
+    function criarPessoa(tipo, e, s, dir) {
+      const p = {
+        id: "p" + (Pedestres.serie = (Pedestres.serie || 0) + 1), tipo, e, s, dir, v: 0, x: 0, z: 0, ang: 0, andou: rand() * 10,
+        cor: sortear(CORES_ROUPA), corBike: sortear(CORES_BIKE), caido: 0, batido: -99, fase: "andando",
+        comp: tipo === "bike" ? 1.75 : 0.5, larg: tipo === "bike" ? 0.6 : 0.5,
+      };
+      if (tipo === "bike") {
+        if (lista.some((o) => o.tipo === "bike" && o.e === e && o.dir === dir && Math.abs(o.s - s) < 20)) return null;
+        p.v = 4 + rand() * 2.5;                  // 15 a 23 km/h
+      } else {
+        p.v = 1.1 + rand() * 0.5;                // passo de gente
+        p.lado = rand() < 0.5 ? 1 : -1;
+        p.lat = e.hw + 2.0 + rand() * 0.9;       // calçada
+        p.calcada = p.lat;
+      }
+      posicionar(p);
+      lista.push(p);
+      return p;
+    }
+
     function nascer(tipo, perto, min, max) {
+      // Ao entrar numa cidade, inclua um pedestre perto de uma faixa visível.
+      if (tipo === "pedestre" && !lista.some(p => p.tipo === tipo)) {
+        for (const sm of M.semaforos) {
+          const q = M.pontoEm(sm.e, sm.s);
+          const d = Math.hypot(q.x-perto.x, q.z-perto.z);
+          if (d < min || d > max) continue;
+          const p = criarPessoa(tipo, sm.e, sm.s, 1);
+          p.fase = "esperando"; p.sm = sm; p.ultimaFaixa = sm;
+          return p;
+        }
+      }
       for (let t = 0; t < 30; t++) {
         // pedestres também andam nas calçadas das ruas da cidade
         const naRua = tipo === "pedestre" && M.ruas && M.ruas.length && rand() < 0.45;
         const e = naRua ? M.ruas[Math.floor(rand() * M.ruas.length)] : M.estradas[Math.floor(rand() * M.estradas.length)];
         const s = 20 + rand() * (e.L - 40);
-        if (tipo === "pedestre" && !M.urbano(e, s)) continue;
+        if (tipo === "pedestre" && (!M.urbano(e, s) || esquina(e, s))) continue;
         const q = M.pontoEm(e, s), d = Math.hypot(q.x - perto.x, q.z - perto.z);
         if (d < min || d > max) continue;
         const dir = rand() < 0.5 ? 1 : -1;
-        const p = {
-          id: "p" + (Pedestres.serie = (Pedestres.serie || 0) + 1), tipo, e, s, dir, v: 0, x: 0, z: 0, ang: 0, andou: rand() * 10,
-          cor: sortear(CORES_ROUPA), corBike: sortear(CORES_BIKE), caido: 0, batido: -99, fase: "andando",
-          comp: tipo === "bike" ? 1.75 : 0.5, larg: tipo === "bike" ? 0.6 : 0.5,
-        };
-        if (tipo === "bike") {
-          if (lista.some((o) => o.tipo === "bike" && o.e === e && o.dir === dir && Math.abs(o.s - s) < 20)) continue;
-          p.v = 4 + rand() * 2.5;                  // 15 a 23 km/h
-        } else {
-          p.v = 1.1 + rand() * 0.5;                // passo de gente
-          p.lado = rand() < 0.5 ? 1 : -1;
-          p.lat = e.hw + 2.0 + rand() * 0.9;       // calçada
-          p.calcada = p.lat;
-        }
-        posicionar(p);
-        lista.push(p);
-        return p;
+        const p = criarPessoa(tipo, e, s, dir);
+        if (p) return p;
       }
       return null;
     }
@@ -64,16 +83,17 @@
     // sinal vermelho para os carros = verde para quem atravessa
     function vermelhoParaCarros(sm, tempo) { return Mapa.estadoSemaforo(sm, tempo) === "vermelho"; }
 
-    function atualizar(dt, jogador, hora, tempoSemaforo) {
+    function atualizar(dt, jogador, hora, tempoSemaforo,todos=[jogador]) {
       const dia = hora > 6 && hora < 20;
       const alvoPed = Math.round((dia ? 18 : 6) * (opcoes.densidade === undefined ? 1 : opcoes.densidade));
       const alvoBike = Math.round((dia ? 7 : 2) * (opcoes.densidade === undefined ? 1 : opcoes.densidade));
       // some quem ficou longe; nasce gente nova fora da vista
       for (let i = lista.length - 1; i >= 0; i--) {
         const p = lista[i];
-        if (Math.hypot(p.x - jogador.x, p.z - jogador.z) > 380 || (p.caido && p.caido > 8)) lista.splice(i, 1);
+        if (todos.every(j=>Math.hypot(p.x-j.x,p.z-j.z)>380) || (p.caido && p.caido > 8)) lista.splice(i, 1);
       }
-      let nPed = lista.filter((p) => p.tipo === "pedestre").length, nBike = lista.length - nPed;
+      const locais=lista.filter(p=>Math.hypot(p.x-jogador.x,p.z-jogador.z)<=380);
+      let nPed=locais.filter(p=>p.tipo==="pedestre").length,nBike=locais.length-nPed;
       for (let k = 0; k < 3 && nPed < alvoPed; k++) if (nascer("pedestre", jogador, 90, 330)) nPed++;
       for (let k = 0; k < 2 && nBike < alvoBike; k++) if (nascer("bike", jogador, 120, 340)) nBike++;
 
@@ -91,11 +111,11 @@
           p.s += p.v * p.dir * dt;
           p.andou += p.v * dt;
           const margem = p.e.tipo === "rua" ? 4 : 30;
-          if (!M.urbano(p.e, p.s) || p.s < margem || p.s > p.e.L - margem) { p.dir = -p.dir; p.s += p.v * p.dir * dt * 2; }
+          if (esquina(p.e, p.s) || !M.urbano(p.e, p.s) || p.s < margem || p.s > p.e.L - margem) { p.dir = -p.dir; p.s += p.v * p.dir * dt * 2; }
           // chegou numa faixa de pedestre: às vezes atravessa
           const sm = M.semaforos.find((x) => x.e === p.e && Math.abs(x.s - p.s) < 0.8);
           if (sm && p.ultimaFaixa !== sm && rand() < 0.6) { p.fase = "esperando"; p.sm = sm; p.s = sm.s; }
-          if (sm) p.ultimaFaixa = sm;
+          p.ultimaFaixa = sm;
         } else if (p.fase === "esperando") {
           if (vermelhoParaCarros(p.sm, tempoSemaforo)) p.fase = "atravessando";
         } else if (p.fase === "atravessando") {

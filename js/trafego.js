@@ -191,8 +191,8 @@
           if (d > 0 && d < 130) por(o, d - (o.comp + car.comp) / 2, o.v);
         } else geometrico(o, o.x, o.z, o.v * Math.cos(o.ang - car.ang), o.comp, o.larg);
       }
-      if (jogador) {
-        const J = jogador, l = J.loc;
+      if (jogador) for(const J of jogador.partes || [jogador]) {
+        const l = J.loc;
         if (car.fase === "via" && l && l.e === car.e && l.dist < l.e.hw + 1) {
           if (Math.abs(l.lat * car.dir - car.off) < (J.larg + car.larg) / 2 + 0.3) {
             const d = (l.s - car.s) * car.dir;
@@ -222,27 +222,30 @@
     }
 
     // jogador = {x, z, ang, v, comp, larg}
-    function atualizar(dt, jogador, quantidade) {
+    function atualizar(dt, jogador, quantidade, todos=[jogador]) {
+      const perto=(c,r)=>Math.hypot(c.x-jogador.x,c.z-jogador.z)<r;
+      for(const j of todos)j.loc=M.localizar(j.x,j.z,1);
       estado.tempo += dt;
-      jogador.loc = M.localizar(jogador.x, jogador.z, 1);
+
       // nasce/some perto do jogador
       for (let i = carros.length - 1; i >= 0; i--) {
         const c = carros[i];
-        if (Math.hypot(c.x - jogador.x, c.z - jogador.z) > 1200) carros.splice(i, 1);
+        if (todos.every(j=>Math.hypot(c.x-j.x,c.z-j.z)>1200)) carros.splice(i, 1);
       }
       let novos = 0;
-      const naVia = carros.filter((c) => c.fase !== "rua" && !(c.cam && c.cam.balao)).length;
+      const naVia = carros.filter((c) => perto(c,1201) && c.fase !== "rua" && !(c.cam && c.cam.balao)).length;
       while (naVia + novos < quantidade && novos < 3) { if (!nascer(jogador, estado.tempo < 1 ? 60 : 450, 1000)) break; novos++; }
       // ruas da cidade: alguns carros subindo e descendo perto do jogador
       if (M.ruas && quantidade > 0) {
         const ruasPerto = M.ruas.filter((r) => Math.hypot(r.x0 - jogador.x, r.z0 - jogador.z) < 420);
-        let nRua = carros.filter((c) => c.fase === "rua" || (c.cam && c.cam.balao)).length;
+        let nRua = carros.filter((c) => perto(c,1201) && (c.fase === "rua" || (c.cam && c.cam.balao))).length;
         const alvo = Math.min(12, Math.round(ruasPerto.length * 1.6 * (quantidade / 28)));
         for (let k = 0; k < 2 && nRua < alvo && ruasPerto.length; k++) if (nascerRua(ruasPerto, jogador)) nRua++;
         for (let i = carros.length - 1; i >= 0; i--) if (carros[i].remover) carros.splice(i, 1);
       }
 
       for (const car of carros) {
+        const jogador=todos.reduce((a,b)=>Math.hypot(a.x-car.x,a.z-car.z)<Math.hypot(b.x-car.x,b.z-car.z)?a:b);
         let vAlvo;
         if (car.fase === "via") {
           vAlvo = (M.limite(car.e, car.s) / 3.6) * car.fator;
@@ -265,7 +268,24 @@
             else if (car.k === 1 && (!l || l.gap > 60) && faixaLivre(car, 0, jogador) && estado.tempo % 2 < dt * 2) { car.k = 0; car.alvoOff = M.offsetFaixa(car.e, 0); car.seta = 1; car.tSeta = 3; }
           }
         } else if (car.fase === "rua") {
-          vAlvo = (40 / 3.6) * car.fator;
+          vAlvo = (car.e.vel / 3.6) * car.fator;
+          let pare;
+          for(const s of car.e.paradas?.[car.dir] || []){
+            if((s-car.s)*car.dir-car.comp/2 >= -1 && (pare===undefined || (s-pare)*car.dir<0)) pare=s;
+          }
+          if(car.ultimoPare!==pare || car.sentidoPare!==car.dir){
+            car.ultimoPare=pare; car.sentidoPare=car.dir; car.tempoPare=0; car.pareCumprido=false;
+          }
+          if (pare !== undefined && !car.pareCumprido) {
+            const falta = (pare-car.s)*car.dir - car.comp/2;
+            if (falta >= -1 && falta < 30) {
+              vAlvo = Math.min(vAlvo,Math.sqrt(7*Math.max(0,falta-0.35)));
+              if (car.v < 0.1 && falta < 1) {
+                car.tempoPare = (car.tempoPare || 0) + dt;
+                if (car.tempoPare >= 1) { car.pareCumprido = true; car.tempoPare = 0; }
+              }
+            }
+          }
           const fim = car.dir > 0 ? car.e.L : 0, dist = (fim - car.s) * car.dir;
           if (dist < 25) vAlvo = Math.min(vAlvo, 4 + dist * 0.3);            // chegando no balão ou na esquina
         } else vAlvo = car.cam && car.cam.balao ? 4.5 : 8;

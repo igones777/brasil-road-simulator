@@ -7,6 +7,7 @@
   "use strict";
   let ctx = null, geral = null, mudo = false, volume = 0.7;
   let ronco, gRonco, turbo, gTurbo, gFreio, gAmb, proxAmb = 0;
+  let proximoCorte=0,chuvisco;
   let motorA, motorB, filtro, gMotor, gVento, fVento, gPneu, buzinaO, gBuzina, gSirene, sirene, gArranque;
 
   function ruidoBuffer(seg) {
@@ -43,6 +44,9 @@
     const fAmb = ctx.createBiquadFilter(); fAmb.type = "lowpass"; fAmb.frequency.value = 600;
     gAmb = ctx.createGain(); gAmb.gain.value = 0;
     loopRuido().connect(fAmb); fAmb.connect(gAmb); gAmb.connect(geral);
+    chuvisco=ctx.createGain();chuvisco.gain.value=0;
+    const agua=ctx.createBiquadFilter();agua.type="bandpass";agua.frequency.value=1650;agua.Q.value=.45;
+    loopRuido().connect(agua);agua.connect(chuvisco);chuvisco.connect(geral);
     // vento (aumenta com a velocidade)
     fVento = ctx.createBiquadFilter(); fVento.type = "bandpass"; fVento.frequency.value = 500; fVento.Q.value = 0.6;
     gVento = ctx.createGain(); gVento.gain.value = 0;
@@ -58,10 +62,11 @@
     arr.connect(fArr); fArr.connect(gArranque); gArranque.connect(geral); arr.start();
     // buzina: duas notas
     gBuzina = ctx.createGain(); gBuzina.gain.value = 0;
-    for (const f of [415, 330]) { const o = ctx.createOscillator(); o.type = "square"; o.frequency.value = f; o.connect(gBuzina); o.start(); }
+    buzinaO=[];
+    for (const f of [415, 330]) { const o = ctx.createOscillator(); o.type = "square"; o.frequency.value = f; o.connect(gBuzina); o.start(); buzinaO.push(o); }
     const fBz = ctx.createBiquadFilter(); fBz.type = "lowpass"; fBz.frequency.value = 2200;
     gBuzina.connect(fBz); fBz.connect(geral);
-    buzinaO = true;
+
     // sirene (viatura por perto)
     gSirene = ctx.createGain(); gSirene.gain.value = 0;
     sirene = ctx.createOscillator(); sirene.type = "triangle"; sirene.frequency.value = 700;
@@ -71,6 +76,10 @@
   // Voz de cada motor: tom (grave/agudo), aspereza (mais "quadrada"), ronco (V8/6 cil. borbulhando),
   // brilho (filtro mais aberto = mais agudo/esportivo), turbo (assobio)
   const VOZES = {
+    carga34:{tom:.84,aspereza:.77,ronco:.45,brilho:.72},
+    toco:{tom:.78,aspereza:.82,ronco:.52,brilho:.68},
+    truck:{tom:.7,aspereza:.88,ronco:.58,brilho:.65},
+    gigante:{tom:.64,aspereza:.86,ronco:.65,brilho:.6},
     hatch:     { tom: 1.0,  aspereza: 0.35, ronco: 0.1,  brilho: 1.0 },
     quadrado:  { tom: 1.08, aspereza: 0.45, ronco: 0.08, brilho: 0.9 },
     besouro:   { tom: 0.82, aspereza: 0.9,  ronco: 0.35, brilho: 0.75, cil: 0.5 },    // boxer a ar: batido e rouco
@@ -119,14 +128,25 @@
     const ligado = c.motorLigado && !amb.pausado;
     const giro = Math.max(0.3, c.rpm / 1000);
     const voz = VOZES[amb.modelo] || VOZ_PADRAO, tomM = (amb.tom || 1) * voz.tom;
-    const acel = c.acelerador || 0;
+    const escape=amb.escape||0,forca=[1,1.14,1.27,1.32,1.42][escape]||1;
+    const acel = c.cortando?1:c.acelerador || 0;
+    const corte=ligado&&c.cortando&&c.rpm>Fisica.ficha(c).corte*.87;
+    const motorVizinho=amb.ronco||0;
+    if(!amb.pausado&&(corte||motorVizinho)&&t>proximoCorte){
+      const nivel=corte?1.8:motorVizinho*.93;
+      proximoCorte=t+(Fisica.ehMoto(c.modeloId) ? .084:.112);
+      tom(escape===2?72:94,.09,.105*nivel,"triangle",0);
+      estalo(.1*nivel,480+escape*130,.045);
+      if(motorVizinho)tom(186,.12,.045*motorVizinho,"sawtooth",0);
+    }
+    chuvisco.gain.setTargetAtTime(amb.pausado?0:(amb.chuva||0)*(amb.interna ? .026:.055),t,.12);
     motorA.frequency.setTargetAtTime(giro * 30 * tomM, t, 0.05);
-    motorB.frequency.setTargetAtTime(giro * 15 * tomM, t, 0.05);
+    motorB.frequency.setTargetAtTime(giro * 15 * tomM * ([1,1,.984,1.02,.993][escape]||1), t, 0.05);
     if (gB) gB.gain.setTargetAtTime(0.15 + voz.aspereza * 0.6, t, 0.2);
-    filtro.frequency.setTargetAtTime((250 + giro * 180 + acel * 600) * voz.brilho, t, 0.06);
-    const abafado = amb.interna ? 0.75 : 1, longe = amb.ape ? 0.55 : 1;
-    const vol = ligado ? (0.045 + acel * 0.05 + giro * 0.004) * abafado * longe : 0;
-    gMotor.gain.setTargetAtTime(vol, t, 0.08);
+    filtro.frequency.setTargetAtTime((250 + giro * 180 + acel * 600) * voz.brilho * forca, t, 0.06);
+    const abafado = amb.interna ? 0.75 : 1, longe = amb.ape ? Math.max(0,1-(amb.distancia||0)/28)*.8 : 1;
+    const vol = ligado ? (0.045 + acel * 0.05 + giro * 0.004) * abafado * longe * forca * (corte ? (proximoCorte-t>.064 ? .32:1.65):1) : 0;
+    gMotor.gain.setTargetAtTime(vol, t, corte ? .009:.08);
     ronco.frequency.setTargetAtTime(giro * 4 * (voz.cil || 1), t, 0.05);
     gRonco.gain.setTargetAtTime(vol * voz.ronco * 0.6, t, 0.1);
     turbo.frequency.setTargetAtTime(1800 + giro * 450, t, 0.1);
@@ -143,10 +163,11 @@
       else { const f = 2400 + Math.random() * 1800; tom(f, 0.08, 0.02 * k, "sine"); tom(f * 1.18, 0.07, 0.016 * k, "sine", 0.1); }
     }
     const kmh = Math.abs(c.v) * 3.6;
-    gVento.gain.setTargetAtTime(amb.pausado ? 0 : Math.min(0.12, (kmh / 160) * 0.12) * (amb.interna ? 0.6 : 1), t, 0.2);
+    gVento.gain.setTargetAtTime(amb.pausado ? 0 : Math.min(.17, (kmh / 160) * (.12+.1*(amb.chuva||0))) * (amb.interna ? 0.6 : 1), t, 0.2);
     fVento.frequency.setTargetAtTime(300 + kmh * 6, t, 0.2);
     gPneu.gain.setTargetAtTime(!amb.pausado && ((c.derrapando && kmh > 10) || (c.patinando && kmh > 2)) ? (c.patinando ? 0.05 : 0.07) : 0, t, 0.05);
     gArranque.gain.setTargetAtTime(c.partida > 0 && !amb.pausado ? 0.12 : 0, t, 0.03);
+    if(amb.buzina)buzinaO.forEach(o=>o.detune.value=Fisica.CARROS[c.modeloId]?.diesel?-1200:0);
     gBuzina.gain.setTargetAtTime(amb.buzina && !amb.pausado ? 0.09 : 0, t, 0.015);
     const ds = amb.sirene;   // distância da viatura mais próxima com sirene
     if (ds !== undefined && ds < 250 && !amb.pausado) {
@@ -196,5 +217,50 @@
   function alternarMudo() { mudo = !mudo; if (geral) geral.gain.value = mudo ? 0 : volume; return mudo; }
   function definirVolume(v) { volume = v; if (geral && !mudo) geral.gain.value = v; }
 
-  global.Som = { iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, alternarMudo, definirVolume, VOZES };
+  // Baixo caminhante, acordes sincopados e melodia em quatro compassos.
+  function jazz(i){
+    const acorde=Math.floor(i/8), tempo=i%8;
+    const nota=(n,d,v,t="sine",atraso=0)=>tom(440*2**((n-69)/12),d,v,t,atraso);
+    if(i%2===0)nota([38,41,45,44,43,47,50,49,48,43,40,39,33,37,40,37][i/2],.34,.095,"triangle");
+    if([1,4,7].includes(tempo))for(const n of [[53,60,64],[53,59,64],[52,59,62],[49,55,60]][acorde])
+      nota(n,.25,.029,"triangle",tempo%2?.045:0);
+    const mel=[69,72,76,0,74,72,69,0,71,0,74,76,77,0,74,71,67,71,72,0,76,79,76,0,73,0,76,72,69,0,67,64][i];
+    if(mel)nota(mel,.3,.052,"sine",i%2?.045:0);
+    if(i%2)estalo(.016,6500,.045);
+  }
+  function radio(i,p){
+    const raiz=[38,43,40,36,45,41,37,42,39,44][i]+[0,8,3,10,0,5,8,7][(p>>4)%8];
+    const n=(semi,t,v,w)=>tom(440*2**((raiz+semi-69)/12),t,v,w);
+    if(p%4===0)n(0,.28,.09,"triangle");
+    if(p%8===4)estalo(.028,1800,.1);
+    if(p%4===2)estalo(.013,7200,.04);
+    if(p%8===2)for(const a of [12,15,19])n(a,.36,.018,"sine");
+    if(p%2===0 && p%32<28){
+      const a=[12,15,19,22,24,27,24,19][(p/2*(1+i%3)+i+(p>>5))%8];
+      n(a,.23,.03,i%2?"triangle":"sine");
+    }
+  }
+  let canais,analisador,filtroGrave,espectro;
+  function conectarSom(audios){
+    iniciar();
+    if(!ctx || analisador)return;
+    filtroGrave=ctx.createBiquadFilter();filtroGrave.type="lowshelf";filtroGrave.frequency.value=140;
+    analisador=ctx.createAnalyser();analisador.fftSize=512;analisador.smoothingTimeConstant=.5;
+    espectro=new Uint8Array(analisador.frequencyBinCount);
+    const compressor=ctx.createDynamicsCompressor();
+    compressor.threshold.value=-9;
+    filtroGrave.connect(analisador);analisador.connect(compressor);compressor.connect(geral);
+    canais=audios.map(audio=>{
+      const g=ctx.createGain();ctx.createMediaElementSource(audio).connect(g);g.connect(filtroGrave);return g;
+    });
+  }
+  function pulso(grave,local=1,fm=1){
+    if(!analisador)return 0;
+    canais[0].gain.setTargetAtTime(local,ctx.currentTime,.055);
+    canais[1].gain.setTargetAtTime(fm,ctx.currentTime,.055);
+    filtroGrave.gain.setTargetAtTime(11*grave,ctx.currentTime,.08);
+    analisador.getByteFrequencyData(espectro);
+    return Math.max(0,(espectro[1]+espectro[2]-170)/340);
+  }
+  global.Som = { raspar(f){estalo(.22*f,1450,.34);estalo(.16*f,4100,.19);tom(185,.21,.032*f,"sawtooth",0);}, buraco(f){tom(66,.15,.16*f,"sine",0);estalo(.13*f,250,.08);}, conectarSom,pulso,radio,jazz, disparo(){estalo(.46,3600,.08);estalo(.34,500,.27);tom(88,.16,.22,"triangle",0);}, iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, alternarMudo, definirVolume, VOZES };
 })(window);

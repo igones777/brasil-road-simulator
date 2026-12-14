@@ -19,7 +19,7 @@
         <h2>Direção</h2>
         <div class="cfgLinha"><span>Câmbio</span><select id="cfgCambio"><option value="facil">Manual fácil (a embreagem é automática)</option><option value="manual">Manual completo (você segura a embreagem)</option><option value="auto">Automático</option></select></div>
         <h2>Gráficos</h2>
-        <div class="cfgLinha"><span>Qualidade</span><select id="cfgGraf"><option value="baixo">Básico (PC fraco: sem sombras, vista curta)</option><option value="medio">Médio</option><option value="alto">Alto (sombras de tudo e reflexos nos carros)</option><option value="ultra">Ultra (PC forte: sombras nítidas, vista longe, reflexos)</option></select></div>
+        <div class="cfgLinha"><span>Qualidade</span><select id="cfgGraf"><option value="baixo">Baixo (PC fraco: sem sombras, vista curta)</option><option value="medio">Médio</option><option value="alto">Alto (sombras de tudo e reflexos nos carros)</option><option value="ultra">Ultra (PC forte: sombras nítidas, vista longe, reflexos)</option></select></div>
         <div class="cfgLinha"><span>Tela cheia</span><button class="cfgTecla" id="cfgTela">Alternar</button></div>
         <h2>Som e GPS</h2>
         <div class="cfgLinha"><span>Volume: <b id="cfgVolTxt"></b></span><input type="range" id="cfgVol" min="0" max="1" step="0.05"></div>
@@ -85,6 +85,7 @@
       }
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.code === "Escape") { esperando = null; desenhar(); $("cfgAviso").textContent = "Cancelado."; return; }
+      if (e.code === "Tab") { $("cfgAviso").textContent = "Tab abre o celular. Escolha outra tecla."; return; }
       const acao = esperando;
       const trocou = Config.definirTecla(cfg, acao, e.code);
       const nome = Config.ACOES.find((a) => a.id === acao).nome;

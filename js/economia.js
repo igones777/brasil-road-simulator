@@ -35,6 +35,7 @@
   // ---------- trabalhos ----------
   // veiculos: quem pode pegar (carro, esportivo, moto). app: corrida com nota do passageiro.
   const TIPOS = [
+    {id:"frete",nome:"Frete rodoviário",icone:"🚛",veiculos:["carga"]},
     { id: "entrega", nome: "Entrega de encomenda", icone: "📦", base: 60, porKm: 38, prazo: 1.7, fragil: 1, veiculos: ["carro", "esportivo"] },
     { id: "corrida", nome: "Corrida de app · Pop", icone: "📱", base: 25, porKm: 30, prazo: 1.5, fragil: 0.5, app: true, exigencia: 1, veiculos: ["carro"] },
     { id: "black", nome: "Corrida de app · Black", icone: "🖤", base: 70, porKm: 55, prazo: 1.4, fragil: 0.8, app: true, exigencia: 1.5, notaMin: 4.5, veiculos: ["esportivo"] },
@@ -54,10 +55,26 @@
 
   // ofertas: origem e destino são vagas de centros de entrega em cidades diferentes.
   // op.veiculo filtra pelo tipo do veículo atual; op.nota é a nota do motorista no app.
+  // Mantém os índices das vagas dos saves. Cada centro tem uma doca paralela.
+  function fretes(M,op){
+    const origem=M.vagas.find(v=>v.cidade.id===op.cidade)||M.vagas[0];
+    const cargas=[["cana-de-açúcar",1],["hortifruti",.6],["material de construção",1],["bebidas",.8],["sacas de café",.7]];
+    const destinos=M.cidades.filter(c=>c!==origem.cidade);
+    if(origem.cidade.id==="an") destinos.sort((a,b)=>Number(b.id==="co")-Number(a.id==="co"));
+    return destinos.map((c,i)=>{
+      const [produto,fator]=cargas[i%cargas.length],destino=M.vagas.find(v=>v.cidade===c);
+      const toneladas=Math.max(1,Math.round((op.capacidade||3)*fator));
+      const dist=M.distCid[origem.cidade.id][c.id];
+      return {tipo:"frete",nome:"Frete · "+(op.proprio?"autônomo":"motorista contratado"),icone:"🚛",origem,destino,
+        item:toneladas+" t de "+produto,toneladas,dist,fragil:produto==="bebidas"?1.6:.65,
+        prazo:Math.ceil(dist/13+180),pagamento:Math.round((390+dist/1000*(65+toneladas*9))*(op.proprio?1.45:1))};
+    });
+  }
   function gerarOfertas(M, quantas, rand, op) {
+    if(op?.veiculo==="carga")return fretes(M,op).slice(0,quantas);
     rand = rand || Math.random; op = op || {};
     const nota = op.nota === undefined ? 5 : op.nota;
-    const tipos = TIPOS.filter((t) => (!op.veiculo || t.veiculos.includes(op.veiculo)) && (!t.notaMin || nota >= t.notaMin));
+    const tipos = TIPOS.filter((t) => t.id!=="frete" && (!op.veiculo || t.veiculos.includes(op.veiculo)) && (!t.notaMin || nota >= t.notaMin));
     const ofertas = [];
     if (!tipos.length) return ofertas;
     for (let i = 0; i < quantas * 6 && ofertas.length < quantas; i++) {
