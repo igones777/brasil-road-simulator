@@ -1579,7 +1579,18 @@
     climaManual=climaManual===null?1:climaManual===1?0:null;
     avisar(climaManual===null?"Clima automático":climaManual?"Chuva":"Tempo seco","ok");
   };
+  let raspando=false;
   function impactoRua(c){
+    const contato=M.raspaLombada(c,baixo());
+    if(contato&&!raspando&&Math.abs(c.v)>.05){
+      const intensidade=Math.min(1,.38+Math.abs(c.v)/16);
+      Som.raspar(intensidade);
+      cena.sacudir(.55*intensidade);
+      c.v*=1-.06*intensidade;
+      avisar("Raspou o assoalho!","erro");
+      raspando=true;
+    }
+    if(!contato)raspando=false;
     const s=Fisica.ficha(c),dx=Math.cos(c.ang),dz=Math.sin(c.ang);
     let hit;
     for(const eixo of [-1,1])for(const lado of [-1,1]){

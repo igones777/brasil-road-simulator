@@ -877,12 +877,25 @@
         }
       }
     }
+    const lojaOleo=M.dismarlub;
+    const distanciaOleo=l=>Math.hypot(l.x-lojaOleo.x,l.z-lojaOleo.z);
+    const altaOleo=M.lombadas.filter(l=>l.via===lojaOleo.rua).sort((a,b)=>distanciaOleo(a)-distanciaOleo(b))[0];
+    altaOleo.escala=.21/.115;
+    M.lombadaAlta=altaOleo;
+    // Diferença entre a crista e a linha que liga os dois eixos.
+    M.raspaLombada=(c,baixo)=>{
+      if(!baixo||Fisica.ehMoto(c.modeloId)||Math.abs(c.x-altaOleo.x)>altaOleo.meia+2||Math.abs(c.z-altaOleo.z)>altaOleo.meia+2)return false;
+      const h=M.relevoLombada(c.x,c.z);
+      if(h<=.12)return false;
+      const e=Fisica.ficha(c).entreEixos/2,x=e*Math.cos(c.ang),z=e*Math.sin(c.ang);
+      return h-(M.relevoLombada(c.x+x,c.z+z)+M.relevoLombada(c.x-x,c.z-z))/2>.12;
+    };
     M.perfilLombada=d=>Math.abs(d)<1.85 ? .115*(1+Math.cos(PI*d/1.85))/2 : 0;
     M.relevoLombada=(x,z)=>{
       const lista=setores.get(chave(x,z));
       if(lista)for(const l of lista){
         const a=x-l.x,b=z-l.z,d=Math.abs(a*l.tx+b*l.tz);
-        if(d<1.85&&Math.abs(b*l.tx-a*l.tz)<=l.meia)return M.perfilLombada(d);
+        if(d<1.85&&Math.abs(b*l.tx-a*l.tz)<=l.meia)return M.perfilLombada(d)*(l.escala||1);
       }
       return 0;
     };

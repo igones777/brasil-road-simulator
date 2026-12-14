@@ -639,7 +639,7 @@
           const base=via.cortes ? .032 : via.u===via.a ? .068 : .053;
           const dy=(M.alturaMorro(x+tx,z+tz)-M.alturaMorro(x-tx,z-tz))/2;
           inst.setMatrixAt(i,new T.Matrix4().set(
-            tx,0,-tz*meia,x, dy,1,0,M.alturaMorro(x,z)+base, tz,0,tx*meia,z, 0,0,0,1));
+            tx,0,-tz*meia,x, dy,lista[i].escala||1,0,M.alturaMorro(x,z)+base, tz,0,tx*meia,z, 0,0,0,1));
         });
         inst.receiveShadow=true;mundo.add(inst);
       }
