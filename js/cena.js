@@ -1173,9 +1173,9 @@
     // ---------- árvores (instâncias) ----------
     const dummy = new T.Object3D();
     const tiposArvore = {
-      comum: { tronco: new T.CylinderGeometry(0.14, 0.24, 2.65, 7).translate(0, 1.325, 0), copa: fundir([new T.IcosahedronGeometry(1.45, 1).scale(1.12, 0.92, 1).translate(0, 3.15, 0), new T.IcosahedronGeometry(1.18, 1).scale(1, 1.08, 1).translate(-0.92, 3.75, 0.12), new T.IcosahedronGeometry(1.22, 1).scale(1.08, 0.96, 1).translate(0.88, 3.72, -0.18), new T.IcosahedronGeometry(1.05, 1).scale(1, 1.12, 1).translate(0.12, 4.35, 0.28), new T.IcosahedronGeometry(0.82, 1).scale(1.12, 0.92, 1).translate(-0.35, 3.45, -0.82)]), mt: "tronco", mc: "folhas" },
-      laranja: { tronco: new T.CylinderGeometry(0.1, 0.15, 0.9, 5).translate(0, 0.45, 0), copa: new T.IcosahedronGeometry(1.5, 0).scale(1, 0.85, 1).translate(0, 1.8, 0), mt: "tronco", mc: "laranjeira" },
-      eucalipto: { tronco: new T.CylinderGeometry(0.12, 0.2, 11, 5).translate(0, 5.5, 0), copa: new T.IcosahedronGeometry(1.6, 0).scale(1, 2.2, 1).translate(0, 11, 0), mt: "troncoClaro", mc: "eucalipto" },
+      comum: { tronco: new T.CylinderGeometry(0.14, 0.24, 2.65, 7).translate(0, 1.325, 0), copa: fundir([new T.SphereGeometry(1.45, 8, 6).scale(1.12, 0.92, 1).translate(0, 3.15, 0), new T.SphereGeometry(1.18, 8, 6).scale(1, 1.08, 1).translate(-0.92, 3.75, 0.12), new T.SphereGeometry(1.22, 8, 6).scale(1.08, 0.96, 1).translate(0.88, 3.72, -0.18), new T.SphereGeometry(1.05, 8, 6).scale(1, 1.12, 1).translate(0.12, 4.35, 0.28), new T.SphereGeometry(0.82, 8, 6).scale(1.12, 0.92, 1).translate(-0.35, 3.45, -0.82)]), mt: "tronco", mc: "folhas" },
+      laranja: { tronco: new T.CylinderGeometry(0.1, 0.15, 0.9, 5).translate(0, 0.45, 0), copa: new T.SphereGeometry(1.5, 8, 6).scale(1, 0.85, 1).translate(0, 1.8, 0), mt: "tronco", mc: "laranjeira" },
+      eucalipto: { tronco: new T.CylinderGeometry(0.12, 0.2, 11, 5).translate(0, 5.5, 0), copa: new T.SphereGeometry(1.6, 8, 6).scale(1, 2.2, 1).translate(0, 11, 0), mt: "troncoClaro", mc: "eucalipto" },
     };
     // Árvores de calçada no lado oposto à garagem.
     const passeios=[];
@@ -1185,14 +1185,45 @@
       if(!M.postes.some(p=>(x-p.x)**2+(z-p.z)**2<3))
         passeios.push({x,z,s:.77+i%4*.075});
     }
+    // Grade espacial: evita árvores sobre construções sem comparar milhares de pares.
+    const gradeObstaculos=new Map(),celulaArvore=12;
+    for(const o of M.circulos){
+      if(o.tipo==="arvore"||o.tipo==="rotatoria")continue;
+      const chave=Math.floor(o.x/celulaArvore)+":"+Math.floor(o.z/celulaArvore);
+      if(!gradeObstaculos.has(chave))gradeObstaculos.set(chave,[]);
+      gradeObstaculos.get(chave).push(o);
+    }
+    function bloqueiaArvore(x,z,raio){
+      const cx=Math.floor(x/celulaArvore),cz=Math.floor(z/celulaArvore);
+      for(let ix=cx-1;ix<=cx+1;ix++)for(let iz=cz-1;iz<=cz+1;iz++){
+        const perto=gradeObstaculos.get(ix+":"+iz)||[];
+        for(const o of perto)if(Math.hypot(o.x-x,o.z-z)<(o.r||.5)+raio)return true;
+      }
+      return false;
+    }
     for (const tipo in tiposArvore) {
-      const lista = M.arvores.filter((a) => a.tipo === tipo);
-      if(tipo==="comum")lista.push(...passeios);
+      const candidatas = M.arvores.filter((a) => a.tipo === tipo && Number.isFinite(a.x) && Number.isFinite(a.z));
+      if(tipo==="comum")candidatas.push(...passeios);
+      const lista=[],ocupadas=new Map(),minimo=tipo==="eucalipto"?5.5:tipo==="laranja"?5:4.2;
+      for(const a of candidatas){
+        const escala=a.s||1;
+        const via=M.localizarRua(a.x,a.z),rod=M.localizar(a.x,a.z,2);
+        if((via&&via.dist<via.e.hw+1.4)||(rod&&rod.dist<rod.e.hw+1.4))continue;
+        if(bloqueiaArvore(a.x,a.z,1.6*escala))continue;
+        const cx=Math.floor(a.x/celulaArvore),cz=Math.floor(a.z/celulaArvore);
+        let proxima=false;
+        for(let ix=cx-1;ix<=cx+1&&!proxima;ix++)for(let iz=cz-1;iz<=cz+1&&!proxima;iz++)
+          for(const b of ocupadas.get(ix+":"+iz)||[])if((b.x-a.x)**2+(b.z-a.z)**2<minimo*minimo){proxima=true;break;}
+        if(proxima)continue;
+        const chave=cx+":"+cz;
+        if(!ocupadas.has(chave))ocupadas.set(chave,[]);
+        ocupadas.get(chave).push(a);lista.push(a);
+      }
       if (!lista.length) continue;
       const t = tiposArvore[tipo];
       const tr = new T.InstancedMesh(t.tronco, mat(t.mt), lista.length), cp = new T.InstancedMesh(t.copa, mat(t.mc), lista.length);
       lista.forEach((a, i) => {
-        dummy.position.set(a.x, 0, a.z); dummy.rotation.set(0, (i * 1.7) % 6.28, 0); dummy.scale.setScalar(a.s); dummy.updateMatrix();
+        dummy.position.set(a.x, M.alturaMorro(a.x,a.z), a.z); dummy.rotation.set(0, (i * 1.7) % 6.28, 0); dummy.scale.setScalar(a.s); dummy.updateMatrix();
         tr.setMatrixAt(i, dummy.matrix); cp.setMatrixAt(i, dummy.matrix);
         cp.setColorAt(i,new T.Color().setRGB(.73+i%5*.065,.8+i%4*.065,.7+i%6*.05));
       });
@@ -1227,10 +1258,10 @@
         const folhas=new T.InstancedMesh(folhasGeo,new T.MeshStandardMaterial({color:0x287447,roughness:.92,side:T.DoubleSide}),locais.length*7);
         const d=new T.Object3D();
         locais.forEach((p,i)=>{
-          d.position.set(p.x,3.2,p.z);d.rotation.set(0,0,0);d.scale.set(1,1,1);d.updateMatrix();tronco.setMatrixAt(i,d.matrix);
+          d.position.set(p.x,M.alturaMorro(p.x,p.z)+3.2,p.z);d.rotation.set(0,0,0);d.scale.set(1,1,1);d.updateMatrix();tronco.setMatrixAt(i,d.matrix);
           for(let k=0;k<7;k++){
             const a=k*Math.PI*2/7+(i%3)*.2;
-            d.position.set(p.x+Math.cos(a)*.65,5.65-Math.sin(k*1.7)*.18,p.z+Math.sin(a)*.65);
+            d.position.set(p.x+Math.cos(a)*.65,M.alturaMorro(p.x,p.z)+5.65-Math.sin(k*1.7)*.18,p.z+Math.sin(a)*.65);
             d.rotation.set(Math.cos(a)*.18, -a, Math.sin(a)*1.12);
             d.scale.set(1,1,1);d.updateMatrix();folhas.setMatrixAt(i*7+k,d.matrix);
           }
@@ -1258,7 +1289,7 @@
         for(let x=-f.comp/2+5;x<f.comp/2-4 && n<limite;x+=passo){
           for(let z=-f.larg/2+5;z<f.larg/2-4 && n<limite;z+=passo){
             const k=++semente, jx=Math.sin(k*12.9898)*1.8, jz=Math.cos(k*7.233)*1.8;
-            d.position.set(f.x+x+jx,.02,f.z+z+jz);
+            d.position.set(f.x+x+jx,M.alturaMorro(f.x+x+jx,f.z+z+jz)+.02,f.z+z+jz);
             d.rotation.set(0,(k*2.399)%6.283,0);
             const h=.68+((Math.sin(k*4.17)+1)*.5)*.58;
             d.scale.set(.78+((Math.cos(k*2.31)+1)*.5)*.42,h,.78+((Math.sin(k*8.13)+1)*.5)*.42);
@@ -1285,7 +1316,8 @@
         for(let a=-f.comp/2+7;a<f.comp/2-5 && nm<maxMoitas;a+=19){
           for(const lado of [-1,1]){
             const k=nm+1, z=f.z+lado*(f.larg/2-5)+Math.sin(k*2.7)*1.6;
-            d.position.set(f.x+a+Math.cos(k*1.9)*1.5,.02,z);
+            const mx=f.x+a+Math.cos(k*1.9)*1.5;
+            d.position.set(mx,M.alturaMorro(mx,z)+.02,z);
             d.rotation.set(0,k*1.71,0);d.scale.set(.72+(k%4)*.12,.72+(k%3)*.1,.72+(k%5)*.08);d.updateMatrix();
             moitas.setMatrixAt(nm,d.matrix);moitas.setColorAt(nm,cor.setHSL(.27+(k%5)*.012,.34,.27+(k%4)*.025));nm++;
           }
@@ -1294,6 +1326,173 @@
       moitas.count=nm;moitas.castShadow=false;moitas.receiveShadow=true;mundo.add(moitas);
     }
 
+    // ---------- animais rurais com modelos orgânicos e movimento físico ----------
+    const animais=[];
+    {
+      const maxAnimais=q==="baixo"?3:q==="medio"?5:8;
+      const campos=M.campos.filter(f=>f.tipo==="pasto"&&f.comp>72&&f.larg>72);
+      const passo=Math.max(1,Math.floor(campos.length/maxAnimais));
+      const escolhidos=[];
+      for(let i=0;i<campos.length&&escolhidos.length<maxAnimais;i+=passo)escolhidos.push(campos[i]);
+      const esfera=new T.SphereGeometry(1,14,12);
+      const materiais={
+        branco:new T.MeshStandardMaterial({color:0xe9e4d8,roughness:.94}),
+        preto:new T.MeshStandardMaterial({color:0x242321,roughness:.96}),
+        marrom:new T.MeshStandardMaterial({color:0x80502f,roughness:.9}),
+        marromEscuro:new T.MeshStandardMaterial({color:0x38251c,roughness:.96}),
+        rosa:new T.MeshStandardMaterial({color:0xc98279,roughness:.88}),
+        casco:new T.MeshStandardMaterial({color:0x292725,roughness:.82}),
+        chifre:new T.MeshStandardMaterial({color:0xd8d0b9,roughness:.75}),
+        olho:new T.MeshStandardMaterial({color:0x171411,roughness:.35}),
+        brilho:new T.MeshBasicMaterial({color:0xffffff})
+      };
+      const geometriaPata=new T.CylinderGeometry(.105,.13,.46,10);
+      const geometriaCanela=new T.CylinderGeometry(.075,.095,.40,10);
+      const geometriaCasco=new T.CylinderGeometry(.13,.16,.13,10);
+      const geometriaOrelha=new T.SphereGeometry(1,10,8);
+      const geometriaChifre=new T.ConeGeometry(.075,.28,9);
+      function malhaAnimal(g,geo,material,x,y,z,sx,sy,sz,rz=0){
+        const copia=geo.clone();
+        const matriz=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(0,0,rz)),new T.Vector3(sx,sy,sz));
+        copia.applyMatrix4(matriz);
+        (g.userData.partes||(g.userData.partes=new Map()));
+        const partes=g.userData.partes;
+        if(!partes.has(material))partes.set(material,[]);
+        partes.get(material).push(copia);
+      }
+      function finalizarAnimal(g){
+        const partes=g.userData.partes;if(!partes)return;
+        for(const [material,geometrias] of partes){
+          const o=new T.Mesh(MD.fundir(geometrias),material);
+          o.castShadow=false;o.receiveShadow=false;g.add(o);
+        }
+        delete g.userData.partes;
+      }
+      function criarAnimal(tipo,seed){
+        const raiz=new T.Group(),corpo=new T.Group();raiz.add(corpo);mundo.add(raiz);
+        const vaca=tipo==="vaca",pelagem=vaca?materiais.branco:materiais.marrom;
+        malhaAnimal(corpo,esfera,pelagem,0,1.23,0,1.12,.64,.57);
+        if(vaca){
+          for(const [x,y,z,sx,sy] of [[-.55,.22,.49,.31,.27],[.12,.34,.48,.34,.22],[.62,-.12,.43,.24,.29],[-.35,-.28,-.49,.34,.22],[.48,.18,-.48,.29,.3]]){
+            malhaAnimal(corpo,esfera,materiais.preto,x,1.23+y,z,sx,sy,.075);
+          }
+        }else{
+          malhaAnimal(corpo,esfera,materiais.marromEscuro,.62,1.75,0,.12,.48,.19,-.42);
+        }
+        malhaAnimal(corpo,esfera,pelagem,.82,1.48,0,.39,.69,.34,-.43);
+        finalizarAnimal(corpo);
+        const cabeca=new T.Group();cabeca.position.set(1.13,1.73,0);corpo.add(cabeca);
+        malhaAnimal(cabeca,esfera,pelagem,0,0,0,vaca?.36:.29,vaca?.42:.47,vaca?.31:.25,-.12);
+        malhaAnimal(cabeca,esfera,vaca?materiais.rosa:materiais.marromEscuro,.22,-.22,0,.28,.19,.25);
+        if(vaca){
+          for(const lado of [-1,1]){
+            malhaAnimal(cabeca,geometriaOrelha,materiais.preto,-.08,.22,lado*.34,.28,.105,.16,-lado*.12);
+            malhaAnimal(cabeca,geometriaChifre,materiais.chifre,-.08,.39,lado*.19,1,1,1,-.22);
+          }
+        }else{
+          for(const lado of [-1,1])malhaAnimal(cabeca,geometriaOrelha,materiais.marromEscuro,-.03,.42,lado*.17,.11,.29,.10,-.16);
+          malhaAnimal(cabeca,esfera,materiais.marromEscuro,-.18,.26,0,.12,.36,.28,-.35);
+        }
+        for(const lado of [-1,1]){
+          malhaAnimal(cabeca,esfera,materiais.olho,.19,.09,lado*(vaca?.275:.225),.055,.065,.035);
+          malhaAnimal(cabeca,esfera,materiais.brilho,.205,.11,lado*(vaca?.302:.25),.018,.02,.012);
+          if(vaca)malhaAnimal(cabeca,esfera,materiais.preto,.34,-.21,lado*.13,.035,.025,.025);
+        }
+        finalizarAnimal(cabeca);
+        const pernas=[];
+        for(const x of [-.66,.68])for(const z of [-.34,.34]){
+          const perna=new T.Group();perna.position.set(x,.94,z);raiz.add(perna);
+          malhaAnimal(perna,geometriaPata,pelagem,0,-.23,0,1,1,1);
+          const joelho=new T.Group();joelho.position.y=-.46;perna.add(joelho);
+          malhaAnimal(joelho,geometriaCanela,pelagem,0,-.20,0,1,1,1);
+          malhaAnimal(joelho,geometriaCasco,materiais.casco,.015,-.46,0,1,1,1);
+          finalizarAnimal(perna);finalizarAnimal(joelho);
+          pernas.push({perna,joelho,fase:(x>0?Math.PI:0)+(z>0?Math.PI:0)});
+        }
+        const cauda=new T.Group();cauda.position.set(-1.03,1.42,0);corpo.add(cauda);
+        malhaAnimal(cauda,new T.CylinderGeometry(.035,.07,.48,8),vaca?materiais.preto:materiais.marromEscuro,0,-.22,0,1,1,1,-.18);
+        malhaAnimal(cauda,esfera,vaca?materiais.preto:materiais.marromEscuro,-.035,-.47,0,.10,.19,.10);
+        finalizarAnimal(cauda);
+        if(corpo.children[0]){corpo.children[0].castShadow=q!=="baixo";corpo.children[0].receiveShadow=true;}
+        if(cabeca.children[0]){cabeca.children[0].castShadow=q!=="baixo";cabeca.children[0].receiveShadow=true;}
+        return {raiz,corpo,cabeca,cauda,pernas,tipo,passo:seed*1.71,vel:0,alvoVel:.34,ang:seed*.91,
+          alvoAng:seed*.91,tempo:1.5+(seed%5)*.7,seed};
+      }
+      escolhidos.forEach((f,i)=>{
+        const seed=(i+1)*37+Math.floor(f.x*.13+f.z*.17);
+        const tipo=((Math.abs(seed)%5)===0)?"cavalo":"vaca";
+        const animal=criarAnimal(tipo,Math.abs(seed));
+        const px=f.x+((seed%3)-1)*Math.min(7,f.comp*.12);
+        const pz=f.z+(((seed>>2)%3)-1)*Math.min(7,f.larg*.12);
+        animal.x=px;animal.z=pz;animal.campo=f;
+        animal.meiaX=f.comp/2-12;animal.meiaZ=f.larg/2-12;
+        animal.obstaculos=M.arvores.filter(a=>a.x>f.x-f.comp/2-3&&a.x<f.x+f.comp/2+3&&a.z>f.z-f.larg/2-3&&a.z<f.z+f.larg/2+3);
+        animal.raiz.position.set(px,M.altura(px,pz),pz);animal.raiz.rotation.y=-animal.ang;
+        animais.push(animal);
+      });
+    }
+    function atualizarAnimais(dt,carro){
+      const passoDt=Math.min(.05,Math.max(0,dt||0));
+      if(!passoDt)return;
+      for(const a of animais){
+        const f=a.campo;
+        a.tempo-=passoDt;
+        if(a.tempo<=0){
+          const n=Math.sin(a.seed*12.31+a.passo*1.7);
+          a.alvoAng=a.ang+n*1.15;
+          a.alvoVel=.18+(.5+.5*Math.sin(a.seed*4.7+a.passo))*(a.tipo==="cavalo"?.42:.28);
+          a.tempo=2.8+(Math.sin(a.seed*2.3+a.passo*2)+1)*1.8;
+          a.passo+=1;
+        }
+        const lx=a.x-f.x,lz=a.z-f.z;
+        let desvioX=0,desvioZ=0;
+        const margemX=a.meiaX,margemZ=a.meiaZ;
+        if(lx>margemX-5)desvioX-=2+(lx-(margemX-5))*.8;
+        if(lx< -margemX+5)desvioX+=2+(-margemX+5-lx)*.8;
+        if(lz>margemZ-5)desvioZ-=2+(lz-(margemZ-5))*.8;
+        if(lz< -margemZ+5)desvioZ+=2+(-margemZ+5-lz)*.8;
+        for(const o of a.obstaculos){
+          const dx=a.x-o.x,dz=a.z-o.z,dist=Math.hypot(dx,dz);
+          if(dist<3.1&&dist>.01){const força=(3.1-dist)/dist;desvioX+=dx*força*2;desvioZ+=dz*força*2;}
+        }
+        for(const b of animais){
+          if(b===a)continue;
+          const dx=a.x-b.x,dz=a.z-b.z,dist=Math.hypot(dx,dz);
+          if(dist<3.4&&dist>.01){const força=(3.4-dist)/dist;desvioX+=dx*força*2.2;desvioZ+=dz*força*2.2;}
+        }
+        if(carro&&Math.hypot(a.x-carro.x,a.z-carro.z)<5.5){
+          const dx=a.x-carro.x,dz=a.z-carro.z,dist=Math.max(.1,Math.hypot(dx,dz));
+          desvioX+=dx/dist*4;desvioZ+=dz/dist*4;
+        }
+        if(Math.hypot(desvioX,desvioZ)>1){
+          a.alvoAng=Math.atan2(desvioZ,desvioX);
+          a.alvoVel=Math.min(a.alvoVel,.24);
+        }
+        const delta=Math.atan2(Math.sin(a.alvoAng-a.ang),Math.cos(a.alvoAng-a.ang));
+        a.ang+=delta*Math.min(1,passoDt*(a.tipo==="cavalo"?1.25:.9));
+        a.vel+=(a.alvoVel-a.vel)*Math.min(1,passoDt*.7);
+        const nx=a.x+Math.cos(a.ang)*a.vel*passoDt,nz=a.z+Math.sin(a.ang)*a.vel*passoDt;
+        const dentro=Math.abs(nx-f.x)<margemX&&Math.abs(nz-f.z)<margemZ;
+        if(dentro&&M.folgaEstrada(nx,nz)>3){a.x=nx;a.z=nz;}
+        else{a.alvoAng=Math.atan2(f.z-a.z,f.x-a.x);a.alvoVel=.12;}
+        const chao=M.altura(a.x,a.z);
+        const frente=Math.cos(a.ang),lado=Math.sin(a.ang);
+        const inclina=Math.atan((M.altura(a.x+frente*.8,a.z+lado*.8)-M.altura(a.x-frente*.8,a.z-lado*.8))/1.6);
+        a.raiz.position.set(a.x,chao,a.z);
+        a.raiz.rotation.set(0,-a.ang,0);
+        a.corpo.position.y=Math.abs(Math.sin(a.passo*2+a.vel*8))*.025;
+        a.corpo.rotation.z=inclina*.35;
+        a.cabeca.rotation.z=Math.sin(a.passo*1.3)*.035;
+        a.cauda.rotation.z=Math.sin(a.passo*2.1)*.22;
+        const andando=a.vel>.07,ritmo=andando?(a.tipo==="cavalo"?8.5:6.2):1.2;
+        for(const p of a.pernas){
+          const fase=a.passo*ritmo+p.fase,swing=andando?Math.sin(fase)*.38:Math.sin(a.passo+p.fase)*.025;
+          p.perna.rotation.z=swing;
+          p.joelho.rotation.z=andando?Math.max(0,-Math.sin(fase))*.48:0;
+        }
+        a.passo+=passoDt*(andando?1:0.35);
+      }
+    }
     // ---------- postes de luz ----------
     const postesGeo = [], lampadasGeo = [],cabos=[];
     let anterior;
@@ -2190,6 +2389,7 @@
       const tPisca = performance.now() / 1000;
       for (const g of giroflexParados) { const lig = Math.floor(tPisca * 3) % 2 === 0; g.mA.emissiveIntensity = lig ? 2.5 : 0.1; g.mB.emissiveIntensity = lig ? 0.1 : 2.5; }
       relogioCena += dt || 0;
+      atualizarAnimais(dt||0,c);
       const solo=M.altura(c.x,c.z);
       const direcao=c.ang||0;
       for(let b=0;b<2;b++){
