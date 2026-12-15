@@ -460,7 +460,7 @@
   ACABAMENTOS.ram3500=["vertical",0,"preto"]; // sem estribo lateral, como na versão de referência
   PERFIS.clio_2004.lr=.175;
   // RAM 3500 Crew Cab longa: rodagem simples, pneus 4x4 de uso misto e caçamba longa.
-  Object.assign(PERFIS.ram3500,{lr:.27,B:.43,dupla:false});
+  Object.assign(PERFIS.ram3500,{lr:.27,B:.43,dupla:true}); // Crew Cab com banco traseiro
   PERFIS.clio_2004.B=.255;
   PERFIS.clio_2004.nariz=.704;
   PERFIS.clio_2004.capo=.86;
@@ -824,8 +824,7 @@
     {
       const xMin=p.xVT+.10,xMax=p.xPB-.10;
       const limitar=(x)=>Math.max(xMin,Math.min(xMax,x));
-      const candidatos=p.cacamba
-        ? [limitar(xf-ra*.72),limitar(p.xVT+.055)]
+      const candidatos=modelo==="ram3500" ? [limitar(.58),limitar(-.38),limitar(1.08)] : p.cacamba ? [limitar(xf-ra*.72),limitar(p.xVT+.055)]
         : p.novo
           ? (p.doisLugares || modelo==="saveiro_extreme"
             ? [limitar(xr+ra*.72),limitar(xf-ra*.72)]
@@ -854,7 +853,7 @@
       const f=Fisica.CARROS[modelo],bm=f.marca==="BMW",grande=p.cacamba||f.forma==="suv";
       const x=L/2,y=p.nariz-.105,altura=p.nariz-B-.18;
       // Para-choques integrados à pele da carroceria, com cantos chanfrados.
-      for(const lado of [-1,1]){
+      if (modelo !== "ram3500") for (const lado of [-1,1]) {
         const lateral=lado*W/2;
         // Door seams are created once by the shared, profile-aware routine.
         // N?o desenhar uma faixa elevada atravessando as portas: os v?os ficam apenas nas juntas.
@@ -868,7 +867,20 @@
         listaPintura.push(faixa.rotateX(-PI/2).rotateY(lado<0?PI:0).translate(lado*x,B+.022,0));
         listaEscuro.push(caixaGeo(.13,.045,W*.83,lado*(x-.01),B+.023,0));
       }
-      listaEscuro.push(caixaGeo(.055,.122,W*.55,x+.042,B+.113,0));
+            if (modelo !== "ram3500") {
+        listaEscuro.push(caixaGeo(.055,.122,W*.55,x+.042,B+.113,0));
+      } else {
+        // Para-choques HD retos, largos e alinhados à carroceria.
+        listaEscuro.push(
+          caixaGeo(.19,.20,W+.12,L/2+.035,B+.13,0),
+          caixaGeo(.16,.09,W+.14,L/2+.045,B+.055,0),
+          caixaGeo(.16,.18,W+.10,-L/2-.025,B+.13,0)
+        );
+        listaCromo.push(
+          caixaGeo(.035,.075,W+.10,L/2+.14,B+.19,0),
+          caixaGeo(.035,.055,W+.08,-L/2-.11,B+.18,0)
+        );
+      }
       for(const l of [-1,1]){
         listaEscuro.push(caixaGeo(.05,.117,W*.133,x+.024,B+.123,l*W*.36));
         listaEscuro.push(caixaGeo(.058,.127,W*.235,x-.004,y,l*W*.34));
