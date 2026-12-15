@@ -790,18 +790,44 @@
       caixaGeo(p.eixo-2*ra, 0.08, W + 0.005, 0, B + 0.06, 0),                                         // saia lateral
     ];
     const listaPintura = [], listaCromo = [];
+    // Thin door seams, aligned to the side surface of each vehicle.
+    // Keep seams inside the usable body panel and clear of wheel arches.
+    {
+      const xMin=p.xVT+.10,xMax=p.xPB-.10;
+      const limitar=(x)=>Math.max(xMin,Math.min(xMax,x));
+      const candidatos=p.cacamba
+        ? [limitar(xf-ra*.72),limitar(p.xVT+.055)]
+        : p.novo
+          ? (p.doisLugares || modelo==="saveiro_extreme"
+            ? [limitar(xr+ra*.72),limitar(xf-ra*.72)]
+            : [limitar(xr+ra*.72),limitar(-.21),limitar(xf-ra*.72)])
+          : [limitar(xr+ra*.72),limitar(xf-ra*.72)];
+      const juntas=[...new Set(candidatos.map(x=>Math.round(x*1000)/1000))]
+        .filter((x,i,a)=>a.every((v,j)=>i===j||Math.abs(v-x)>.18));
+      for(const lado of [-1,1]){
+        for(const x of juntas){
+          const t=(p.xPB-x)/(p.xPB-p.xVT);
+          const topo=p.capo+(p.yVT-p.capo)*t;
+          let base=B+.105;
+          for(const centro of [xr,xf]){
+            const dx=x-centro;
+            if(Math.abs(dx)<ra+.035){
+              const topoArco=rc+Math.sqrt(Math.max(0,ra*ra-dx*dx));
+              base=Math.max(base,topoArco+.035);
+            }
+          }
+          const altura=Math.max(.12,topo-base);
+          listaEscuro.push(caixaGeo(.006,altura,.006,x,base+altura/2,lado*(W/2+.004)));
+        }
+      }
+    }
     if(p.novo){
       const f=Fisica.CARROS[modelo],bm=f.marca==="BMW",grande=p.cacamba||f.forma==="suv";
       const x=L/2,y=p.nariz-.105,altura=p.nariz-B-.18;
       // Para-choques integrados à pele da carroceria, com cantos chanfrados.
       for(const lado of [-1,1]){
         const lateral=lado*W/2;
-        // Vincos e contornos das portas entre os dois arcos.
-        const traseiro=xr+ra+.028,dianteiro=xf-ra-.028;
-        for(const x of [traseiro,dianteiro,...(p.doisLugares||modelo==="saveiro_extreme"?[]:[-.21])]){
-          listaEscuro.push(caixaGeo(.009,capoPorta(x)-B-.083,.009,x,(capoPorta(x)+B+.083)/2,lateral));
-        }
-        function capoPorta(x){return p.capo+(p.yVT-p.capo)*(p.xPB-x)/(p.xPB-p.xVT);}
+        // Door seams are created once by the shared, profile-aware routine.
         // N?o desenhar uma faixa elevada atravessando as portas: os v?os ficam apenas nas juntas.
         const ponta=new T.Shape();
         ponta.moveTo(-.15,-W*.49);ponta.lineTo(-.055,-W*.49);
