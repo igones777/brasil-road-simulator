@@ -1698,7 +1698,7 @@
     // Mantem o porte original e alarga somente as pecas da moto no eixo lateral; piloto sem deformacao.
     if (modelo === "r1300gs") {
       for (const parte of grupo.children) {
-        if (parte !== piloto) parte.scale.z = 1.22;
+        if (parte !== piloto) parte.scale.z = 1.50;
       }
     }
     const perfil = Object.assign({ moto: true }, p);
