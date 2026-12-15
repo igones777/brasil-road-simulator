@@ -93,7 +93,7 @@
     muscle:    { tom: 0.6,  aspereza: 0.7,  ronco: 1,    brilho: 0.95 },               // V8 borbulhando
     picapeus:  { tom: 0.6,  aspereza: 0.6,  ronco: 0.85, brilho: 0.8 },
     // RAM 3500 Cummins: grave diesel encorpado, batida de seis cilindros e turbo assobiando.
-    ram3500:   { tom: 0.48, aspereza: 0.96, ronco: 1.0, brilho: 0.68, turbo: 1.8, cil: 0.48 },
+    ram3500:   { tom: 0.48, aspereza: 1.0, ronco: 1.0, brilho: 0.72, turbo: 5.2, cil: 0.48 },
     super:     { tom: 1.15, aspereza: 0.55, ronco: 0.3,  brilho: 1.6 },                // V10 gritando
     moto:      { tom: 1.25, aspereza: 0.6,  ronco: 0.4,  brilho: 1.1, cil: 0.5 },
     trail:     { tom: 1.1,  aspereza: 0.75, ronco: 0.6,  brilho: 1.0, cil: 0.5 },
@@ -136,11 +136,11 @@
     const motorVizinho=amb.ronco||0;
     // Assinatura exclusiva da RAM: pulsos graves de diesel e batida mecânica sob carga.
     if(ligado && amb.modelo==="ram3500" && t>proximoPulsoDiesel){
-      proximoPulsoDiesel=t+Math.max(.105,.205-giro*.012);
-      const cargaDiesel=.045+(acel*.055);
-      tom(48+giro*11,.135,cargaDiesel,"triangle",0);
-      tom(86+giro*17,.075,cargaDiesel*.42,"sawtooth",.018);
-      if(acel>.35)estalo(.025+acel*.025,1050+giro*90,.045);
+      proximoPulsoDiesel=t+Math.max(.145,.235-giro*.014);
+      const cargaDiesel=.12+(acel*.12);
+      tom(43+giro*9,.17,cargaDiesel,"triangle",0);
+      tom(91+giro*16,.105,cargaDiesel*.58,"sawtooth",.022);
+      if(acel>.18)estalo(.055+acel*.045,1250+giro*115,.09);
     }
     if(!amb.pausado&&(corte||motorVizinho)&&t>proximoCorte){
       const nivel=corte?1.8:motorVizinho*.93;
@@ -159,8 +159,8 @@
     gMotor.gain.setTargetAtTime(vol, t, corte ? .009:.08);
     ronco.frequency.setTargetAtTime(giro * 4 * (voz.cil || 1), t, 0.05);
     gRonco.gain.setTargetAtTime(vol * voz.ronco * 0.6, t, 0.1);
-    turbo.frequency.setTargetAtTime(1800 + giro * 450, t, 0.1);
-    gTurbo.gain.setTargetAtTime(ligado && voz.turbo ? voz.turbo * acel * Math.min(1, giro / 5) * 0.012 * abafado * longe : 0, t, acel > 0.1 ? 0.25 : 0.06);
+    turbo.frequency.setTargetAtTime(amb.modelo==="ram3500" ? 1450+giro*760 : 1800+giro*450, t, 0.1);
+    gTurbo.gain.setTargetAtTime(ligado && voz.turbo ? voz.turbo * acel * Math.min(1, giro / 5) * (amb.modelo==="ram3500"?.038:.012) * abafado * longe : 0, t, acel > 0.1 ? 0.25 : 0.06);
     const kmhF = Math.abs(c.v) * 3.6;
     gFreio.gain.setTargetAtTime(!amb.pausado && c.freando && kmhF > 3 && kmhF < 25 ? 0.006 : 0, t, 0.08);
     // ambiente: de dia um "farfalhar" leve com passarinhos; à noite, grilos
