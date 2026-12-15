@@ -668,7 +668,7 @@
     // O auxílio urbano desaparece gradualmente até 72 km/h.
     const urbano = Math.max(0, Math.min(1, (20 - av) / 9));
     const moto = S.tipo === "moto";
-    const maxDir = S.direcaoMax * (1 + urbano * (moto ? 0.29 : 0.34)) / (1 + Math.pow(av / 14, 2) * 0.9);
+    const maxDir = S.direcaoMax * (1 + urbano * (moto ? 0.29 : 0.34)) / (1 + Math.pow(av / 24, 2) * 0.45);
     const taxa = MOTOR.volanteVel * (1 + 1.4 * urbano) / (1 + av / 12);
     if (moto) {
       // L puxa a frente, soltar deixa a gravidade baixar. O freio interrompe a manobra.
@@ -704,6 +704,7 @@
       }
     }
     c.direcao = Math.max(-maxDir, Math.min(maxDir, c.direcao));
+    c.limiteDirecao = maxDir; // limite instantâneo para sincronizar o volante da cabine com as rodas
 
     // --- motor e câmbio ---
     const rel = R[c.marcha];

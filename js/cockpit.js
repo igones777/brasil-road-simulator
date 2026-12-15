@@ -597,7 +597,8 @@
     }    // Atualiza peças móveis. est = {pisca, hora, limite, dt}
     function atualizar(c, est) {
       const S = Fisica.ficha(c);
-      giro.rotation.z = (c.direcao / S.direcaoMax) * Fisica.MOTOR.giroVolanteMax;
+      const proporcaoDirecao = Math.max(-1,Math.min(1,(c.direcao || 0) / (c.limiteDirecao || S.direcaoMax)));
+      giro.rotation.z = proporcaoDirecao * 4.5; // cerca de 258 graus entre batentes, acompanhando o ângulo real das rodas
       atualizarMaos();
       animarTrocaMarcha(c, est.dt);
       const Hm = S.marchas > 5 ? H6 : H;
