@@ -693,19 +693,20 @@
       }
     }
   }
+  const AROS_20 = [["Five spoke fino",5,2.8,"#dce2e9",false],["Five spoke grosso",5,7.2,"#e5e8ed",false],["Multi-raios 10",10,2.2,"#d9dfe7",false],["Multi-raios 20",20,1.45,"#cbd2dc",false],["Y spoke",5,5,"#e2e5e9",true],["Duplo Y",10,3.4,"#d8dce2",true],["Mesh fino",24,1.25,"#c4cbd4",false],["Mesh grosso",12,3.5,"#e5e8ed",false],["Concave esportiva",6,5.8,"#dce2e9",true],["Turbina",9,4.2,"#cbd1d9",true],["Preta fosca",6,5,"#30343b",false],["Preta diamantada",10,3.2,"#555c66",true],["Grafite",7,4.5,"#666e79",false],["Bronze",6,5.2,"#9a7048",false],["Dourada",8,3.8,"#c49a45",false],["Cromada",5,5.6,"#f0f2f5",false],["Rally",6,5.8,"#bfc6cf",false],["Off-road",8,5.2,"#aeb5bd",false],["Disco fechado",8,7,"#c6ccd4",false],["Split spoke fino",12,2,"#e4e7eb",true]];
   const arosPorTipo=new Map();
-  function aroModelo(id,p){
-    const n=estiloVisual(id)[3],duplo=p.novo&&!p.cacamba,retro=p.cromadoParachoque||p.fuscaParalama;
+  function aroModelo(id,p,modeloAro=0){
+    const estilo=AROS_20[Math.max(0,Math.min(19,Number(modeloAro)||0))],n=estilo[1],duplo=p.novo&&!p.cacamba,retro=p.cromadoParachoque||p.fuscaParalama;
     const raio=p.carga||p.cacamba?36:duplo?49:retro?35:41;
     // Cada modelo recebe desenho de roda próprio, sem compartilhar uma roda genérica.
-    const chave=id+"/"+n+"/"+raio;
+    const chave=id+"/"+n+"/"+raio+"/"+modeloAro;
     if(arosPorTipo.has(chave))return arosPorTipo.get(chave);
     const map=texturaCanvas(256,256,g=>{
       g.scale(2,2);g.translate(64,64);
       const circulo=(r,c)=>{g.fillStyle=c;g.beginPath();g.arc(0,0,r,0,2*PI);g.fill()};
       circulo(94,"#111319");circulo(61,"#202228");circulo(58,"#15171b");
       const brilho=g.createLinearGradient(-26,-48,27,48);
-      ["#767e8b","#fdfefe","#848b96","#d6dce5"].forEach((c,i)=>brilho.addColorStop(i/3,c));
+      ["#555d68",estilo[3],"#848b96","#f1f3f6"].forEach((c,i)=>brilho.addColorStop(i/3,c));
       // Disco de freio ventilado, furações e aro usinado.
       circulo(raio+5,"#080a0d");circulo(raio,brilho);circulo(raio-2,"#151922");
       circulo(raio*.78,"#777f89");circulo(raio*.73,"#252a31");
@@ -716,9 +717,9 @@
       if(duplo){g.fillStyle="#b5282c";g.fillRect(-raio*.73,-11,10,22)}
       for(let i=0;i<n;i++){
         g.save();g.rotate(2*PI*i/n);
-        const largura=duplo?3.8:5.2;
+        const largura=duplo?estilo[2]*.76:estilo[2];
         const grad=g.createLinearGradient(-largura,10,largura,raio-2);
-        grad.addColorStop(0,"#555d68");grad.addColorStop(.42,"#f2f4f7");grad.addColorStop(1,"#777f89");
+        grad.addColorStop(0,"#555d68");grad.addColorStop(.42,estilo[3]);grad.addColorStop(1,"#777f89");
         g.fillStyle=grad;g.beginPath();g.moveTo(-largura,8);g.lineTo(-2,raio-2);
         g.lineTo(4,raio-2);g.lineTo(largura+2,8);g.closePath();g.fill();
         g.strokeStyle="rgba(20,24,30,.8)";g.lineWidth=1;g.stroke();
@@ -1415,7 +1416,7 @@
       giro = { mA, mB };
     }
     const rodas = [], pivos = [];
-    const aro=aroModelo(modelo,p),matsRoda=[mat("pneu"),aro,aro];
+    const aro=aroModelo(modelo,p,op.aro),matsRoda=[mat("pneu"),aro,aro];
     const eixos = G.rodas ? G.rodas.map((r) => r[0]) : [p.eixo / 2, -p.eixo / 2];
     eixos.forEach((x, i) => {
       for (const lado of G.moto ? [0] : [1, -1]) {
@@ -1847,7 +1848,7 @@
   }
 
   global.Modelos = {
-    T, texturaCanvas, ruido, fundir, colorir, uvMundo, caixaGeo, barraGeo, tex, texFachada, texTexto, mat, matPintura, definirReflexo, luzReflexo,
+    T, AROS_20, texturaCanvas, ruido, fundir, colorir, uvMundo, caixaGeo, barraGeo, tex, texFachada, texTexto, mat, matPintura, definirReflexo, luzReflexo,
     PERFIS, PERFIS_EXTRA, PERFIS_MOTO, geometriasCarro, criarVeiculo, criarMoto, criarPessoa, criarBicicleta, barra3,
   };
 })(window);

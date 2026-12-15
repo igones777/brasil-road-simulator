@@ -271,8 +271,8 @@
     for(const b of M.caixas)if(b.tipo==="carro")b.retirado=false;
     montarCarro();
     if (!cena) {
-      cena = Cena.criar($("palco"), M, { graficos: cfg.op.graficos, cor: corDoVeiculo(carro.modeloId), capturavel: modoTeste, modelo: carro.modeloId });
-    } else cena.trocarVeiculo(carro.modeloId, corDoVeiculo(carro.modeloId));
+      cena = Cena.criar($("palco"), M, { graficos: cfg.op.graficos, cor: corDoVeiculo(carro.modeloId), capturavel: modoTeste, modelo: carro.modeloId, aro: acabamento().aro ?? 0 });
+    } else cena.trocarVeiculo(carro.modeloId, corDoVeiculo(carro.modeloId), acabamento());
     guia=null;
     Interiores.atualizar(portas,J,cena.scene);
     busca = Perseguicao.criar((a,b)=>{
@@ -551,6 +551,13 @@
     if (fn) fn(b.dataset.x);
   });
   const ACOES_PAINEL = {};
+  $("painelCorpo").addEventListener("change", e=>{
+    if(e.target.id!=="modeloAroCustom")return;
+    const id=carro.modeloId,op=J.vida.custom[id]??={};
+    op.aro=Math.max(0,Math.min(19,Number(e.target.value)||0));
+    salvarJogo(true);cena.trocarVeiculo(id,corDoVeiculo(id),op);
+    avisar("Modelo de roda "+(op.aro+1)+"/20 instalado.","ok");
+  });
   $("painelCorpo").addEventListener("input", e=>{
     if(e.target.id!=="alturaSuspensao")return;
     const v=Math.max(-8,Math.min(14,Number(e.target.value)))/100;
@@ -702,7 +709,7 @@
     J.garagem[id] = Object.assign(J.garagem[id] || { combustivel: Fisica.CARROS[id].tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false }, { cor });
     const trocou = id !== carro.modeloId;
     if (trocou) { if(!trocarVeiculo(id, cor)) return; }
-    else cena.trocarVeiculo(id, cor);
+    else cena.trocarVeiculo(id, cor, acabamento());
     fecharGaragem(null);
     if (!Fisica.ehMoto(id)) { cena.abrirPorta(0.9); Som.porta(true); }
     if (!trocou) avisar("🚗 " + Fisica.CARROS[id].nome + " pronto na pista!", "ok");
@@ -741,7 +748,7 @@
     abastecendo = null;
     montarCarro();
     olhar.yaw = olhar.pitch = 0;
-    cena.trocarVeiculo(id, cor);
+    cena.trocarVeiculo(id, cor, acabamento());
     avisar((S.tipo === "moto" ? "🏍️ " : S.tipo === "esportivo" ? "🏎️ " : "🚗 ") + S.nome + " pronto! " + T("{ignicao} liga o motor"), "ok");
     Som.clique();
     salvarJogo(true);
@@ -1626,13 +1633,14 @@
     const pecas=Object.entries(Vida.catalogo).map(([k,[nome,valor,efeito]])=>
       '<div class="item"><div class="txt"><b>'+nome+'</b><br><small>'+efeito+'</small></div>'+
       (J.vida.pecas[id]?.[k]?"✓ Instalado":botao(k,reais(valor)))+'</div>').join("");
+    const opcoesRodas=Modelos.AROS_20.map((a,i)=>"<option value=\""+i+"\""+(Number(op.aro||0)===i?" selected":"")+">"+(i+1)+". "+a[0]+"</option>").join("");
     abrirPainel(loja.nome,'<div class="customLoja"><b>'+Fisica.ficha(carro).nome+'</b> · '+reais(J.dinheiro)+
       '<p>Cores e acessórios básicos grátis · As alterações ficam salvas neste veículo.</p><div class="customCores">'+
       '<label>Pintura '+cores("corCustom",cor)+'</label><label>Faróis '+cores("farolCustom",op.farol||"#fff4e0")+'</label>'+
       '<label>LED '+cores("ledCustom",op.led||"#16e8b2")+'</label></div>'+
       botao("cores","Aplicar cores")+'<div class="item"><div class="txt"><b>Altura da suspensão</b><br><small id="alturaSuspensaoTxt">'+(altura()<-.005?"Elevada ":altura()>.005?"Rebaixada ":"Original ")+Math.abs(Math.round(altura()*100))+' cm</small></div><input id="alturaSuspensao" type="range" min="-8" max="14" step="1" value="'+Math.round(altura()*100)+'" aria-label="Altura da suspensão"></div>'+
       botao("neon",op.neon?"Remover neon":"Instalar neon")+botao("som",op.som?"Remover caixas":(id==="picapeus"||id==="saveiro_summer_1997"||Fisica.CARROS[id].forma==="picape")?"Paredão na caçamba":"Instalar caixas de som")+
-      botao("rodas",op.rodas?"Aros originais":"Aros com LED")+
+      '<div class="item"><div class="txt"><b>20 modelos de rodas</b><br><small>Do raio fino ao grosso, mesh, esportivas, pretas, bronze e off-road</small></div><select id="modeloAroCustom">'+opcoesRodas+'</select></div>'+
       '<p>Com as caixas instaladas, abra Som do carro e escolha uma música. O grave acompanha a batida.</p>'+
       '<h3>Escapamentos esportivos</h3><div class="escapes">'+catalogoEscape(op)+'</div><h3>Desempenho</h3>'+pecas+'</div>');
   }
@@ -1651,7 +1659,7 @@
       const cor=$("corCustom").value;
       (J.garagem[id]??={}).cor=cor;
       op.farol=$("farolCustom").value;op.led=$("ledCustom").value;
-      cena.trocarVeiculo(id,cor);
+      cena.trocarVeiculo(id,cor,acabamento());
     }else if(k==="suspensao")J.vida.rebaixados[id]=baixo()?0:.095;
     else if(["neon","som","rodas"].includes(k))op[k]=!op[k];
     else if(Object.hasOwn(Vida.catalogo,k)){

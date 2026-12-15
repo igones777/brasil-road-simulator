@@ -1940,7 +1940,7 @@
     const aspecto = container.clientWidth / container.clientHeight;
     const nova = (fov) => { const c = new T.PerspectiveCamera(fov, aspecto, 0.05, VISTA * 1.3); c.rotation.order = "YXZ"; return c; };
     const camInterna = nova(70), camCapo = nova(68), camPara = nova(72);
-    function trocarVeiculo(modelo, cor) {
+    function trocarVeiculo(modelo, cor, custom) {
       if (jogador) {
         descartarKit(jogador);
         scene.remove(jogador.grupo);
@@ -1948,7 +1948,7 @@
         Object.values(jogador.mats).forEach((m) => m.dispose());   // materiais de luz só deste veículo
         // (as geometrias da lataria são compartilhadas com os carros do trânsito: não descartar)
       }
-      jogador = MD.criarVeiculo(carroceria(modelo), cor || op.cor || "#c0392b", { jogador: true, proprios: true });
+      jogador = MD.criarVeiculo(carroceria(modelo), cor || op.cor || "#c0392b", { jogador: true, proprios: true, aro: custom?.aro ?? 0 });
       scene.add(jogador.grupo);
       cockpit = jogador.moto ? Cockpit.criarMoto(jogador, q) : Cockpit.criar(jogador, q);
       const p = jogador.perfil;
@@ -1964,7 +1964,7 @@
       inclinacao = 0;
       return jogador;
     }
-    trocarVeiculo(op.modelo || "hatch", op.cor);
+    trocarVeiculo(op.modelo || "hatch", op.cor, { aro: op.aro ?? 0 });
     const camFora = nova(60), camLonge = nova(55), camAerea = nova(55), camCinema = nova(45);
     const CAMERAS = [
       { id: "interna", nome: "Interna (motorista)", cam: camInterna },
