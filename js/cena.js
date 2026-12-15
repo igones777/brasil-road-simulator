@@ -1978,6 +1978,19 @@
         p.position.y=p.userData.alturaOriginal+queda;
       }
     }
+    function suspensaoIndependente(o,c){
+      if(!o || o.moto || !Array.isArray(c.suspensaoRodas))return;
+      const rodasTrator=o.engate?Math.min(6,o.rodas.length):o.rodas.length;
+      const eixos=Math.max(1,Math.ceil(rodasTrator/2));
+      for(let i=0;i<rodasTrator;i++){
+        const p=o.rodas[i].parent;if(!p)continue;
+        const lado=i%2, eixo=Math.floor(i/2), t=eixos>1?eixo/(eixos-1):0;
+        const dianteira=c.suspensaoRodas[lado]||0,traseira=c.suspensaoRodas[2+lado]||0;
+        const deslocamento=dianteira+(traseira-dianteira)*t;
+        const original=p.userData.alturaOriginal??p.position.y;
+        p.position.y=original+(o.queda||0)+deslocamento;
+      }
+    }
     function sincronizar(lista, prefixo) {
       const vistos = new Set();
       for (const m of lista) {
@@ -2108,6 +2121,37 @@
     }
     const normAng = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
     let relogioCena = 0;
+    const fumacasDrift=[];
+    let proximaFumaca=0;
+    const geoFumaca=new T.SphereGeometry(.17,7,5);
+    for(let i=0;i<8;i++){
+      const mesh=new T.Mesh(geoFumaca,new T.MeshBasicMaterial({color:0xb9bdc2,transparent:true,opacity:0,depthWrite:false}));
+      mesh.visible=false;scene.add(mesh);fumacasDrift.push({mesh,vida:0,vx:0,vy:0,vz:0});
+    }
+    function atualizarFumacaDrift(c,dt,S){
+      if(c.derrapando && (c.deriva||0)>.075 && Math.abs(c.v)>7 && relogioCena>=proximaFumaca){
+        const fx=Math.cos(c.ang),fz=Math.sin(c.ang),ladoX=-Math.sin(c.ang),ladoZ=Math.cos(c.ang);
+        for(const lado of [-1,1]){
+          const p=fumacasDrift.find(q=>q.vida<=0);if(!p)break;
+          const x=c.x-fx*S.entreEixos*.42+ladoX*lado*S.larg*.34;
+          const z=c.z-fz*S.entreEixos*.42+ladoZ*lado*S.larg*.34;
+          p.mesh.position.set(x,M.altura(x,z)+M.relevoLombada(x,z)+.09,z);
+          p.mesh.scale.setScalar(.65);p.vida=1;
+          p.vx=-fx*.22+(Math.random()-.5)*.45;
+          p.vz=-fz*.22+(Math.random()-.5)*.45;p.vy=.42+Math.random()*.22;
+          p.mesh.visible=true;
+        }
+        proximaFumaca=relogioCena+.105;
+      }
+      for(const p of fumacasDrift){
+        if(p.vida<=0)continue;
+        p.vida=Math.max(0,p.vida-dt*1.35);
+        p.mesh.position.x+=p.vx*dt;p.mesh.position.y+=p.vy*dt;p.mesh.position.z+=p.vz*dt;
+        p.mesh.scale.setScalar(.65+(1-p.vida)*1.9);
+        p.mesh.material.opacity=p.vida*.24;
+        if(p.vida<=0)p.mesh.visible=false;
+      }
+    }
 
     // porta do motorista: abre ao entrar/sair e fecha sozinha depois
     let portaAte = -1;
@@ -2389,6 +2433,7 @@
       const tPisca = performance.now() / 1000;
       for (const g of giroflexParados) { const lig = Math.floor(tPisca * 3) % 2 === 0; g.mA.emissiveIntensity = lig ? 2.5 : 0.1; g.mB.emissiveIntensity = lig ? 0.1 : 2.5; }
       relogioCena += dt || 0;
+      atualizarFumacaDrift(c,dt||0,S);
       atualizarAnimais(dt||0,c);
       const solo=M.altura(c.x,c.z);
       const direcao=c.ang||0;
@@ -2409,6 +2454,7 @@
       // carro do jogador
       jogador.grupo.position.set(c.x, 0, c.z);
       suspensao(jogador,estado.altura??estado.baixo);visual(jogador,estado.custom,estado.pulso,c.cortando&&c.rpm>S.corte*.87);
+      suspensaoIndependente(jogador,c);
       jogador.grupo.rotation.order = "YZX";          // vira (y), depois arfagem (z) e rolagem (x) no próprio eixo do carro
       jogador.grupo.rotation.y = -c.ang;
       if(jogador.engate) jogador.engate.rotation.y=-c.dobra;

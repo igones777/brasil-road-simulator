@@ -190,7 +190,7 @@
   }
   function montarCarro() {
     const s = J.carro;
-    carro = Fisica.criarCarro({ modelo: s.modelo || "hatch", x: s.x, z: s.z, ang: s.ang, dobra:s.dobra, marcha: s.marcha, combustivel: s.combustivel, odometro: s.odometro, dano: s.dano, danoMotor: s.danoMotor, freioMao: s.freioMao, automatico: cfg.op.automatico, assistencia: cfg.op.assistencia });
+    carro = Fisica.criarCarro({ modelo: s.modelo || "hatch", x: s.x, z: s.z, ang: s.ang, dobra:s.dobra, marcha: s.marcha, combustivel: s.combustivel, odometro: s.odometro, dano: s.dano, danoMotor: s.danoMotor, freioMao: s.freioMao, automatico: cfg.op.automatico, assistencia: cfg.op.assistencia, tracaoAtual:s.tracaoAtual });
     carro.contaminado = !!s.contaminado;
     carro.etanol = s.etanol || 0;
     if (s.motorLigado && !carro.contaminado && carro.combustivel > 0) { carro.motorLigado = true; carro.rpm = 850; }
@@ -203,7 +203,7 @@
       return J;
     }
     const c = carro;
-    J.carro = { modelo: c.modeloId, x: c.x, z: c.z, ang: c.ang, dobra:c.dobra, marcha: c.marcha, combustivel: c.combustivel, odometro: c.odometro, dano: c.dano, danoMotor: c.danoMotor, freioMao: c.freioMao, motorLigado: c.motorLigado, etanol: c.etanol || 0, contaminado: c.contaminado, luzes: { farol: c.luzes.farol, alto: c.luzes.alto, limpador: c.luzes.limpador } };
+    J.carro = { modelo: c.modeloId, x: c.x, z: c.z, ang: c.ang, dobra:c.dobra, marcha: c.marcha, combustivel: c.combustivel, odometro: c.odometro, dano: c.dano, danoMotor: c.danoMotor, freioMao: c.freioMao, tracaoAtual:c.tracaoAtual, motorLigado: c.motorLigado, etanol: c.etanol || 0, contaminado: c.contaminado, luzes: { farol: c.luzes.farol, alto: c.luzes.alto, limpador: c.luzes.limpador } };
     J.destinoSalvo = salvarDestino(destino);
     return J;
   }
@@ -771,7 +771,7 @@
   function htmlControles() {
     const grupo = (ctx, tit) => '<h3 class="cfgGrupo">' + tit + '</h3><div class="grade2">' + Config.ACOES.filter((a) => a.ctx === ctx).map((a) => "<span><kbd>" + K(a.id) + "</kbd></span><span>" + a.nome + "</span>").join("") + "</div>";
     return "<p><kbd>Tab</kbd> Celular e banco</p>"+grupo("carro", "🚗 Dirigindo") + grupo("pe", "🚶 A pé") + grupo("geral", "🔁 Nos dois") + '<div class="grade2">' +
-      "<span>🖱️</span><span>Olhar em volta (clique na tela para travar o mouse; duplo clique centraliza)</span><span><kbd>1</kbd>–<kbd>7</kbd></span><span>Escolher câmera direto</span>" +
+      "<span>🖱️</span><span>Olhar em volta (clique na tela para travar o mouse; duplo clique centraliza)</span><span><kbd>1</kbd>–<kbd>7</kbd></span><span>Escolher câmera direto</span><span><kbd>V</kbd></span><span>Alternar tração: dianteira, traseira e 4x4 (carros compatíveis)</span>" +
       "<span>🎮</span><span>Controle: RT acelera, LT freia, analógico esquerdo vira, LB embreagem, A sobe, X reduz, B ré, Y câmera, RB freio de mão, Start pausa</span></div>" +
       '<p class="sub" style="margin-top:10px">Câmbio manual: segure a embreagem, aperte sobe/reduz, solte a embreagem. Soltar em marcha alta parado faz o motor morrer; reduzir rápido demais passa do giro e estraga o motor.</p>';
   }
@@ -1309,6 +1309,7 @@
       case "subir": resultado(Fisica.subirMarcha(c)); break;
       case "reduzir": resultado(Fisica.reduzirMarcha(c)); break;
       case "re": resultado(Fisica.engatarRe(c)); break;
+      case "tracao": { const r=Fisica.alternarTracao(c); if(r.ok)Som.clique(); avisar(r.msg,r.ok?"ok":"erro","tracao",250); break; }
       case "freioMao": { const r = Fisica.alternarFreioMao(c); Som.clique(); avisar(r.msg, c.freioMao ? "erro" : "ok", "fm", 200); break; }
       case "ignicao": { const r = Fisica.ignicao(c); if (r.ok) Som.clique(); else Som.erro(); avisar(T(r.msg), r.ok ? "ok" : "erro", "ign", 300); break; }
       case "setaEsq": lz.seta = lz.seta === -1 ? 0 : -1; setaVirou = false; break;
@@ -1387,6 +1388,7 @@
       return;
     }
     if (!rodando) return;
+    if (!ape && e.code === "KeyV" && !e.repeat) { acao("tracao"); return; }
     if (!ape && e.code === "KeyL" && Fisica.ehMoto(carro.modeloId)) {
       if (!e.repeat) {
         if (e.shiftKey) acao("farol");
@@ -1866,6 +1868,7 @@
     $("hDanoBar").style.background = c.dano > 60 ? "#ff3b3b" : c.dano > 25 ? "#ffb02b" : "#2ecc71";
     if(ape?.carona) $("hVel").textContent=Math.round(Math.abs(ape.carona.v)*3.6);
     $("hCam").textContent = ape?.carona ? "Carona · "+ape.carona.nome : ape ? "🚶 A pé · " + CAMS_PE[ape.cam] + " — " + K("camera") + " troca · " + K("sair") + " entra" : "🎥 " + cena.CAMERAS[modoCam].nome + " — " + K("camera") + " troca";
+    if(!ape) $("hCam").textContent += " · Tração: "+((c.tracaoAtual||S.tracao)==="integral"?"4x4":(c.tracaoAtual||S.tracao)==="traseira"?"4x2 traseira":"4x2 dianteira")+" · V altera";
     const patrulha = busca.viatura, alvo = ape || c;
     $("procurado").hidden = !patrulha;
     if (patrulha) {
@@ -2015,8 +2018,14 @@
         else if (pad) { ent.acelerar = Math.max(ent.acelerar, pad.acelerar); ent.frear = Math.max(ent.frear, pad.frear); ent.embreagem = ent.embreagem || pad.embreagem; if (pad.analogico) { ent.volante = pad.volante; ent.analogico = true; } }
         c.caido = c.caidoAte > relogio;            // moto no chão: só levanta depois de uns segundos
         if (c.caido) { c.v = 0; c.motorLigado = false; }
+        const Srodas=Fisica.ficha(c), frente=Srodas.entreEixos*.5, lateral=Srodas.larg*.36;
+        const ca=Math.cos(c.ang),sa=Math.sin(c.ang);
+        const alturaRodas=[[-frente,1],[-frente,-1],[frente,1],[frente,-1]].map(([long,side])=>{
+          const x=c.x+ca*long-sa*lateral*side,z=c.z+sa*long+ca*lateral*side;
+          return M.altura(x,z)+M.relevoLombada(x,z);
+        });
         const onde0 = M.ondeEsta(c.x, c.z);
-        const amb = { oleo:!manobra && J.vida.oleo?.[c.modeloId]>c.odometro, toneladas:J.trabalho?.etapa==="entregar"?J.trabalho.toneladas:0, pecas: manobra ? null : J.vida.pecas[c.modeloId], aderencia: onde0.asfalto ? 8.5-1.65*pista : 5.5-pista, terra: !onde0.asfalto };
+        const amb = { oleo:!manobra && J.vida.oleo?.[c.modeloId]>c.odometro, toneladas:J.trabalho?.etapa==="entregar"?J.trabalho.toneladas:0, pecas: manobra ? null : J.vida.pecas[c.modeloId], aderencia: onde0.asfalto ? 8.5-1.65*pista : 5.5-pista, terra: !onde0.asfalto, alturaRodas };
         const odo0 = c.odometro,rpmAntes=c.rpm;
         for (let k = 0; k < 2; k++) Fisica.atualizarCarro(c, ent, dt / 2, amb);
         if(c.cortando){

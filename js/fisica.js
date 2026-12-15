@@ -510,7 +510,7 @@
   function criarCarro(ini) {
     const id = CARROS[ini.modelo] ? ini.modelo : "hatch", S = CARROS[id];
     return {
-      modeloId: id, dobra:S.articulacao?limitarDobra(ini.dobra):0, giroBau:0,
+      modeloId: id, dobra:S.articulacao?limitarDobra(ini.dobra):0, giroBau:0, tracaoAtual:ini.tracaoAtual||S.tracao,
       x: ini.x, z: ini.z, ang: ini.ang, v: 0, direcao: 0, grau: 0,
       marcha: ini.marcha || "N",
       freioMao: ini.freioMao !== undefined ? ini.freioMao : true,
@@ -521,7 +521,7 @@
       contaminado: false,                   // abasteceu diesel num carro flex
       dano: ini.dano || 0, danoMotor: ini.danoMotor || 0, batidas: 0,
       temperatura: ini.temperatura || 25, odometro: ini.odometro || 0, parcial: 0,
-      giroRodas: 0, derrapando: false, sobregiro: false,
+      giroRodas: 0, derrapando: false, sobregiro: false, velLateral:0, deriva:0, suspensaoRodas:[0,0,0,0], velocidadeSuspensao:[0,0,0,0],
       automatico: !!ini.automatico, trocaAuto: 0,
       assistencia: !!ini.assistencia,       // embreagem automática no câmbio manual (fácil no teclado)
       luzes: { farol: 0, alto: false, seta: 0, alerta: false, limpador: 0 },
@@ -548,6 +548,15 @@
       caixa(c.x+pino*fx-recuo*Math.cos(a),c.z+pino*fz-recuo*Math.sin(a),a,fr+frenteBau)];
   }
   const ficha = (c) => CARROS[c.modeloId];
+  function alternarTracao(c) {
+    const S=ficha(c);
+    if(!S || S.tipo==="moto" || S.articulacao) return {ok:false,msg:"Este veículo não permite alterar a tração"};
+    const modos=["dianteira","traseira","integral"];
+    const atual=c.tracaoAtual||S.tracao;
+    const proximo=modos[(modos.indexOf(atual)+1)%modos.length];
+    c.tracaoAtual=proximo;
+    return {ok:true,msg:"Tração alterada para "+(proximo==="integral"?"4x4":proximo==="traseira"?"4x2 traseira":"4x2 dianteira")};
+  }
 
   // ---------- câmbio (tecla de subir / reduzir / ré) ----------
   // Com assistência, a troca aperta a embreagem sozinha por um instante.
@@ -766,7 +775,8 @@
     c.freando = freioPedal > 0.05;
 
     const ader = (amb.aderencia || 8.5) * (S.grip || 1) * (amb.pecas?.pneus && !amb.terra ? 1.1 : 1);
-    const limTracao = ader * (FATOR_TRACAO[S.tracao] || 0.9);       // na arrancada, quem limita é a tração
+    const tracaoAtual=c.tracaoAtual||S.tracao;
+    const limTracao = ader * (FATOR_TRACAO[tracaoAtual] || 0.9);       // na arrancada, quem limita é a tração
     c.patinando = a > limTracao * 1.02 && av < 25;
     c.v += Math.max(-ader, Math.min(limTracao, a)) * dt;
     const terra = S.terra === undefined ? 1 : S.terra;
@@ -828,6 +838,32 @@
       const fatorPneu = Math.max(.32, Math.pow(1 / razaoAderencia, .72));
       giro *= fatorPneu;
     }
+    // Drift controlável: tração traseira permite que o eixo traseiro deslize
+    // sob torque; o 4x4 reduz o ângulo e a dianteira tende a puxar o carro.
+    const rwd=tracaoAtual==="traseira",awd=tracaoAtual==="integral";
+    const comandoDrift=Math.max(Math.abs(c.direcao)/Math.max(.01,maxDir),c.freioMao?0.95:0);
+    const torqueDrift=acelPedal*(engatado?1:0)*(rwd?1:awd ? .48 : 0);
+    const alvoDeriva=av>3.5?Math.min(.30,Math.max(0,(comandoDrift-.22)*torqueDrift*.34 + (c.freioMao?comandoDrift*.18:0))):0;
+    const taxaDeriva=alvoDeriva>(c.deriva||0)?5.2:3.1;
+    c.deriva=(c.deriva||0)+(alvoDeriva-(c.deriva||0))*Math.min(1,dt*taxaDeriva);
+    const ladoDeriva=-Math.sign(c.direcao||0)*Math.abs(c.v)*c.deriva;
+    c.velLateral=(c.velLateral||0)+(ladoDeriva-(c.velLateral||0))*Math.min(1,dt*(rwd?4.5:7));
+    c.velLateral=Math.max(-Math.abs(c.v)*.32,Math.min(Math.abs(c.v)*.32,c.velLateral));
+    if(c.deriva>.045)c.derrapando=true;
+
+    // Suspensão independente: quatro molas/amortecedores integram o curso
+    // de cada roda separadamente, usando a altura do terreno em cada contato.
+    if(S.tipo!=="moto" && Array.isArray(amb.alturaRodas) && amb.alturaRodas.length>=4){
+      const alturas=amb.alturaRodas, centro=alturas.reduce((a,b)=>a+b,0)/4;
+      for(let i=0;i<4;i++){
+        const alvo=Math.max(-.19,Math.min(.19,(alturas[i]-centro)*.82));
+        const pos=c.suspensaoRodas[i]||0,vel=c.velocidadeSuspensao[i]||0;
+        const mola=58/Math.max(.62,S.suspensao||1), amortecedor=13/Math.sqrt(Math.max(.62,S.suspensao||1));
+        const aceleracao=(alvo-pos)*mola-vel*amortecedor;
+        c.velocidadeSuspensao[i]=Math.max(-2.8,Math.min(2.8,vel+aceleracao*dt));
+        c.suspensaoRodas[i]=Math.max(-.19,Math.min(.19,pos+c.velocidadeSuspensao[i]*dt));
+      }
+    }
     if(S.articulacao && dt>0){
       // No batente, impeça a cabine de atravessar o baú. Na ré, freie
       // somente se a manobra fechar ainda mais o ângulo.
@@ -845,7 +881,8 @@
     const rx = c.x - fx * meio + fx * c.v * dt, rz = c.z - fz * meio + fz * c.v * dt;
     c.ang = normalizarAng(c.ang + giro * dt);
     fx = Math.cos(c.ang); fz = Math.sin(c.ang);
-    c.x = rx + fx * meio; c.z = rz + fz * meio;
+    const lateralX=-Math.sin(c.ang), lateralZ=Math.cos(c.ang);
+    c.x = rx + fx * meio + lateralX * c.velLateral * dt; c.z = rz + fz * meio + lateralZ * c.velLateral * dt;
     c.giroRodas += (c.v * dt) / S.raioRoda;
 
     // --- depois de uma batida: o carro roda e desliza até a borracha segurar ---
@@ -1019,7 +1056,7 @@
 
   global.Fisica = {
     CARROS, MOTOR, TRACAO, FATOR_TRACAO, ehMoto, normalizarAng, cantos, sat, paraLocal, pontoNaCaixa, torque, nomeMarcha,
-    criarCarro, ficha, atualizarCarro, subirMarcha, reduzirMarcha, engatarRe, alternarFreioMao, ignicao,
+    criarCarro, ficha, atualizarCarro, alternarTracao, subirMarcha, reduzirMarcha, engatarRe, alternarFreioMao, ignicao,
     criarColisor, colisoes, naVaga, corpos,
   };
 })(typeof window !== "undefined" ? window : globalThis);
