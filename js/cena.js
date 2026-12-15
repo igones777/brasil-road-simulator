@@ -471,8 +471,16 @@
         const guarda=new T.Mesh(new T.BoxGeometry(p.comprimento,.78,.16),metal);guarda.position.set(0,.62,lado*(p.largura/2-.08));g.add(guarda);
         for(let x=-p.comprimento/2+1;x<p.comprimento/2;x+=3.5){const poste=new T.Mesh(new T.BoxGeometry(.12,.82,.18),metal);poste.position.set(x,.55,lado*(p.largura/2-.08));g.add(poste);}
       }
-      for(const x of [-p.comprimento*.32,p.comprimento*.32]){
-        const pilar=new T.Mesh(new T.BoxGeometry(1.1,2.1,p.largura*.72),concreto);pilar.position.set(x,-1.28,0);g.add(pilar);
+      if(p.id==="viaduto-artur-cosmopolis"){
+        // Pilares fora das faixas: nao podem formar uma barreira no meio da SP-332.
+        for(const lado of [-1,1]){
+          const pilar=new T.Mesh(new T.BoxGeometry(1.25,2.1,1.25),concreto);
+          pilar.position.set(0,-1.28,lado*(p.largura/2+0.9));g.add(pilar);
+        }
+      }else{
+        for(const x of [-p.comprimento*.32,p.comprimento*.32]){
+          const pilar=new T.Mesh(new T.BoxGeometry(1.1,2.1,p.largura*.72),concreto);pilar.position.set(x,-1.28,0);g.add(pilar);
+        }
       }
     }
     // ---------- trilhos e trens regionais/de carga ----------
