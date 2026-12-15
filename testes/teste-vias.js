@@ -38,7 +38,7 @@ for (const empresa of m.empresas) {
 assert.ok(m.cidades.every(c=>m.casas.some(b=>b.cidade===c.id)));
 for (const b of m.casas) assert.ok(m.folgaEstrada(b.x,b.z)>=7.3);
 assert.ok(m.ruas.filter(r=>r.avenida).every(r=>r.faixas===2 && r.hw===2*m.LW));
-assert.ok(m.estradas.every(e=>["sp1","vavn","vnlj","lvjd","jdsp","cjsp"].includes(e.id)?e.faixas===3:e.faixas===2));
+assert.ok(m.estradas.every(e=>["sp1","vavn","vnlj","lvjd","jdsp","cjsp","cain"].includes(e.id)?e.faixas===3:e.faixas===2));
 assert.ok(m.ruas.filter(r=>!r.avenida).every(r=>r.faixas===1 && r.hw===3.1));
 const total = id => m.ruas.filter(r=>r.cidade.id===id).length;
 assert.ok(total("ca")>total("an")*2);

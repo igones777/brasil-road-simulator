@@ -175,6 +175,10 @@
   const diag = { quadros: 0, erros: [], eventos: [], multas: [] };
   window.addEventListener("error", (e) => diag.erros.push(e.message + " @" + (e.filename || "").split("/").pop() + ":" + e.lineno));
 
+  function sincronizarDataReal(){
+    const agora=new Date(),base=Date.UTC(2026,9,4),hoje=Date.UTC(agora.getFullYear(),agora.getMonth(),agora.getDate());
+    return {dia:Math.floor((hoje-base)/86400000),minutos:agora.getHours()*60+agora.getMinutes()};
+  }
   function novaPartida(perfil) {
     return {
       perfil: Object.assign({ nome: "Motorista", cor: "#4a535c" }, perfil),
@@ -264,7 +268,7 @@
     await new Promise((r) => setTimeout(r, 30));
     olhar.yaw = olhar.pitch = 0;
     noclip=tp=false; ultimoDisparo=-1; J = partida;
-    Vida.iniciar(J);Calendario.iniciar(J);ultimoDiaOnline=null;pista=null;
+    Vida.iniciar(J);Calendario.iniciar(J);const dataReal=sincronizarDataReal();J.calendario.dia=dataReal.dia;J.minutos=dataReal.minutos;ultimoDiaOnline=null;pista=null;
     J.vida.rebaixados??={}; J.vida.custom??={};
     patioHotel.clear();retirados.clear();pedido=null;
     for(const o of M.estacionados){o.retirado=false;o.ocultar?.(false);}

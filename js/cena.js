@@ -463,12 +463,12 @@
       agua.receiveShadow=true;mundo.add(agua);
     }
     for(const p of (M.pontes||[])){
-      const g=new T.Group();g.position.set(p.x,.12,p.z);g.rotation.y=-p.ang;mundo.add(g);
+      const g=new T.Group();g.position.set(p.x,.22,p.z);g.rotation.y=-p.ang;mundo.add(g);
       const concreto=new T.MeshStandardMaterial({color:0x858d92,roughness:.86});
       const metal=new T.MeshStandardMaterial({color:0xb9c2c7,metalness:.72,roughness:.34});
-      const tab=new T.Mesh(new T.BoxGeometry(p.comprimento,p.largura,.48),concreto);tab.position.y=0;tab.castShadow=true;g.add(tab);
+      const tab=new T.Mesh(new T.BoxGeometry(p.comprimento,.48,p.largura),concreto);tab.position.y=0;tab.castShadow=true;g.add(tab);
       for(const lado of [-1,1]){
-        const guarda=new T.Mesh(new T.BoxGeometry(p.comprimento,.78,.16),metal);guarda.position.set(0,.62,lado*(p.largura/2-.08));g.add(guarda);
+        const guarda=new T.Mesh(new T.BoxGeometry(p.comprimento,1.05,.2),metal);guarda.position.set(0,.78,lado*(p.largura/2-.08));g.add(guarda);
         for(let x=-p.comprimento/2+1;x<p.comprimento/2;x+=3.5){const poste=new T.Mesh(new T.BoxGeometry(.12,.82,.18),metal);poste.position.set(x,.55,lado*(p.largura/2-.08));g.add(poste);}
       }
       if(p.id==="viaduto-artur-cosmopolis"){
@@ -824,6 +824,22 @@
     }
     mecanico(dismar,2.7,.65);
     mundo.add(dismar);
+    // Ato cívico genérico na Paulista: público, cartazes de cidadania e bandeiras sem partido.
+    if(M.manifestacao){
+      const ev=M.manifestacao,grupo=new T.Group();grupo.position.set(ev.x-ev.rx*8,0,ev.z-ev.rz*8);grupo.rotation.y=-ev.ang;mundo.add(grupo);
+      const faixaMat=new T.MeshStandardMaterial({color:0xeeeeea,roughness:.9}),hasteMat=mat("metal");
+      for(let i=0;i<18;i++){
+        const x=(i%6-2.5)*4.3,z=(Math.floor(i/6)-1)*4.2;
+        const pessoa=MD.criarPessoa(i%2?"#344b68":"#8a4d36",{detalhe:true}).grupo;pessoa.position.set(x,.12,z);pessoa.rotation.y=(i%2?Math.PI:0);grupo.add(pessoa);
+      }
+      for(let i=0;i<3;i++){
+        const x=(i-1)*7,z=-8;
+        const haste=new T.Mesh(new T.CylinderGeometry(.07,.07,3.5,8),hasteMat);haste.position.set(x,2,z);grupo.add(haste);
+        const placa=new T.Mesh(new T.BoxGeometry(4.4,1.7,.12),faixaMat);placa.position.set(x,3.35,z);grupo.add(placa);
+        const txt=texTexto(["CIDADANIA","PARTICIPAÇÃO","VOZES DA CIDADE"][i],"#17324b","#f4f1e8",512,128,66);
+        const frente=new T.Mesh(new T.PlaneGeometry(4.1,1.4),new T.MeshBasicMaterial({map:txt,toneMapped:false,side:T.DoubleSide}));frente.position.set(x,3.35,z+.08);grupo.add(frente);
+      }
+    }
     const moinhos = [];
     const agencias=new Map();
     for (const em of M.empresas) {
