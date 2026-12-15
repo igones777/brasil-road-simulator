@@ -623,8 +623,34 @@
       cor.push(caixaGeo(.018,.018,.65,x+.115,y+.035,0));
       preto.push(caixaGeo(.04,.055,.54,x+.06,p.B+.055,0));
     }else if(id==="ram3500"){
-      preto.push(caixaGeo(.065,.29,.67,x+.075,y-.005,0));
-      for(let j=0;j<5;j++)metal.push(caixaGeo(.018,.025,.64,x+.115,y-.12+j*.06,0));
+      // RAM 3500 Heavy Duty: grade alta e larga, moldura cromada, farois duplos e para-choque robusto.
+      preto.push(caixaGeo(.075,.355,.91,x+.075,y-.015,0));
+      metal.push(caixaGeo(.025,.385,.955,x+.105,y-.015,0));
+      preto.push(caixaGeo(.03,.335,.875,x+.122,y-.015,0));
+      for(let j=0;j<5;j++)metal.push(caixaGeo(.018,.026,.86,x+.145,y-.145+j*.065,0));
+      // Emblema central e assinatura frontal Heavy Duty.
+      metal.push(caixaGeo(.028,.075,.30,x+.164,y-.015,0));
+      for(let j=0;j<4;j++)preto.push(caixaGeo(.012,.045,.038,x+.181,y-.037,(j-1.5)*.067));
+      for(const lado of [-1,1]){
+        const z=lado*.565;
+        preto.push(caixaGeo(.075,.205,.245,x+.07,y+.015,z));
+        metal.push(caixaGeo(.025,.17,.205,x+.112,y+.025,z));
+        lentes.push(caixaGeo(.022,.115,.175,x+.13,y+.035,z));
+        lentes.push(caixaGeo(.024,.045,.19,x+.135,y-.095,z));
+        // Alargadores de para-lama e espelhos de reboque grandes.
+        metal.push(barra3([-1.82,.70,lado*1.145],[-1.35,.78,lado*1.145],.055),barra3([-1.35,.78,lado*1.145],[-.88,.70,lado*1.145],.055),barra3([1.05,.70,lado*1.145],[1.48,.78,lado*1.145],.055),barra3([1.48,.78,lado*1.145],[1.88,.70,lado*1.145],.055));
+        preto.push(caixaGeo(.16,.27,.12,.78,1.48,lado*1.19));
+        metal.push(caixaGeo(.07,.19,.025,.87,1.48,lado*1.255));
+        // Estribo lateral comprido.
+        metal.push(caixaGeo(2.75,.075,.10,-.05,.31,lado*1.105));
+        preto.push(caixaGeo(2.72,.035,.14,-.05,.265,lado*1.105));
+      }
+      metal.push(caixaGeo(.19,.17,2.18,x+.06,p.B+.07,0));
+      preto.push(caixaGeo(.10,.09,1.42,x+.165,p.B+.065,0));
+      for(const lado of [-1,1]){preto.push(caixaGeo(.08,.085,.16,x+.17,p.B+.09,lado*.83));lentes.push(caixaGeo(.035,.045,.095,x+.22,p.B+.10,lado*.83));}
+      // Marcadores âmbar no teto e ressalto do capô.
+      for(let j=-2;j<=2;j++)lentes.push(caixaGeo(.035,.035,.065,.68,1.99,j*.34));
+      cor.push(caixaGeo(.58,.035,.78,1.72,1.365,0));
     }else if(id==="raptor"){
       preto.push(caixaGeo(.07,.23,.68,x+.08,y-.015,0));
       for(let j=0;j<3;j++)metal.push(caixaGeo(.025,.035,.62,x+.12,y-.075+j*.075,0));
