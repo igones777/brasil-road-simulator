@@ -430,7 +430,7 @@
   // Colunas e linha de cintura em coordenadas locais de cada versão.
   // capô, início e fim do teto, vidro traseiro, altura do capô, tampa e grade.
   const linhas={
-    ram3500:[1.25,.63,-1.03,-1.19,1.36,1.37,1.23],
+    ram3500:[1.25,.63,-1.03,-1.19,1.48,1.52,1.34],
     raptor:[1.19,.61,-1.02,-1.19,1.22,1.24,1.08],
     strada:[1.02,.37,-.94,-1.06,1.0,1.05,.83],
     saveiro_extreme:[.98,.31,-.86,-.96,.96,.99,.77],
@@ -458,6 +458,8 @@
   ACABAMENTOS.clio_2004=["vertical",2,"preto"];
   // Clio II 5 portas: propor??es compactas e rodas mais estreitas.
   PERFIS.clio_2004.lr=.175;
+  // RAM 3500 dually: pneus altos, laterais reforçadas e caçamba elevada.
+  Object.assign(PERFIS.ram3500,{lr:.34,B:.505});
   PERFIS.clio_2004.B=.255;
   PERFIS.clio_2004.nariz=.704;
   PERFIS.clio_2004.capo=.86;
@@ -932,17 +934,26 @@
       listaEscuro.push(caixaGeo(p.eixo-2*ra, 0.06, W + 0.12, 0, B + 0.03, 0));
     }
     if (p.cacamba) {
-      // Saveiro: caçamba escura atrás da cabine e santantônio
+      // Caçamba escura e laterais de proteção da picape.
       const xCac = (p.xVT + (-L / 2 + 0.14)) / 2, lenCac = Math.max(0.9, p.xVT - (-L / 2 + 0.14));
       listaEscuro.push(caixaGeo(lenCac, 0.04, W - 0.26, xCac, p.mala + 0.02, 0));
       listaEscuro.push(caixaGeo(0.06, 0.36, W - 0.26, p.xVT - 0.08, p.mala + 0.16, 0));
+      const alturaLateral=.14, centroLateral=p.mala+alturaLateral/2;
       listaPintura.push(
-        caixaGeo(lenCac, 0.14, 0.10, xCac, p.mala + 0.04, W / 2 - 0.08),
-        caixaGeo(lenCac, 0.14, 0.10, xCac, p.mala + 0.04, -W / 2 + 0.08),
-        caixaGeo(0.10, 0.14, W - 0.08, -L / 2 + 0.1, p.mala + 0.04, 0)
+        caixaGeo(lenCac, alturaLateral, 0.10, xCac, centroLateral, W / 2 - 0.08),
+        caixaGeo(lenCac, alturaLateral, 0.10, xCac, centroLateral, -W / 2 + 0.08),
+        caixaGeo(0.10, alturaLateral, W - 0.08, -L / 2 + 0.1, centroLateral, 0)
       );
-    }
-    if (p.gradeMotor) {
+      if(modelo==="ram3500"){
+        // Caçamba longa e alta, com bordas superiores reforçadas.
+        for(const lado of [-1,1]){
+          const z=lado*(W/2-.08),topo=p.mala+alturaLateral;
+          listaCromo.push(caixaGeo(lenCac,.035,.115,xCac,topo,z));
+        }
+        listaCromo.push(caixaGeo(.035,.035,W-.12,-L/2+.10,p.mala+alturaLateral,0));
+        listaEscuro.push(caixaGeo(lenCac-.18,.025,W-.30,xCac,p.mala+.035,0));
+      }
+    }    if (p.gradeMotor) {
       for (let i = 0; i < 4; i++) listaEscuro.push(caixaGeo(0.03, 0.025, W * 0.44, -L / 2 + 0.02, p.mala - 0.12 - i * 0.055, 0));
     }
     if (p.tetoSolar) {
@@ -1399,7 +1410,15 @@
         pivo.position.set(x, p.r, lado * (p.W / 2 - (extra ? 0.25 : (p.lr || 0.22) / 2 + 0.02)));
         const r = new T.Mesh(G.roda, matsRoda);
         r.castShadow = true;
-        pivo.add(r); (i>=3?carreta:grupo).add(pivo); rodas.push(r);
+        pivo.add(r);
+        // Eixo traseiro dually: dois pneus largos por lado, como na RAM 3500 HD.
+        if(modelo==="ram3500" && i===1){
+          const interno=new T.Mesh(G.roda,matsRoda);
+          interno.position.z=-lado*.345;
+          interno.castShadow=true;
+          pivo.add(interno); rodas.push(interno);
+        }
+        (i>=3?carreta:grupo).add(pivo); rodas.push(r);
         if (i === 0) pivos.push(pivo);
       }
     });
