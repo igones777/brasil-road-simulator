@@ -93,7 +93,7 @@
     muscle:    { tom: 0.6,  aspereza: 0.7,  ronco: 1,    brilho: 0.95 },               // V8 borbulhando
     picapeus:  { tom: 0.6,  aspereza: 0.6,  ronco: 0.85, brilho: 0.8 },
     // RAM 3500 Cummins: grave diesel encorpado, batida de seis cilindros e turbo assobiando.
-    ram3500:   { tom: 0.42, aspereza: 0.92, ronco: 1.0, brilho: 0.58, turbo: 0.28, cil: 0.48 },
+    ram3500:   { tom: 0.72, aspereza: 0.78, ronco: 1.0, brilho: 0.72, turbo: 0.12, cil: 0.48 },
     super:     { tom: 1.15, aspereza: 0.55, ronco: 0.3,  brilho: 1.6 },                // V10 gritando
     moto:      { tom: 1.25, aspereza: 0.6,  ronco: 0.4,  brilho: 1.1, cil: 0.5 },
     trail:     { tom: 1.1,  aspereza: 0.75, ronco: 0.6,  brilho: 1.0, cil: 0.5 },
@@ -153,14 +153,14 @@
     motorA.frequency.setTargetAtTime(giro * 30 * tomM, t, 0.05);
     motorB.frequency.setTargetAtTime(giro * 15 * tomM * ([1,1,.984,1.02,.993][escape]||1), t, 0.05);
     if (gB) gB.gain.setTargetAtTime(0.15 + voz.aspereza * 0.6, t, 0.2);
-    filtro.frequency.setTargetAtTime((250 + giro * 180 + acel * 600) * voz.brilho * forca, t, 0.06);
+    filtro.frequency.setTargetAtTime(amb.modelo==="ram3500" ? 230+giro*115+acel*230 : (250 + giro * 180 + acel * 600) * voz.brilho * forca, t, 0.06);
     const abafado = amb.interna ? 0.75 : 1, longe = amb.ape ? Math.max(0,1-(amb.distancia||0)/28)*.8 : 1;
     const vol = ligado ? (0.045 + acel * 0.05 + giro * 0.004) * abafado * longe * forca * (corte ? (proximoCorte-t>.064 ? .32:1.65):1) : 0;
-    gMotor.gain.setTargetAtTime(vol, t, corte ? .009:.08);
+    gMotor.gain.setTargetAtTime(vol * (amb.modelo==="ram3500" ? 1.38 : 1), t, corte ? .009:.08);
     ronco.frequency.setTargetAtTime(giro * 4 * (voz.cil || 1), t, 0.05);
     gRonco.gain.setTargetAtTime(vol * voz.ronco * 0.6, t, 0.1);
-    turbo.frequency.setTargetAtTime(amb.modelo==="ram3500" ? 620+giro*210 : 1800+giro*450, t, 0.1);
-    gTurbo.gain.setTargetAtTime(ligado && voz.turbo ? voz.turbo * acel * Math.min(1, giro / 5) * (amb.modelo==="ram3500"?.006:.012) * abafado * longe : 0, t, acel > 0.1 ? 0.25 : 0.06);
+    turbo.frequency.setTargetAtTime(amb.modelo==="ram3500" ? 520+giro*150 : 1800+giro*450, t, 0.1);
+    gTurbo.gain.setTargetAtTime(ligado && voz.turbo ? voz.turbo * acel * Math.min(1, giro / 5) * (amb.modelo==="ram3500"?.002:.012) * abafado * longe : 0, t, acel > 0.1 ? 0.25 : 0.06);
     const kmhF = Math.abs(c.v) * 3.6;
     gFreio.gain.setTargetAtTime(!amb.pausado && c.freando && kmhF > 3 && kmhF < 25 ? 0.006 : 0, t, 0.08);
     // ambiente: de dia um "farfalhar" leve com passarinhos; à noite, grilos
