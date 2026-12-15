@@ -779,8 +779,11 @@
       const assistencia = Math.max(0,(batente-0.55)/0.45) * urbano;
       desacel += assistencia * Math.min(4.8,(av-7)*1.3);
     }
+    // Guarda a velocidade anterior para calcular a transferência dinâmica de carga.
+    const velocidadeAntes = c.v;
     const q = desacel * dt;
     c.v = Math.abs(c.v) <= q ? 0 : c.v - Math.sign(c.v) * q;
+    const aceleracaoLongitudinal = dt > 0 ? (c.v - velocidadeAntes) / dt : 0;
 
     // --- combustível (litros), temperatura e hodômetro ---
     if (amb.consumo !== false && c.motorLigado) {
@@ -795,14 +798,36 @@
     c.odometro += av * dt;
     c.parcial += av * dt;
 
-    // --- movimento (modelo de bicicleta) com limite de aderência ---
+    // --- movimento com pneu combinado: acelerar/frear também consome aderência ---
     let giro = (c.v / S.entreEixos) * Math.tan(c.direcao);
-    // Limite lateral independente da força de aceleração e frenagem.
-    const limiteCurva = ader * (1 + (amb.terra ? 0 : urbano * (moto ? 0.96 : 0.81))) * (1 - 0.55 * c.grau);
     giro *= 1 - 0.65 * c.grau;
+
+    // Transferência de carga: frear carrega a dianteira; acelerar carrega a traseira.
+    const alturaCG = S.altura || (S.tipo === "moto" ? 0.72 : 0.56);
+    const transferencia = Math.max(-0.22, Math.min(0.22,
+      -aceleracaoLongitudinal * alturaCG / (9.81 * Math.max(1.2, S.entreEixos)) * (S.suspensao || 1)));
+    c.transferenciaPeso = transferencia;
+    c.cargaDianteira = 0.5 + transferencia;
+    c.cargaTraseira = 0.5 - transferencia;
+
+    // Círculo de atrito: acelerar e frear também consome a aderência disponível.
+    const forcaAceleracao = Math.min(limTracao, Math.abs(a));
+    const forcaFreio = Math.min(ader, MOTOR.freio * (1 - .23 * pesoCarga) *
+      (S.freio || 1) * (amb.pecas?.freios ? 1.15 : 1) * freioPedal);
+    const forcaFreioMao = c.freioMao ? Math.min(ader * .6, MOTOR.freioMao) : 0;
+    const demandaLongitudinal = Math.min(.96, (forcaAceleracao + forcaFreio + forcaFreioMao) / Math.max(.1, ader));
+    const reservaLateral = Math.sqrt(Math.max(.08, 1 - demandaLongitudinal * demandaLongitudinal));
+    const limiteCurva = ader * reservaLateral *
+      (1 + (amb.terra ? 0 : urbano * (moto ? 0.96 : 0.81))) * (1 - 0.55 * c.grau);
     const lateral = Math.abs(c.v * giro);
-    c.derrapando = lateral > limiteCurva;
-    if (c.derrapando) giro *= limiteCurva / lateral;           // sai de frente: o carro não vira tudo
+    const razaoAderencia = lateral / Math.max(.1, limiteCurva);
+    c.derrapando = razaoAderencia > .92;
+    c.perdaAderencia = Math.max(0, Math.min(1, (razaoAderencia - .82) / .78));
+    if (razaoAderencia > 1) {
+      // A direção perde força progressivamente, sem corte brusco de trajetória.
+      const fatorPneu = Math.max(.32, Math.pow(1 / razaoAderencia, .72));
+      giro *= fatorPneu;
+    }
     if(S.articulacao && dt>0){
       // No batente, impeça a cabine de atravessar o baú. Na ré, freie
       // somente se a manobra fechar ainda mais o ângulo.
