@@ -2,8 +2,8 @@
 (function(global){
   const T=Modelos.T;
   function enderecos(m){
-    const portas=m.empresas.filter(e=>["prefeitura","mercado","loja","banco","lanche","farmacia","padaria","pecas","academia"].includes(e.cat))
-      .map(e=>({loja:e.marca || (e.vitrine?e.id:null),nome:e.nome,app:({banco:"banco",pecas:"tuning"})[e.cat],cidade:e.cidade,x:e.x-e.rx*(e.larg/2+1),z:e.z-e.rz*(e.larg/2+1),cor:e.fundo}));
+    const portas=m.empresas.filter(e=>["prefeitura","mercado","loja","banco","lanche","farmacia","padaria","pecas","academia","shopping"].includes(e.cat))
+      .map(e=>({loja:e.marca || (e.vitrine?e.id:null),nome:e.nome,app:({banco:"banco",pecas:"tuning",shopping:"shopping"})[e.cat],cidade:e.cidade,x:e.x-e.rx*(e.larg/2+1),z:e.z-e.rz*(e.larg/2+1),cor:e.fundo}));
     for(const cidade of m.cidades){
       const lotes=m.casas.filter(b=>b.cidade===cidade.id).sort((a,b)=>Math.hypot(a.x-cidade.x,a.z-cidade.z)-Math.hypot(b.x-cidade.x,b.z-cidade.z));
       for(const [i,b] of lotes.entries()){
@@ -179,6 +179,13 @@
       caixa(sala,0,1.12,-2.8,5.2,.08,1.1,0xffedcc);
       caixa(sala,1.3,1.43,-2.8,.78,.5,.12,0x203444);
       for(const k of [-1,1]){
+        if(a.app==="shopping"){
+          for(const z of [-1.4,1.2]){
+            movel(k*3.25,.72,z,1.1,1.44,3.1,0xe5e8eb);
+            for(let n=0;n<4;n++)caixa(sala,k*3.25,.42+n*.3,z+1.58,.92,.18,.12,[0x3c83ad,0xe0a13b,0x4d9b66,0xc45d68][n]);
+          }
+          continue;
+        }
         if(a.loja==="bras"){
           movel(k*3.6,.1,0,1.1,.2,5,0x454b50);
           for(const z of [-2.4,2.4])caixa(sala,k*3.6,1,z,.06,2,.06,0xa8b2ba);

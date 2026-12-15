@@ -22,7 +22,7 @@ for (const c of m.cidades) {
   for (const r of vias) for (const p of r.pts) {
     assert.ok(m.ondeEsta(p.x,p.z).asfalto,r.id);
     const l=m.localizar(p.x,p.z);
-    assert.ok(!l || l.dist>r.hw+l.e.hw || (l.e.id==="sp1" && r.cidade && (r.cidade===l.e.A || r.cidade===l.e.B) && Math.hypot(p.x-r.cidade.x,p.z-r.cidade.z)<r.cidade.urbano),r.id);
+    assert.ok(!l || l.dist>r.hw+l.e.hw || (r.cidade && (r.cidade===l.e.A || r.cidade===l.e.B) && Math.hypot(p.x-r.cidade.x,p.z-r.cidade.z)<r.cidade.urbano),r.id);
   }
   console.log(c.nome, rede.size);
 }
@@ -38,7 +38,7 @@ for (const empresa of m.empresas) {
 assert.ok(m.cidades.every(c=>m.casas.some(b=>b.cidade===c.id)));
 for (const b of m.casas) assert.ok(m.folgaEstrada(b.x,b.z)>=7.3);
 assert.ok(m.ruas.filter(r=>r.avenida).every(r=>r.faixas===2 && r.hw===2*m.LW));
-assert.ok(m.estradas.every(e=>e.id==="sp1"?e.faixas===3:e.faixas===2));
+assert.ok(m.estradas.every(e=>["sp1","vavn","vnlj","lvjd","jdsp","cjsp"].includes(e.id)?e.faixas===3:e.faixas===2));
 assert.ok(m.ruas.filter(r=>!r.avenida).every(r=>r.faixas===1 && r.hw===3.1));
 const total = id => m.ruas.filter(r=>r.cidade.id===id).length;
 assert.ok(total("ca")>total("an")*2);

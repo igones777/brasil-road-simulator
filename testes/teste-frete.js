@@ -4,7 +4,7 @@ const m=Mapa.criar(), c=m.porId.an, j={dinheiro:1000000,stats:{tempo:0,ganhos:0}
 for(const modelo of ["carga34","toco","truck","gigante"]){
   const capacidade=Fisica.CARROS[modelo].capacidade;
   for(const cidade of m.cidades){
-    const ofertas=proprio=>Economia.gerarOfertas(m,6,null,{cidade:cidade.id,veiculo:"carga",capacidade,proprio});
+    const ofertas=proprio=>Economia.gerarOfertas(m,m.cidades.length,null,{cidade:cidade.id,veiculo:"carga",capacidade,proprio});
     const lista=ofertas(false);
     assert.equal(lista.length,m.cidades.length-1);
     if(cidade===c) assert.equal(lista[0].destino.cidade.id,"co");

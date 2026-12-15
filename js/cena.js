@@ -419,6 +419,7 @@
     scene.fog = new T.Fog(0xcfdde8, VISTA * 0.35, VISTA);
     scene.background = new T.Color(0xa9cbee);
     const mundo = new T.Group(); scene.add(mundo);
+    const trens=[];
     // Reutiliza até oito marcas no chão, inclusive em aparelhos móveis.
     const manchas=[];
     const tinta=texturaCanvas(128,128,g=>{
@@ -444,8 +445,105 @@
       return m;
     };
     const plano = (w, h, x, y, z, ang) => { const passo=y===.01?24:4; const g = new T.PlaneGeometry(w,h,Math.ceil(w/passo),Math.ceil(h/passo)); g.rotateX(-PI / 2); if (ang) g.rotateY(-ang); g.translate(x, y, z); return g; };
+    // ---------- rios e pontes do interior paulista ----------
+    for(const rio of (M.rios||[])){
+      const pos=[],idx=[],uv=[];
+      rio.pts.forEach((p,i)=>{
+        const a=rio.pts[Math.max(0,i-1)],b=rio.pts[Math.min(rio.pts.length-1,i+1)];
+        const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1,nx=-dz/L,nz=dx/L,w=rio.largura/2;
+        pos.push(p.x+nx*w,-.22,p.z+nz*w,p.x-nx*w,-.22,p.z-nz*w);
+        uv.push(0,i,1,i);
+        if(i){const k=(i-1)*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}
+      });
+      const geo=new T.BufferGeometry();
+      geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+      geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+      geo.setIndex(idx);geo.computeVertexNormals();
+      const agua=new T.Mesh(geo,new T.MeshStandardMaterial({color:rio.id==="tiete"?0x477d91:0x4b91a0,roughness:.24,metalness:.08,transparent:true,opacity:.88,side:T.DoubleSide}));
+      agua.receiveShadow=true;mundo.add(agua);
+    }
+    for(const p of (M.pontes||[])){
+      const g=new T.Group();g.position.set(p.x,.12,p.z);g.rotation.y=-p.ang;mundo.add(g);
+      const concreto=new T.MeshStandardMaterial({color:0x858d92,roughness:.86});
+      const metal=new T.MeshStandardMaterial({color:0xb9c2c7,metalness:.72,roughness:.34});
+      const tab=new T.Mesh(new T.BoxGeometry(p.comprimento,p.largura,.48),concreto);tab.position.y=0;tab.castShadow=true;g.add(tab);
+      for(const lado of [-1,1]){
+        const guarda=new T.Mesh(new T.BoxGeometry(p.comprimento,.78,.16),metal);guarda.position.set(0,.62,lado*(p.largura/2-.08));g.add(guarda);
+        for(let x=-p.comprimento/2+1;x<p.comprimento/2;x+=3.5){const poste=new T.Mesh(new T.BoxGeometry(.12,.82,.18),metal);poste.position.set(x,.55,lado*(p.largura/2-.08));g.add(poste);}
+      }
+      for(const x of [-p.comprimento*.32,p.comprimento*.32]){
+        const pilar=new T.Mesh(new T.BoxGeometry(1.1,2.1,p.largura*.72),concreto);pilar.position.set(x,-1.28,0);g.add(pilar);
+      }
+    }
+    // ---------- trilhos e trens regionais/de carga ----------
+    function pontoFerro(ferro,d){
+      const pts=ferro.pts;let i=1;while(i<pts.length-1&&pts[i].s<d)i++;
+      const a=pts[i-1],b=pts[i],f=Math.max(0,Math.min(1,(d-a.s)/Math.max(.001,b.s-a.s)));
+      return {x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,tx:(b.x-a.x)/Math.max(.001,Math.hypot(b.x-a.x,b.z-a.z)),tz:(b.z-a.z)/Math.max(.001,Math.hypot(b.x-a.x,b.z-a.z))};
+    }
+    for(const [fi,ferro] of (M.ferrovias||[]).entries()){
+      if(ferro.pts.length<3)continue;
+      const trilhos=[];
+      for(const lado of [-1,1]){
+        const pontos=ferro.pts.map((p,i)=>{
+          const a=ferro.pts[Math.max(0,i-1)],b=ferro.pts[Math.min(ferro.pts.length-1,i+1)],L=Math.hypot(b.x-a.x,b.z-a.z)||1;
+          return new T.Vector3(p.x-(b.z-a.z)/L*1.15*lado,.12,p.z+(b.x-a.x)/L*1.15*lado);
+        });
+        const curva=new T.CatmullRomCurve3(pontos);
+        const trilho=new T.Mesh(new T.TubeGeometry(curva,Math.max(64,ferro.pts.length),.085,6,false),new T.MeshStandardMaterial({color:0x737a7d,metalness:.82,roughness:.28}));
+        mundo.add(trilho);trilhos.push(trilho);
+      }
+      const nDormentes=Math.floor(ferro.L/5),dormentes=new T.InstancedMesh(new T.BoxGeometry(2.9,.16,.32),new T.MeshStandardMaterial({color:0x57483a,roughness:.96}),nDormentes);
+      const dummy=new T.Object3D();
+      for(let i=0;i<nDormentes;i++){
+        const p=pontoFerro(ferro,i*5);dummy.position.set(p.x,.02,p.z);dummy.rotation.set(0,-Math.atan2(p.tz,p.tx),0);dummy.updateMatrix();dormentes.setMatrixAt(i,dummy.matrix);
+      }
+      mundo.add(dormentes);
+      const trem=new T.Group();
+      const metal=new T.MeshStandardMaterial({color:fi===0?0x243b50:0x53606b,roughness:.78,metalness:.25});
+      const claro=new T.MeshStandardMaterial({color:0xe2e5e6,roughness:.65});
+      const janela=new T.MeshStandardMaterial({color:0x8bb4c4,metalness:.25,roughness:.2});
+      const loco=new T.Group();trem.add(loco);
+      const base=new T.Mesh(new T.BoxGeometry(11,2.5,3.25),metal);base.position.y=1.9;loco.add(base);
+      const cabine=new T.Mesh(new T.BoxGeometry(3.6,2.1,3.1),claro);cabine.position.set(-2.8,3.95,0);loco.add(cabine);
+      const vidro=new T.Mesh(new T.BoxGeometry(.08,1.15,2.3),janela);vidro.position.set(-.95,4,0);loco.add(vidro);
+      const frente=new T.Mesh(new T.BoxGeometry(.25,.6,2.8),new T.MeshStandardMaterial({color:0xd6a33a}));frente.position.set(5.55,1.7,0);loco.add(frente);
+      for(const x of [-3.8,3.8])for(const z of [-1.55,1.55]){const roda=new T.Mesh(new T.CylinderGeometry(.62,.62,.24,12),new T.MeshStandardMaterial({color:0x202326,metalness:.55}));roda.rotation.x=Math.PI/2;roda.position.set(x,.65,z);loco.add(roda);}
+      for(let v=0;v<3;v++){
+        const vagao=new T.Group();vagao.position.x=-14-v*14;trem.add(vagao);
+        const caixa=new T.Mesh(new T.BoxGeometry(11,3,3.1),new T.MeshStandardMaterial({color:[0x8a4d36,0x315c78,0x6a7652][v],roughness:.9}));caixa.position.y=2.05;vagao.add(caixa);
+        for(const x of [-3.7,3.7])for(const z of [-1.5,1.5]){const roda=new T.Mesh(new T.CylinderGeometry(.56,.56,.22,10),new T.MeshStandardMaterial({color:0x202326,metalness:.5}));roda.rotation.x=Math.PI/2;roda.position.set(x,.62,z);vagao.add(roda);}
+      }
+      mundo.add(trem);trens.push({grupo:trem,ferro,offset:fi*ferro.L*.43,velocidade:fi===0?13:10});
+    }
 
-    // ---------- céu, sol, luzes ----------
+    // Moradias de encosta em Brotas: alvenaria irregular, telha metálica e vielas estreitas.
+    if(M.favelas?.length){
+      const materiais=[0xb98b68,0xc5b49a,0x8f9c9e,0xc6b78e,0x9b7563,0xd0c3a4].map(color=>new T.MeshStandardMaterial({color,roughness:.94}));
+      const telhas=[0x8e9696,0x737b7e,0x9b5d3f,0x5d686b].map(color=>new T.MeshStandardMaterial({color,roughness:.88,metalness:.22}));
+      const janela=new T.MeshStandardMaterial({color:0x9bc2c9,roughness:.28,metalness:.12});
+      for(const [i,casa] of M.favelas.entries()){
+        const y=M.altura(casa.x,casa.z),g=new T.Group();g.position.set(casa.x,y,casa.z);g.rotation.y=-casa.ang;mundo.add(g);
+        const parede=new T.Mesh(new T.BoxGeometry(casa.comp,casa.alt,casa.larg),materiais[i%materiais.length]);parede.position.y=casa.alt/2;parede.castShadow=true;parede.receiveShadow=true;g.add(parede);
+        const telha=new T.Mesh(new T.BoxGeometry(casa.comp+1,.22,casa.larg+1),telhas[(i*3)%telhas.length]);telha.position.y=casa.alt+.18;telha.rotation.z=(i%2?-.07:.07);telha.castShadow=true;g.add(telha);
+        const porta=new T.Mesh(new T.BoxGeometry(.95,2,.12),new T.MeshStandardMaterial({color:0x49382d}));porta.position.set(casa.comp*.18,1,casa.larg/2+.07);g.add(porta);
+        for(const lado of [-1,1]){const vidro=new T.Mesh(new T.BoxGeometry(1.25,1,.1),janela);vidro.position.set(-casa.comp*.2,2.1,lado*(casa.larg/2+.06));g.add(vidro);}
+        if(i%7===0){const caixaAgua=new T.Mesh(new T.CylinderGeometry(.85,.85,.95,10),new T.MeshStandardMaterial({color:0x315a76,roughness:.65}));caixaAgua.position.set(-casa.comp*.2,casa.alt+1.05,0);g.add(caixaAgua);}
+      }
+      const vielaMat=new T.MeshStandardMaterial({color:0x77746b,roughness:1});
+      for(let i=0;i<5;i++){
+        const x=M.porId.br.x+445+i*15;
+        for(let j=0;j<11;j++){
+          const z=M.porId.br.z+360+j*8;
+          const viela=new T.Mesh(new T.BoxGeometry(2.8,.12,8.2),vielaMat);viela.position.set(x,M.altura(x,z)+.06,z);viela.rotation.y=-.08;mundo.add(viela);
+        }
+      }
+      const escadaMat=new T.MeshStandardMaterial({color:0x9a9589,roughness:1});
+      for(let i=0;i<6;i++)for(let j=0;j<14;j++){
+        const x=M.porId.br.x+452+i*13+j*.45,z=M.porId.br.z+374+i*12;
+        const degrau=new T.Mesh(new T.BoxGeometry(1.35,.18,1.1),escadaMat);degrau.position.set(x,M.altura(x,z)+.09,z);mundo.add(degrau);
+      }
+    }    // ---------- céu, sol, luzes ----------
     const ceuMat = new T.MeshBasicMaterial({ color: 0x9fc6ee, side: T.BackSide, fog: false, depthWrite: false });
     const ceu = new T.Mesh(new T.SphereGeometry(VISTA * 1.2, 24, 12), ceuMat);
     // Gradiente na geometria existente, mantendo o horizonte na cor da neblina.
@@ -2460,6 +2558,7 @@
       const tPisca = performance.now() / 1000;
       for (const g of giroflexParados) { const lig = Math.floor(tPisca * 3) % 2 === 0; g.mA.emissiveIntensity = lig ? 2.5 : 0.1; g.mB.emissiveIntensity = lig ? 0.1 : 2.5; }
       relogioCena += dt || 0;
+      for(const trem of trens){const d=(relogioCena*trem.velocidade+trem.offset)%trem.ferro.L,p=pontoFerro(trem.ferro,d);trem.grupo.position.set(p.x,M.altura(p.x,p.z)+.08,p.z);trem.grupo.rotation.y=-Math.atan2(p.tz,p.tx);}
       atualizarFumacaDrift(c,dt||0,S);
       atualizarAnimais(dt||0,c);
       const solo=M.altura(c.x,c.z);

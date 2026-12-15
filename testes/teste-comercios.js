@@ -22,7 +22,7 @@ for(const l of [m.comercios.farmalar,m.comercios.bras]){
   }
   console.log("OK",l.nome,l.s);
 }
-for(const c of m.cidades){
+for(const c of m.cidades.filter(c=>["an","co","pa","ca","ho","ja","sp"].includes(c.id))){
   for(const marca of ["itau","nubank"]){
     const e=m.comercios[marca+"_"+c.id];
     assert(e.cidade===c && e.cat==="banco");
@@ -37,16 +37,17 @@ for(const e of m.empresas.filter(e=>e.marca)){
     assert(Math.hypot(c.x-p.x,c.z-p.z)<.01,e.id);
   }
 }
-for(const [a,b] of [["dismarlub","ws"],["montreal","magalu"],...m.cidades.map(c=>["itau_"+c.id,"nubank_"+c.id])]){
+for(const [a,b] of [["dismarlub","ws"],["montreal","magalu"],...m.cidades.filter(c=>["an","co","pa","ca","ho","ja","sp"].includes(c.id)).map(c=>["itau_"+c.id,"nubank_"+c.id])]){
   assert(Math.abs(m.comercios[a].s-m.comercios[b].s)>150);
 }
-for(const c of m.cidades)for(const marca of ["construtor","paguemenos"])assert.equal(m.comercios[marca+"_"+c.id].cidade,c);
+for(const c of m.cidades.filter(c=>["an","co","pa","ca","ho","ja","sp"].includes(c.id)))for(const marca of ["construtor","paguemenos"])assert.equal(m.comercios[marca+"_"+c.id].cidade,c);
 assert.equal(m.empresas.filter(e=>e.marca==="buena").length,1);
 assert.equal(m.comercios.buena.cidade.id,"an");
 assert(m.comercios.paguemenos_an.s-m.comercios.buena.s>350);
 for(const cidade of m.cidades){
+  assert(m.empresas.filter(e=>e.cidade===cidade && ["loja","mercado"].includes(e.cat)).length>=3,cidade.nome+" sem comércio");
   assert(m.postos.some(p=>p.cidade===cidade && p.nome.startsWith("Ipiranga")));
-  for(const marca of ["variedade","crocase"])assert.equal(m.comercios[marca+"_"+cidade.id].cidade,cidade);
+  if(["an","co","pa","ca","ho","ja","sp"].includes(cidade.id))for(const marca of ["variedade","crocase"])assert.equal(m.comercios[marca+"_"+cidade.id].cidade,cidade);
 }
 assert(m.postos.every(p=>p.nome.startsWith("Ipiranga")));
 for(const [id,cidade] of Object.entries({marson_co:"co",marson_an:"an",cinemania:"co",veiling:"ho"})){
