@@ -87,6 +87,20 @@
   Object.assign(ESTILOS.raptor,{banco:["#292d33","#ef501e","listras"],friso:0xdf4319});
   Object.assign(ESTILOS.strada,{banco:["#29282a","#484951","liso"],friso:0xbb2730});
   Object.assign(ESTILOS.civic_g10,{banco:["#25272b","#43464d","liso"],friso:0x8e9196});
+  // Identidade própria dos interiores modernos: painel, bancos, volante e acabamento.
+  // Evita que os modelos recentes herdem apenas o cockpit genérico da categoria.
+  Object.assign(ESTILOS, {
+    m2: { painel:0x171a20, forro:0x242832, banco:["#242a33","#b51f2b","liso"], volante:"esportivo", bancos:"concha", quadro:"digital", friso:0xb51f2b, carbono:true },
+    m3: { painel:0x171a20, forro:0x242832, banco:["#20252d","#c32631","listras"], volante:"esportivo", bancos:"concha", quadro:"digital", friso:0x9da5af, carbono:true },
+    m4: { painel:0x15171c, forro:0x20242b, banco:["#171a20","#c32631","gomos"], volante:"esportivo", bancos:"concha", quadro:"digital", friso:0xc32631, carbono:true },
+    m5: { painel:0x20242b, forro:0x30343b, banco:["#292d34","#8d929a","liso"], volante:"esportivo", bancos:"normal", quadro:"digital", friso:0x9da5af },
+    corolla_cross: { painel:0x252a2e, forro:0x41464b, banco:["#292d30","#555b60","liso"], volante:"normal", bancos:"normal", quadro:"digital", friso:0x858c91 },
+    clio_2004: { painel:0x292b2d, forro:0x77736a, banco:["#55534d","#77736a","gomos"], volante:"normal", bancos:"normal", quadro:"normal", friso:0x77736a, antigo:true },
+    golf_gti: { painel:0x1c2025, forro:0x292e35, banco:["#20252b","#b51f2b","xadrez"], volante:"esportivo", bancos:"concha", quadro:"digital", friso:0xb51f2b },
+    polo_gts: { painel:0x22262b, forro:0x30343a, banco:["#252a30","#b51f2b","listras"], volante:"esportivo", bancos:"normal", quadro:"digital", friso:0xb51f2b },
+    amarokv6: { painel:0x292b2d, forro:0x414449, banco:["#343638","#77736b","liso"], volante:"normal", bancos:"normal", quadro:"digital", friso:0x9b9fa3 },
+    saveiro_extreme: { painel:0x202328, forro:0x30343a, banco:["#292d33","#a9adb2","listras"], volante:"esportivo", bancos:"normal", quadro:"digital", friso:0x8d949c }
+  });
   const temMultimidia = modelo => !!Fisica.CARROS[modelo]?.forma || ["gigante","carga34","toco","truck","hatch","sedan","cupe","super","turbojp","hothatch","picape",
       "marea_turbo_1999","tempra_turbo_1995","kadett_gsi_1993","gol_gti_1993"].includes(modelo);
   function criar(veiculo, qualidade) {
