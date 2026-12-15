@@ -1695,8 +1695,7 @@
     const capacete = new T.Mesh(new T.SphereGeometry(0.155, 16, 12), op.corCapacete ? matPintura(op.corCapacete) : pintura); capacete.castShadow = true; cabeca.add(capacete);
     const viseira = new T.Mesh(new T.SphereGeometry(0.158, 14, 8, PI - 0.75, 1.5, 1.05, 0.75), mat("escuro")); cabeca.add(viseira);
 
-    // Escala original de fabrica do modelo, restaurada.
-    if (modelo === "r1300gs") grupo.scale.setScalar(1.18);
+    // Mantem a BMW R 1300 GS na escala real definida pelas dimensoes do veiculo.
     const perfil = Object.assign({ moto: true }, p);
     return { grupo, rodas: [rodaF, rodaT], pivos: [frente], frente, mats, pinturaMat: pintura, giro: null, perfil, modelo, moto: true, piloto, cabeca, olhoPiloto: new T.Vector3(cab[0] + 0.07, cab[1] + 0.01, 0) };
   }
