@@ -430,7 +430,7 @@
   // Colunas e linha de cintura em coordenadas locais de cada versão.
   // capô, início e fim do teto, vidro traseiro, altura do capô, tampa e grade.
   const linhas={
-    ram3500:[1.25,.63,-1.03,-1.19,1.48,1.52,1.34],
+    ram3500:[1.25,.63,-.83,-.98,1.43,1.42,1.27],
     raptor:[1.19,.61,-1.02,-1.19,1.22,1.24,1.08],
     strada:[1.02,.37,-.94,-1.06,1.0,1.05,.83],
     saveiro_extreme:[.98,.31,-.86,-.96,.96,.99,.77],
@@ -457,9 +457,10 @@
   }
   ACABAMENTOS.clio_2004=["vertical",2,"preto"];
   // Clio II 5 portas: propor??es compactas e rodas mais estreitas.
+  ACABAMENTOS.ram3500=["vertical",0,"preto"]; // sem estribo lateral, como na versão de referência
   PERFIS.clio_2004.lr=.175;
-  // RAM 3500 dually: pneus altos, laterais reforçadas e caçamba elevada.
-  Object.assign(PERFIS.ram3500,{lr:.34,B:.465,dupla:false});
+  // RAM 3500 Crew Cab longa: rodagem simples, pneus 4x4 de uso misto e caçamba longa.
+  Object.assign(PERFIS.ram3500,{lr:.27,B:.43,dupla:false});
   PERFIS.clio_2004.B=.255;
   PERFIS.clio_2004.nariz=.704;
   PERFIS.clio_2004.capo=.86;
@@ -810,8 +811,8 @@
       barraGeo(p.xVT, p.yVT, p.xTT, p.teto, zc, 0.09), barraGeo(p.xVT, p.yVT, p.xTT, p.teto, -zc, 0.09), // colunas C
       caixaGeo(0.1, p.teto - p.capo, 0.04, (p.xTF + p.xTT) / 2 + 0.1, (p.teto + p.capo) / 2, zc),        // colunas B
       caixaGeo(0.1, p.teto - p.capo, 0.04, (p.xTF + p.xTT) / 2 + 0.1, (p.teto + p.capo) / 2, -zc),
-      caixaGeo(0.12, 0.1, 0.16, p.xPB - 0.05, p.capo + 0.08, W / 2 + 0.08),                            // retrovisores
-      caixaGeo(0.12, 0.1, 0.16, p.xPB - 0.05, p.capo + 0.08, -W / 2 - 0.08),
+      caixaGeo(modelo==="ram3500"?.20:.12, modelo==="ram3500"?.19:.1, modelo==="ram3500"?.22:.16, p.xPB - 0.05, p.capo + (modelo==="ram3500"?.13:.08), W / 2 + (modelo==="ram3500"?.10:.08)),                            // retrovisores
+      caixaGeo(modelo==="ram3500"?.20:.12, modelo==="ram3500"?.19:.1, modelo==="ram3500"?.22:.16, p.xPB - 0.05, p.capo + (modelo==="ram3500"?.13:.08), -W / 2 - (modelo==="ram3500"?.10:.08)),
     ]);
     const listaEscuro = [
       caixaGeo(0.06, 0.14, W * 0.45, L / 2 - 0.01, p.nariz - 0.2, 0),
@@ -938,7 +939,7 @@
       const xCac = (p.xVT + (-L / 2 + 0.14)) / 2, lenCac = Math.max(0.9, p.xVT - (-L / 2 + 0.14));
       listaEscuro.push(caixaGeo(lenCac, 0.04, W - 0.26, xCac, p.mala + 0.02, 0));
       listaEscuro.push(caixaGeo(0.06, 0.36, W - 0.26, p.xVT - 0.08, p.mala + 0.16, 0));
-      const alturaLateral=.14, centroLateral=p.mala+alturaLateral/2;
+      const alturaLateral=(modelo==="ram3500"?.20:.14), centroLateral=p.mala+alturaLateral/2;
       listaPintura.push(
         caixaGeo(lenCac, alturaLateral, 0.10, xCac, centroLateral, W / 2 - 0.08),
         caixaGeo(lenCac, alturaLateral, 0.10, xCac, centroLateral, -W / 2 + 0.08),
