@@ -316,6 +316,25 @@
       });
     }
 
+    // Braço direito alcança a manopla e retorna ao volante quando a marcha muda.
+    let marchaAnterior = null, tempoTroca = 10;
+    const maoNoVolante = new T.Vector3();
+    function animarTrocaMarcha(c, dt) {
+      if (marchaAnterior === null) marchaAnterior = c.marcha;
+      if (c.marcha !== marchaAnterior) { marchaAnterior = c.marcha; tempoTroca = 0; }
+      tempoTroca = Math.min(0.9, tempoTroca + Math.max(0, dt));
+      if (tempoTroca >= 0.9 || c.automatico) return;
+      const t = tempoTroca / 0.9;
+      const peso = Math.max(0, Math.min(1, t < 0.42 ? t / 0.42 : 1 - (t - 0.42) / 0.58));
+      if (peso <= 0) return;
+      const b = bracos[1];
+      const alvo = new T.Vector3(base.position.x - 0.015, base.position.y + 0.235, 0.17);
+      const mao = maoNoVolante.copy(pontosMao[1].getWorldPosition(new T.Vector3()));
+      g.worldToLocal(mao); mao.lerp(alvo, peso);
+      vE.addVectors(b.ombro, mao).multiplyScalar(0.5); vE.y -= 0.10; vE.z += 0.035;
+      poseSegmento(b.braco, b.ombro, vE); poseSegmento(b.ante, vE, mao);
+      b.mao.position.copy(mao); b.mao.quaternion.copy(b.ante.quaternion);
+    }
     // ---------- câmbio e freio de mão ----------
     const base = new T.Group(); base.position.set(p.xPB - 0.802, p.capo - 0.292, 0); g.add(base);
     const coifa = new T.Mesh(new T.CylinderGeometry(0.05, 0.08, 0.08, 12), mat("borracha")); base.add(coifa);
@@ -580,6 +599,7 @@
       const S = Fisica.ficha(c);
       giro.rotation.z = (c.direcao / S.direcaoMax) * Fisica.MOTOR.giroVolanteMax;
       atualizarMaos();
+      animarTrocaMarcha(c, est.dt);
       const Hm = S.marchas > 5 ? H6 : H;
       const alvo = Hm[c.automatico && c.marcha !== "N" && c.marcha !== "R" ? "3" : c.marcha] || Hm.N;
       alavanca.rotation.z += (-alvo[0] * 4 - alavanca.rotation.z) * Math.min(1, est.dt * 18);
