@@ -456,7 +456,13 @@
     ACABAMENTOS[id]=[cacamba?"vertical":id==="civic_g10"?"tripla":id==="jetta"||id==="polo_gts"?"barra":"fina",0,cacamba?"estribo":suv?"rack":"saia"];
   }
   ACABAMENTOS.clio_2004=["vertical",2,"preto"];
+  // Clio II 5 portas: propor??es compactas e rodas mais estreitas.
   PERFIS.clio_2004.lr=.175;
+  PERFIS.clio_2004.B=.255;
+  PERFIS.clio_2004.nariz=.704;
+  PERFIS.clio_2004.capo=.86;
+  PERFIS.clio_2004.teto=Fisica.CARROS.clio_2004.altura-.015;
+  PERFIS.clio_2004.yVT=.955;
   const GEO_CARRO = {};
 
   Object.assign(PERFIS.besouro,{fuscaParalama:true,farolRedondo:2,cromadoParachoque:true});
@@ -530,11 +536,27 @@
       }
       if(id==="clio_2004"){
         const lado=l*W*.339;
+        // Far?is arredondados e grandes, caracter?sticos do Clio II.
         lentes.push(elipse(.064,.112,.183,x+.008,y+.018,lado),
           elipse(.039,.049,.049,x+.016,p.B+.118,l*.588));
         metal.push(barra3([x+.069,y+.115,0],[x+.069,y,l*.072],.026),
           barra3([x+.069,y,l*.072],[x+.069,y-.115,0],.026));
         preto.push(caixaGeo(.044,.205,.177,x+.035,y,0));
+        // Grade central curta, moldura e losango Renault.
+        preto.push(caixaGeo(.052,.112,.405,x+.055,y-.012,0));
+        metal.push(caixaGeo(.018,.012,.382,x+.086,y+.041,0),
+          caixaGeo(.018,.012,.382,x+.086,y-.064,0),
+          caixaGeo(.018,.085,.012,x+.086,y-.011,-.194),
+          caixaGeo(.018,.085,.012,x+.086,y-.011,.194));
+        for(let k=-2;k<=2;k++)preto.push(caixaGeo(.012,.012,.34,x+.088,y-.012+k*.021,0));
+        metal.push(caixaGeo(.026,.092,.058,x+.105,y-.012,0,0,Math.PI/4));
+        // Entrada inferior e far?is de neblina integrados ao para-choque.
+        preto.push(caixaGeo(.048,.075,.59,x+.047,p.B+.105,0),
+          caixaGeo(.052,.032,.78,x+.028,p.B+.035,0));
+        for(const zFog of [-.62,.62]){
+          metal.push(cilindro(.047,.047,.024,x+.055,p.B+.145,zFog,PI/2,0,16));
+          lentes.push(cilindro(.034,.034,.027,x+.071,p.B+.145,zFog,PI/2,0,16));
+        }
       }else if(!redondo){
         const zi=l*W*.239,zo=l*W*largura;
         const linha=(lista,xx,h,esp,parte=1)=>lista.push(barra3([xx,y+h,zi],[xx,y+h+inclinacao*parte,zi+(zo-zi)*parte],esp));
@@ -610,6 +632,36 @@
     }else if(id==="amarokv6"){
       preto.push(caixaGeo(.055,.19,.62,x+.07,y-.01,0));
       for(let j=0;j<3;j++)metal.push(caixaGeo(.018,.025,.58,x+.105,y-.065+j*.065,0));
+    }
+    // Grades com identidade visual para a frota cl?ssica nacional.
+    const familiasGrade={
+      vw:["gol_gti_1993","parati_gls_1994","santana_gls_1991","passat_gts_1988","del_rey_1989"],
+      gm:["opala_diplomata_1992","caravan_comodoro_1988","chevette_sl_1988","monza_classic_1990","kadett_gsi_1993"],
+      fiat:["uno_turbo_1994","fiat_147_1980","tempra_turbo_1995","marea_turbo_1999"],
+      ford:["escort_xr3_1993","maverick_gt_1974"],
+    };
+    const familia=Object.keys(familiasGrade).find(k=>familiasGrade[k].includes(id));
+    if(familia){
+      const gz=W*.36,gh=id==="maverick_gt_1974"?.19:.125,gy=y-.015;
+      preto.push(caixaGeo(.052,gh,gz*2,x+.052,gy,0));
+      metal.push(caixaGeo(.018,gh+.026,gz*2+.035,x+.086,gy,0),
+        caixaGeo(.018,.014,gz*2+.045,x+.087,gy+gh/2+.008,0),
+        caixaGeo(.018,.014,gz*2+.045,x+.087,gy-gh/2-.008,0));
+      const barras=familia==="vw"?3:familia==="gm"?2:familia==="fiat"?4:2;
+      for(let j=0;j<barras;j++){
+        const yy=gy-gh*.34+j*(gh*.68/Math.max(1,barras-1));
+        metal.push(caixaGeo(.014,.012,gz*1.82,x+.091,yy,0));
+      }
+      if(familia==="vw"){
+        metal.push(cilindro(.046,.046,.022,x+.105,gy,0,PI/2,0,20));
+        preto.push(caixaGeo(.012,.052,.018,x+.119,gy,0));
+      }else if(familia==="gm"){
+        metal.push(caixaGeo(.018,.055,.075,x+.105,gy,0));
+      }else if(familia==="fiat"){
+        metal.push(caixaGeo(.018,.045,.06,x+.105,gy,0,0,Math.PI/4));
+      }else{
+        metal.push(caixaGeo(.018,.035,.09,x+.105,gy,0));
+      }
     }
   }
   const arosPorTipo=new Map();
