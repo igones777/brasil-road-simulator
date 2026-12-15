@@ -517,7 +517,7 @@
     mAsfalto.envMap=reflexoRua; mAsfalto.polygonOffset = true; mAsfalto.polygonOffsetFactor = -1;
     const mLinha = new T.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
     const mAmarela = new T.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
-    const mCanteiro = new T.MeshStandardMaterial({ map: mGrama.map, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
+    const mCanteiro = mat("concreto").clone(); mCanteiro.roughness = 0.92; mCanteiro.polygonOffset = true; mCanteiro.polygonOffsetFactor = -2;
     function fita(e, o0, o1, y, uvEsc) {
       const pos = [], uv = [], idx = [];
       e.pts.forEach((p, i) => {
@@ -566,7 +566,7 @@
       for (const lado of [-1, 1]) calcadas.push(...fitaTrechos(e, lado > 0 ? e.hw + 1.5 : -e.hw - 3.4, lado > 0 ? e.hw + 3.4 : -e.hw - 1.5, 0.03, 4, (s) => M.urbano(e, s) && s > 28 && s < e.L - 28));
       for (const lado of [-1, 1]) linha(e, lado * (e.hwPista + 0.1), 0.15, 6, 0, brancas);              // bordas
       if (e.faixas > 1) {
-        canteiros.push(fita(e, -e.med + 0.4, e.med - 0.4, 0.035, 8));
+        canteiros.push(fita(e, -0.7, 0.7, 0.035, 8));
         for (const lado of [-1, 1]) {
           linha(e, lado * (e.med + 0.15), 0.12, 6, 0, amarelas);                                              // borda esquerda (amarela)
           for (let k = 1; k < e.faixas; k++) linha(e, lado * (e.med + k * M.LW), 0.12, 4, 8, brancas);        // entre faixas
@@ -603,6 +603,41 @@
     malha(canteiros, mCanteiro);
     const mCalcada = mat("concreto").clone(); mCalcada.polygonOffset = true; mCalcada.polygonOffsetFactor = -1;
     malha(calcadas, mCalcada);
+
+    // ---------- defensa metalica no canteiro central das rodovias ----------
+    {
+      let nPostes=0,nTrilhos=0;
+      for(const e of M.estradas)if(e.med>0){nPostes+=Math.ceil(e.L/4);nTrilhos+=Math.ceil(e.L/4)*2;}
+      const poste=new T.InstancedMesh(new T.BoxGeometry(.14,.82,.16),new T.MeshStandardMaterial({color:0x858b8e,metalness:.72,roughness:.38}),nPostes);
+      const trilho=new T.InstancedMesh(new T.BoxGeometry(4.15,.16,.12),new T.MeshStandardMaterial({color:0xb7bdc0,metalness:.78,roughness:.32}),nTrilhos);
+      const obj=new T.Object3D();let ip=0,it=0;
+      for(const e of M.estradas)if(e.med>0)for(let d=0;d<e.L;d+=4){
+        const p=M.pontoEm(e,d),ang=Math.atan2(p.tz,p.tx);
+        obj.position.set(p.x,.43,p.z);obj.rotation.set(0,-ang,0);obj.scale.set(1,1,1);obj.updateMatrix();poste.setMatrixAt(ip++,obj.matrix);
+        if(d+4<e.L){const b=M.pontoEm(e,Math.min(e.L,d+4)),cx=(p.x+b.x)/2,cz=(p.z+b.z)/2,rot=Math.atan2(b.z-p.z,b.x-p.x);
+          for(const y of [.34,.68]){obj.position.set(cx,y,cz);obj.rotation.set(0,-rot,0);obj.updateMatrix();trilho.setMatrixAt(it++,obj.matrix);}}
+      }
+      poste.count=ip;trilho.count=it;poste.castShadow=q!=="baixo";trilho.castShadow=q!=="baixo";poste.receiveShadow=true;trilho.receiveShadow=true;mundo.add(poste,trilho);
+    }
+
+    // ---------- quadras esportivas publicas ----------
+    for(const qd of (M.quadrasEsportivas||[])){
+      const g=new T.Group();g.position.set(qd.x,.055,qd.z);g.rotation.y=-qd.ang;mundo.add(g);
+      const base=new T.Mesh(new T.PlaneGeometry(qd.comp,qd.larg).rotateX(-PI/2),new T.MeshStandardMaterial({color:qd.tipo==="futebol"?0x397d3c:qd.tipo==="basquete"?0x3b6688:0x568b78,roughness:.94}));g.add(base);
+      const tinta=new T.MeshBasicMaterial({color:0xf4f2df});
+      function faixa(x,z,w,h){const o=new T.Mesh(new T.BoxGeometry(w,.025,h),tinta);o.position.set(x,.025,z);g.add(o);}
+      faixa(0,-qd.larg/2,qd.comp,.12);faixa(0,qd.larg/2,qd.comp,.12);faixa(-qd.comp/2,0,.12,qd.larg);faixa(qd.comp/2,0,.12,qd.larg);faixa(0,0,.1,qd.larg);
+      if(qd.tipo==="futebol"){
+        const gol=new T.MeshStandardMaterial({color:0xe8e8e8,metalness:.35,roughness:.55});
+        for(const x of [-qd.comp/2+.7,qd.comp/2-.7]){for(const z of [-3.1,3.1]){const p=new T.Mesh(new T.CylinderGeometry(.07,.07,2.25,8),gol);p.position.set(x,1.12,z);g.add(p);}const t=new T.Mesh(new T.BoxGeometry(.14,.14,6.2),gol);t.position.set(x,2.25,0);g.add(t);}
+      }else if(qd.tipo==="volei"){
+        const rede=new T.Mesh(new T.BoxGeometry(.09,2.25,qd.larg*.86),new T.MeshStandardMaterial({color:0xeeeeee,transparent:true,opacity:.8}));rede.position.set(0,1.15,0);g.add(rede);
+        for(const z of [-qd.larg*.43,qd.larg*.43]){const p=new T.Mesh(new T.CylinderGeometry(.07,.07,2.5,8),new T.MeshStandardMaterial({color:0x777777,metalness:.7}));p.position.set(0,1.25,z);g.add(p);}
+      }else{
+        const aro=new T.MeshStandardMaterial({color:0xff8b28,metalness:.35,roughness:.45});
+        for(const x of [-qd.comp/2+1.2,qd.comp/2-1.2]){const tabela=new T.Mesh(new T.BoxGeometry(.16,1.05,1.8),new T.MeshStandardMaterial({color:0xe8e8e8}));tabela.position.set(x,3.05,0);g.add(tabela);const anel=new T.Mesh(new T.TorusGeometry(.48,.055,6,20),aro);anel.rotation.x=Math.PI/2;anel.position.set(x+(x<0?1:-1)*.65,2.75,0);g.add(anel);const suporte=new T.Mesh(new T.BoxGeometry(1,.09,.09),aro);suporte.position.set(x+(x<0?1:-1)*.55,3.05,0);g.add(suporte);}
+      }
+    }
 
     // ---------- ruas das cidades ----------
     const sarjetas=[], CAL = Mapa.CALCADA, asfRua = [], calRua = [], amarRua = [], brancasRua = [];

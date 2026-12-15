@@ -77,7 +77,7 @@
     const M = {
       ESCALA, LW, ACOST, R_ROT, ILHA, ANEL,
       cidades: [], estradas: [], porId: {},
-      predios: [], campos: [], arvores: [], placas: [], radares: [], postos: [], lotes: [], vagas: [], hoteis: [],
+      predios: [], campos: [], arvores: [], placas: [], radares: [], postos: [], lotes: [], vagas: [], hoteis: [], quadrasEsportivas: [],
       semaforos: [], rotatoriasUrbanas: [], postes: [], estacionados: [], caixas: [], circulos: [], reservas: [], ruas: [], empresas: [], plaquinhas: [],
       limites: null,
     };
@@ -468,6 +468,18 @@
       }
     }
     M.pares.forEach(p=>M.circulos.push({x:p.x,z:p.z,r:0.1,tipo:"placa"}));
+
+    // Algumas pracas viram centros esportivos de bairro.
+    const TIPOS_QUADRA=[{tipo:"basquete",comp:28,larg:16},{tipo:"volei",comp:24,larg:15},{tipo:"futebol",comp:38,larg:23}];
+    for(const [ci,c] of M.cidades.entries()){
+      const pr=M.pracas.filter(p=>p.cidade===c).filter((p,i)=>i%2===0);
+      for(const [i,p] of pr.entries()){
+        const def=TIPOS_QUADRA[(ci+i)%TIPOS_QUADRA.length];
+        M.quadrasEsportivas.push({...def,cidade:c.id,x:p.x,z:p.z,ang:p.ang||0});
+        M.arvores=M.arvores.filter(a=>Math.hypot(a.x-p.x,a.z-p.z)>22);
+        M.circulos=M.circulos.filter(o=>!(o.tipo==="fonte"&&Math.hypot(o.x-p.x,o.z-p.z)<3));
+      }
+    }
     M.plaquinhas.forEach(p => M.circulos.push({x:p.x,z:p.z,r:0.12,tipo:"placa"}));
 
     // ---------- delegacia, empresas e o marco de cada cidade (na beira das ruas) ----------
@@ -478,6 +490,7 @@
       { cat: "banco", nome: "Banco Paulistano", comp: 16, larg: 12, alt: 8, cor: 0xd9dde3, letra: "#ffffff", fundo: "#0d3c8c" },
       { cat: "farmacia", nome: "Drogaria Saúde+", comp: 14, larg: 11, alt: 5, cor: 0xf4f4f4, letra: "#ffffff", fundo: "#0a8f4c" },
       { cat: "loja", nome: "Magazine Popular", comp: 24, larg: 15, alt: 8, cor: 0xe8e8ec, letra: "#ffffff", fundo: "#1b4fbf" },
+      { cat: "loja", nome: "Mundo dos Brinquedos", comp: 20, larg: 13, alt: 7, cor: 0xffdf68, letra: "#ffffff", fundo: "#e52f83" },
       { cat: "padaria", nome: "Padaria Pão Quente", comp: 13, larg: 10, alt: 5, cor: 0xf3dfb5, letra: "#5a2d0c", fundo: "#f6c453" },
       { cat: "pecas", nome: "Auto Peças Nacional", comp: 18, larg: 12, alt: 6, cor: 0xcfcfcf, letra: "#ffffff", fundo: "#e0601b" },
       { cat: "academia", nome: "Academia Força Total", comp: 18, larg: 12, alt: 7, cor: 0x3a3a3f, letra: "#111111", fundo: "#ffcc00" },
@@ -522,6 +535,7 @@
       if (MARCOS[c.id]) lista.push(MARCOS[c.id]);
       const sorteio = EMPRESAS.slice().sort(() => rand() - 0.5).slice(0, 4 + 5*c.porte);
       lista.push(...sorteio);
+      if (!lista.some(e=>e.nome==="Mundo dos Brinquedos")) lista.push(EMPRESAS.find(e=>e.nome==="Mundo dos Brinquedos"));
       let iRua = 0;
       for (const def of lista) {
         let colocado = null;
@@ -586,8 +600,9 @@
 
     // ---------- prédios das cidades ----------
     for (const c of M.cidades) {
-      const alturaMax = c.porte === 3 ? 88 : c.porte === 2 ? 28 : 14;
-      const passo = 26;
+      if (c.id === "an") continue; // Artur Nogueira nao recebe torres.
+      const alturaMax = c.porte === 3 ? 125 : c.porte === 2 ? 56 : 28;
+      const passo = c.porte === 3 ? 23 : 25;
       for (let r = R_ROT + 22; r < c.urbano * 0.9; r += passo) {
         const n = Math.floor((2 * PI * r) / passo);
         for (let k = 0; k < n; k++) {
@@ -598,8 +613,8 @@
           const raio = Math.hypot(comp, larg) / 2;
           if (M.folgaEstrada(x, z) < raio + 6 || !livre(x, z, raio + 2)) continue;
           const perto = 1 - r / c.urbano;
-          const chanceTorre = c.id === "ca" ? perto * 0.9 : perto * 0.62;
-          const alt = 4 + rand() * 3 + (rand() < chanceTorre ? rand() * alturaMax * perto : 0);
+          const chanceTorre = c.id === "ca" ? perto * 0.95 : c.porte === 2 ? perto * 0.78 : perto * 0.38;
+          const alt = 5 + rand() * 4 + (rand() < chanceTorre ? rand() * alturaMax * perto : 0);
           // vira de frente para a estrada mais próxima
           const l = M.localizar(x, z, 2);
           const ang = l ? Math.atan2(l.p.tz, l.p.tx) : a;
@@ -612,7 +627,7 @@
     // Casas nos lotes livres das quadras, com a fachada voltada para a calçada.
     M.casas = [];
     for (const r of M.ruas) {
-      for (let s=14; s<r.L-10; s+=18) {
+      for (let s=12; s<r.L-10; s+=14) {
         if (r.cortes.some(k=>Math.abs(s-k.s)<k.hw+10)) continue;
         for (const lado of [-1,1]) {
           const off = (r.hw+CALCADA+8.5)*lado;
