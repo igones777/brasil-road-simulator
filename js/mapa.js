@@ -767,8 +767,15 @@
       em.predio=caixa({tipo:"empresa",x:q.x,z:q.z,ang:q.ang,comp:escola.comp,larg:escola.larg,alt:escola.alt});
       reservar(q.x,q.z,q.raio*.9);M.empresas.push(em);
     }
-    const paulista=M.empresas.find(e=>e.cat==="avenidaSP");
-    if(paulista)M.manifestacao={x:paulista.x,z:paulista.z,ang:paulista.ang,rx:paulista.rx,rz:paulista.rz,cidade:"São Paulo"};
+    // Ato cívico próximo ao traçado real da Avenida Paulista (coordenadas geográficas).
+    const alvoPaulista=xy(-23.5613,-46.6565);let evento=null,distEvento=Infinity;
+    for(const rua of ruasSP){
+      const dx=alvoPaulista.x-rua.x0,dz=alvoPaulista.z-rua.z0;
+      const s=Math.max(18,Math.min(rua.L-18,dx*rua.tx+dz*rua.tz)),p=M.pontoEm(rua,s);
+      const d=Math.hypot(p.x-alvoPaulista.x,p.z-alvoPaulista.z);
+      if(d<distEvento){distEvento=d;const lado=Math.sign((alvoPaulista.x-p.x)*p.nx+(alvoPaulista.z-p.z)*p.nz)||1;evento={rua,p,s,lado};}
+    }
+    if(evento){const {rua,p,lado}=evento,off=rua.hw+18;M.manifestacao={x:p.x+p.nx*off*lado,z:p.z+p.nz*off*lado,ang:Math.atan2(p.tz,p.tx),rx:p.nx*lado,rz:p.nz*lado,cidade:"São Paulo"};}
 
     // ---------- postes de luz (zonas urbanas) ----------
     for (const e of M.estradas) {
