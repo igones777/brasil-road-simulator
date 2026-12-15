@@ -802,7 +802,7 @@
           listaEscuro.push(caixaGeo(.009,capoPorta(x)-B-.083,.009,x,(capoPorta(x)+B+.083)/2,lateral));
         }
         function capoPorta(x){return p.capo+(p.yVT-p.capo)*(p.xPB-x)/(p.xPB-p.xVT);}
-        listaPintura.push(barra3([traseiro,capoPorta(traseiro)-.15,lateral],[dianteiro,capoPorta(dianteiro)-.15,lateral],.026,.027));
+        // N?o desenhar uma faixa elevada atravessando as portas: os v?os ficam apenas nas juntas.
         const ponta=new T.Shape();
         ponta.moveTo(-.15,-W*.49);ponta.lineTo(-.055,-W*.49);
         ponta.quadraticCurveTo(.05,-W*.45,.05,-W*.33);
@@ -929,7 +929,13 @@
         listaPintura.push(caixaGeo(p.eixo-2*ra,0.035,0.12,0,B+0.075,z));
       } else {
         const cromado = estilo==="cromo";
-        (cromado?listaCromo:listaEscuro).push(caixaGeo(L-0.36,cromado?0.035:0.075,0.028,0,Math.max(rc+ra+0.04,p.nariz),z));
+        // Friso lateral baixo, fino e interrompido nas juntas das portas.
+        const yFriso=B+Math.max(.13,(p.capo-B)*.43),hFriso=cromado?.018:.014;
+        const xFrente=xf-ra-.12,xTras=xr+ra+.12;
+        const segmentos=p.doisLugares?[[xTras,xFrente]]:[[xTras,-.25],[ -.17,xFrente ]];
+        for(const [a,b] of segmentos){
+          if(b-a>.12)(cromado?listaCromo:listaEscuro).push(caixaGeo(b-a,hFriso,.012,(a+b)/2,yFriso,z));
+        }
       }
     }
     // Acabamento externo comum, dimensionado pelo perfil de cada veículo.
@@ -941,8 +947,9 @@
       listaEscuro.push(caixaGeo(.13,.045,.055,p.xPB-.07,p.capo+.075,lado*(W/2+.055)));
       listaPintura.push(caixaGeo(.19,.105,.16,p.xPB-.075,p.capo+.115,lado*(W/2+.105),-.12));
       listaCromo.push(caixaGeo(.105,.052,.018,p.xPB-.075,p.capo+.118,lado*(W/2+.19)));
-      listaEscuro.push(caixaGeo(.105,.022,.026,xEsp,yEsp+.035,z));
-      listaCromo.push(caixaGeo(.115,.027,.025,xEsp,yEsp+.055,z+lado*.006));
+      // Ma?aneta compacta, rente ? chapa; base escura e pequeno puxador met?lico.
+      listaEscuro.push(caixaGeo(.078,.018,.012,xEsp,yEsp+.027,z));
+      listaCromo.push(caixaGeo(.058,.012,.009,xEsp-.006,yEsp+.031,z+lado*.006));
       const xPisca=xf-ra-.12;
       const yPisca=p.capo+(p.yVT-p.capo)*(p.xPB-xPisca)/(p.xPB-p.xVT);
       listaEscuro.push(caixaGeo(.095,.035,.022,xPisca,yPisca+.018,z));
@@ -950,8 +957,8 @@
       if(!p.doisLugares&&!p.cacamba){
         const xTraseiro=Math.max(p.xVT+.16,xEsp-.68);
         const yTraseiro=p.capo+(p.yVT-p.capo)*(p.xPB-xTraseiro)/(p.xPB-p.xVT);
-        listaEscuro.push(caixaGeo(.105,.022,.026,xTraseiro,yTraseiro+.035,z));
-        listaCromo.push(caixaGeo(.115,.027,.025,xTraseiro,yTraseiro+.055,z+lado*.006));
+        listaEscuro.push(caixaGeo(.078,.018,.012,xTraseiro,yTraseiro+.027,z));
+        listaCromo.push(caixaGeo(.058,.012,.009,xTraseiro-.006,yTraseiro+.031,z+lado*.006));
       }
     }
     const faroisLista = [];
