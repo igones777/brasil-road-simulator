@@ -7,7 +7,7 @@
   "use strict";
   let ctx = null, geral = null, mudo = false, volume = 0.7;
   let ronco, gRonco, turbo, gTurbo, gFreio, gAmb, proxAmb = 0;
-  let proximoCorte=0,chuvisco;
+  let proximoCorte=0,proximoPulsoDiesel=0,chuvisco;
   let motorA, motorB, filtro, gMotor, gVento, fVento, gPneu, buzinaO, gBuzina, gSirene, sirene, gArranque;
 
   function ruidoBuffer(seg) {
@@ -92,6 +92,8 @@
     cupe:      { tom: 0.98, aspereza: 0.4,  ronco: 0.2,  brilho: 1.3,  turbo: 0.8 },
     muscle:    { tom: 0.6,  aspereza: 0.7,  ronco: 1,    brilho: 0.95 },               // V8 borbulhando
     picapeus:  { tom: 0.6,  aspereza: 0.6,  ronco: 0.85, brilho: 0.8 },
+    // RAM 3500 Cummins: grave diesel encorpado, batida de seis cilindros e turbo assobiando.
+    ram3500:   { tom: 0.48, aspereza: 0.96, ronco: 1.0, brilho: 0.68, turbo: 1.8, cil: 0.48 },
     super:     { tom: 1.15, aspereza: 0.55, ronco: 0.3,  brilho: 1.6 },                // V10 gritando
     moto:      { tom: 1.25, aspereza: 0.6,  ronco: 0.4,  brilho: 1.1, cil: 0.5 },
     trail:     { tom: 1.1,  aspereza: 0.75, ronco: 0.6,  brilho: 1.0, cil: 0.5 },
@@ -132,6 +134,14 @@
     const acel = c.cortando?1:c.acelerador || 0;
     const corte=ligado&&c.cortando&&c.rpm>Fisica.ficha(c).corte*.87;
     const motorVizinho=amb.ronco||0;
+    // Assinatura exclusiva da RAM: pulsos graves de diesel e batida mecânica sob carga.
+    if(ligado && amb.modelo==="ram3500" && t>proximoPulsoDiesel){
+      proximoPulsoDiesel=t+Math.max(.105,.205-giro*.012);
+      const cargaDiesel=.045+(acel*.055);
+      tom(48+giro*11,.135,cargaDiesel,"triangle",0);
+      tom(86+giro*17,.075,cargaDiesel*.42,"sawtooth",.018);
+      if(acel>.35)estalo(.025+acel*.025,1050+giro*90,.045);
+    }
     if(!amb.pausado&&(corte||motorVizinho)&&t>proximoCorte){
       const nivel=corte?1.8:motorVizinho*.93;
       proximoCorte=t+(Fisica.ehMoto(c.modeloId) ? .084:.112);
