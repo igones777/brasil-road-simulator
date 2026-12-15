@@ -1464,8 +1464,8 @@
     const mats = { lanterna: proprio("lanterna"), re: proprio("re"), farol: proprio("farol"), setaE: proprio("seta"), setaD: proprio("seta") };
     const pintura = op.pinturaPropria ? matPintura(cor).clone() : matPintura(cor);
     // listas de peças por material: corpo (fixo) e frente (esterça)
-    const C = { pintura: [], escuro: [], metal: [], cromado: [], couro: [], farol: [], lanterna: [], vidro: [] };
-    const F = { pintura: [], escuro: [], metal: [], cromado: [], farol: [] };
+    const C = { pintura: [], escuro: [], metal: [], cromado: [], couro: [], farol: [], lanterna: [], vidro: [], azulGS: [], brancoGS: [], vermelhoGS: [] };
+    const F = { pintura: [], escuro: [], metal: [], cromado: [], farol: [], vidro: [], azulGS: [], brancoGS: [], vermelhoGS: [] };
     const fx = (g) => g.translate(-p.xh, 0, 0);   // peças da frente: coordenadas a partir da caixa de direção
 
     for(const l of [-1,1]){
@@ -1500,6 +1500,33 @@
         C.pintura.push(perfilExtrudado([[.48,.91],[.24,1.03],[-.02,.96],[-.16,.77],[.12,.72]],.11,lado*.22));
       }
       F.pintura.push(fx(perfilExtrudado([[.62,1.02],[.58,1.43],[.43,1.49],[.31,1.06]],.36)));
+      // Acabamento inspirado na R 1300 GS Trophy azul/branca da referência.
+      for(const lado of [-1,1]){
+        C.azulGS.push(perfilExtrudado([[.48,.99],[.29,1.075],[.02,1.015],[-.12,.91],[.08,.86],[.38,.89]],.012,lado*.286));
+        C.brancoGS.push(perfilExtrudado([[.34,.985],[.22,1.025],[.02,.985],[-.055,.93],[.13,.915]],.014,lado*.296));
+        C.vermelhoGS.push(perfilExtrudado([[.39,1.012],[.24,1.052],[.09,1.02],[.02,.986],[.2,.998]],.016,lado*.305));
+        C.metal.push(cilindro(.145,.145,.19,.075,.59,lado*.405,0,PI/2,20));
+        C.cromado.push(cilindro(.105,.105,.018,.075,.59,lado*.508,0,PI/2,24));
+        for(let a=0;a<5;a++) C.metal.push(barra3([.015,.51+a*.035,lado*.43],[.14,.51+a*.035,lado*.43],.012,.018));
+        C.azulGS.push(barra3([.37,.72,lado*.19],[-.22,.39,lado*.22],.035,.045));
+        C.azulGS.push(barra3([.18,.48,lado*.22],[-.42,.43,lado*.22],.03,.04));
+        C.cromado.push(barra3([.38,.61,lado*.31],[-.34,.38,lado*.34],.025,.035));
+      }
+      F.azulGS.push(fx(perfilExtrudado([[.68,1.18],[.66,1.34],[.48,1.42],[.32,1.18],[.43,1.12]],.25)));
+      F.brancoGS.push(fx(perfilExtrudado([[.66,1.2],[.61,1.31],[.48,1.35],[.39,1.2],[.51,1.17]],.27)));
+      F.vermelhoGS.push(fx(perfilExtrudado([[.65,1.31],[.59,1.37],[.48,1.39],[.43,1.33]],.275)));
+      F.vidro.push(fx(perfilExtrudado([[.56,1.34],[.51,1.62],[.43,1.67],[.34,1.37]],.012)));
+      F.escuro.push(fx(caixaGeo(.055,.11,.24,.72,1.13,0)));
+      F.farol.push(fx(elipse(.045,.075,.105,.755,1.115,0)));
+      for(const lado of [-1,1]){
+        F.escuro.push(fx(barra3([.43,1.31,lado*.31],[.56,1.29,lado*.43],.028)));
+        F.azulGS.push(fx(caixaGeo(.16,.055,.15,.42,1.25,lado*.39)));
+      }
+      C.metal.push(cilindro(.095,.115,.52,-.48,.61,.31,PI/2,0,18));
+      C.cromado.push(cilindro(.105,.105,.025,-.48,.61,.575,PI/2,0,20));
+      C.metal.push(barra3([-.78,1.02,-.25],[-1.12,1.04,-.25],.035));
+      C.metal.push(barra3([-.78,1.02,.25],[-1.12,1.04,.25],.035));
+      C.escuro.push(caixaGeo(.38,.035,.46,-.91,1.0,0));
       F.escuro.push(fx(caixaGeo(.035,.12,.24,.56,1.16,0)));
       C.escuro.push(caixaGeo(.42,.27,.18,-.78,.83,.29),caixaGeo(.42,.27,.18,-.78,.83,-.29));
       C.metal.push(barra3([.32,.56,.28],[-.48,.42,.3],.035),barra3([.32,.56,-.28],[-.48,.42,-.3],.035));
@@ -1629,7 +1656,7 @@
       if (!lista.length) return null;
       const me = new T.Mesh(fundir(lista), m); me.castShadow = sombra !== false; pai.add(me); return me;
     };
-    const M_ = { pintura, escuro: mat("escuro"), metal: mat("metal"), cromado: mat("cromado"), couro: mat("couro"), vidro: mat("vidro"), farol: mats.farol, lanterna: mats.lanterna };
+    const M_ = { pintura, escuro: mat("escuro"), metal: mat("metal"), cromado: mat("cromado"), couro: mat("couro"), vidro: mat("vidro"), farol: mats.farol, lanterna: mats.lanterna, azulGS: new T.MeshStandardMaterial({color:0x0754c9,metalness:.48,roughness:.26}), brancoGS: new T.MeshStandardMaterial({color:0xe7edf4,metalness:.24,roughness:.32}), vermelhoGS: new T.MeshStandardMaterial({color:0xd71932,metalness:.25,roughness:.34}) };
     for (const k in C) juntar(C[k], M_[k], grupo, !["farol", "lanterna", "vidro"].includes(k));
     // frente que esterça
     const frente = new T.Group(); frente.position.set(p.xh, 0, 0); grupo.add(frente);
