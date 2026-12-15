@@ -285,10 +285,24 @@
     const mManga = new T.MeshStandardMaterial({ color: 0x2b3a55, roughness: 0.85 });
     materiais.push(mPele, mManga);
     const pegas = new T.Group(); eixo.add(pegas);
-    const pontosMao = [1, -1].map((l) => { const o = new T.Object3D(); o.position.set(l * raioV * 0.86, raioV * 0.48, -0.04); pegas.add(o); return o; });
-    const segmento = (r, mt) => { const m = new T.Mesh(new T.CylinderGeometry(r, r * 0.9, 1, 8), mt); g.add(m); return m; };
+    const pontosMao = [1, -1].map((l) => { const o = new T.Object3D(); o.position.set(l * raioV * 0.68, raioV * 0.72, -0.025); pegas.add(o); return o; });
+    const segmento = (r, mt) => { const m = new T.Mesh(new T.CylinderGeometry(r, r * 0.9, 1, 10), mt); g.add(m); return m; };
+    const criarMao = () => {
+      const mao = new T.Group();
+      const palma = new T.Mesh(new T.SphereGeometry(1, 16, 12), mPele);
+      palma.scale.set(0.041, 0.052, 0.024); mao.add(palma);
+      for (let d = 0; d < 4; d++) {
+        const dedo = new T.Mesh(new T.SphereGeometry(1, 10, 8), mPele);
+        dedo.scale.set(0.012, 0.029 - d * 0.002, 0.014);
+        dedo.position.set(-0.027 + d * 0.018, 0.047 - Math.abs(1.5 - d) * 0.004, 0.006);
+        dedo.rotation.z = (1.5 - d) * 0.08; mao.add(dedo);
+      }
+      const polegar = new T.Mesh(new T.SphereGeometry(1, 12, 10), mPele);
+      polegar.scale.set(0.016, 0.029, 0.016); polegar.position.set(0.043, -0.008, 0.012); polegar.rotation.z = -0.65; mao.add(polegar);
+      g.add(mao); return mao;
+    };
     const bracos = [0, 1].map((i) => ({
-      mao: (() => { const m = new T.Mesh(new T.BoxGeometry(0.075, 0.1, 0.06), mPele); g.add(m); return m; })(),
+      mao: criarMao(),
       ante: segmento(0.034, mPele), braco: segmento(0.048, mManga),
       ombro: new T.Vector3(olho.x - 0.12, olho.y - 0.32, -0.37 + (i ? 0.2 : -0.2)), lado: i ? 1 : -1,
     }));
@@ -299,8 +313,9 @@
       m.quaternion.setFromUnitVectors(EIXO_Y, vD.divideScalar(L));
     }
     function atualizarMaos() {
-      const a = giro.rotation.z, passo = 2.1;
-      pegas.rotation.z = a - passo * Math.round(a / passo);
+      const a = giro.rotation.z;
+      // As mãos acompanham o aro continuamente, sem saltos artificiais de pegada.
+      pegas.rotation.z = a * 0.94;
       g.updateMatrixWorld(true);
       // as duas pegadas, cada uma com o ombro do seu lado (z menor = esquerda)
       const pos = pontosMao.map((o) => g.worldToLocal(o.getWorldPosition(new T.Vector3())));
@@ -596,7 +611,7 @@
     function atualizar(c, est) {
       const S = Fisica.ficha(c);
       const proporcaoDirecao = Math.max(-1,Math.min(1,(c.direcao || 0) / (c.limiteDirecao || S.direcaoMax)));
-      giro.rotation.z = proporcaoDirecao * 3.8; // giro visual mais contido e proporcional, cerca de 218 graus entre batentes
+      giro.rotation.z = proporcaoDirecao * 1.55; // curso visual limitado: 178 graus de batente a batente
       atualizarMaos();
       animarTrocaMarcha(c, est.dt);
       const Hm = S.marchas > 5 ? H6 : H;
