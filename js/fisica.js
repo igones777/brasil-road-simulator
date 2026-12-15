@@ -400,7 +400,7 @@
     ["sahara300","Honda","XRE 300 Sahara","trail",2.19,.82,1.78,1.43,.345,149,25,149,"#ed3924","traseira"],
     ["mt07","Yamaha","MT-07","street",2.08,.78,1.65,1.40,.31,184,73,210,"#224ddd","traseira"],
     ["r1300gs","BMW","R 1300 GS","trail",2.21,1,1.81,1.52,.34,237,145,225,"#ebedf0","traseira"],
-    ["ram3500","RAM","3500","picape",6.35,2.32,2.22,3.90,.53,3900,377,170,"#393b41","integral"],
+    ["ram3500","RAM","3500","picape",6.35,2.32,2.22,3.90,.62,3900,377,170,"#393b41","integral"],
     ["raptor","Ford","Ranger Raptor","picape",5.38,2.03,1.93,3.27,.42,2450,397,180,"#ea561d","integral"],
     ["strada","Fiat","Strada Ultra","picape",4.48,1.73,1.60,2.74,.326,1250,130,180,"#a32a2b","dianteira"],
     ["saveiro_extreme","Volkswagen","Saveiro Extreme","picape",4.49,1.72,1.56,2.75,.32,1150,116,177,"#e3e5e4","dianteira"],
