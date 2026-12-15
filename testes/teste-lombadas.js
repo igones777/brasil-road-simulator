@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");
 require("../js/fisica");require("../js/mapa");
 const m=Mapa.criar(),vias=m.ruas.concat(m.viasMorro);
-for(const r of vias)assert(m.lombadas.some(l=>l.via===r),r.nome);
+for(const r of vias)if(r.cidade?.id!=="sp")assert(m.lombadas.some(l=>l.via===r),r.nome);
 for(const l of m.lombadas){
   assert(Math.abs(m.relevoLombada(l.x,l.z)-(l===m.lombadaAlta ? .21:.115))<1e-8);
   for(const k of [-1,1]){

@@ -731,10 +731,32 @@
         mundo.add(loja);continue;
       }
       const b = em.predio;
+      if(em.cat!=="parque"){
       const corpo = new T.Mesh(new T.BoxGeometry(b.comp, b.alt, b.larg), new T.MeshStandardMaterial({ color: em.cor, roughness: 0.75 }));
       corpo.position.set(b.x, b.alt / 2, b.z); corpo.rotation.y = -b.ang; corpo.castShadow = true; corpo.receiveShadow = true; mundo.add(corpo);
       const teto = new T.Mesh(new T.BoxGeometry(b.comp + 0.4, 0.5, b.larg + 0.4), new T.MeshStandardMaterial({ color: new T.Color(em.fundo), roughness: 0.6 }));
       teto.position.set(b.x, b.alt + 0.25, b.z); teto.rotation.y = -b.ang; mundo.add(teto);
+      }
+      const marco=new T.Group();marco.position.set(b.x,0,b.z);marco.rotation.y=-b.ang;
+      if(em.cat==="estadio"){
+        const sr=Math.min(b.comp,b.larg)*.48;const parede=new T.Mesh(new T.CylinderGeometry(sr*.9,sr,13,64,1,true),new T.MeshStandardMaterial({color:0x9ca5ae,roughness:.88,side:T.DoubleSide}));parede.scale.x=1.28;parede.position.y=8;marco.add(parede);
+        for(const [raio,y] of [[sr*.78,8.5],[sr*.64,10.5]]){const anel=new T.Mesh(new T.TorusGeometry(raio,1.35,8,64),new T.MeshStandardMaterial({color:0x315b88,roughness:.8}));anel.scale.x=1.28;anel.rotation.x=PI/2;anel.position.y=y;marco.add(anel);}
+        const gramado=new T.Mesh(new T.PlaneGeometry(sr*1.45,sr*.9),new T.MeshStandardMaterial({color:0x278344,roughness:1}));gramado.rotation.x=-PI/2;gramado.position.y=5.2;marco.add(gramado);
+        for(const x of [-sr*.9,sr*.9])for(const z of [-sr*.62,sr*.62]){const poste=new T.Mesh(new T.CylinderGeometry(.22,.32,17,8),mat("metal"));poste.position.set(x,17,z);marco.add(poste);const luz=new T.Mesh(new T.BoxGeometry(3,.45,.8),new T.MeshBasicMaterial({color:0xfff2c2}));luz.position.set(x,25.5,z);marco.add(luz);}
+      }else if(em.cat==="masp"){
+        for(const x of [-17,17])for(const z of [-7,7]){const pilar=new T.Mesh(new T.BoxGeometry(1.6,11,1.6),new T.MeshStandardMaterial({color:0xb52d35}));pilar.position.set(x,5.5,z);marco.add(pilar);}
+        const vao=new T.Mesh(new T.BoxGeometry(40,1.2,17),new T.MeshStandardMaterial({color:0xb52d35}));vao.position.y=11;marco.add(vao);
+      }else if(em.cat==="copan"){
+        for(let k=0;k<5;k++){const andar=new T.Mesh(new T.BoxGeometry(31-k*.8,7,20),new T.MeshStandardMaterial({color:k%2?0xb9b6ae:0xd0ccc2,roughness:.8}));andar.position.set(0,4+k*9,0);marco.add(andar);}
+      }else if(em.cat==="ponte"){
+        const tabuleiro=new T.Mesh(new T.BoxGeometry(40,1.4,7),new T.MeshStandardMaterial({color:0x9da8b4,metalness:.25}));tabuleiro.position.y=9;marco.add(tabuleiro);
+        for(const x of [-9,9]){const torre=new T.Mesh(new T.BoxGeometry(1.6,26,1.6),new T.MeshStandardMaterial({color:0xd6dbe0}));torre.position.set(x,13,0);marco.add(torre);}
+        const caboMat=new T.LineBasicMaterial({color:0xdde4eb});for(const x of [-9,9])for(const lado of [-1,1])for(let k=0;k<4;k++){const fimX=x+lado*(k+1)*4.2;const geo=new T.BufferGeometry().setFromPoints([new T.Vector3(x,25,0),new T.Vector3(fimX,10,0)]);marco.add(new T.Line(geo,caboMat));}
+      }else if(em.cat==="parque"){
+        const gramado=new T.Mesh(new T.PlaneGeometry(b.comp,b.larg),new T.MeshStandardMaterial({color:0x4d8c4c,roughness:1}));gramado.rotation.x=-PI/2;gramado.position.y=.12;marco.add(gramado);
+        for(let x=-b.comp/2+6;x<b.comp/2;x+=11)for(let z=-b.larg/2+6;z<b.larg/2;z+=10){const tronco=new T.Mesh(new T.CylinderGeometry(.22,.32,2.4,7),mat("tronco"));tronco.position.set(x,1.2,z);marco.add(tronco);const copa=new T.Mesh(new T.SphereGeometry(2.2,8,7),new T.MeshStandardMaterial({color:0x367b3b}));copa.position.set(x,3.2,z);marco.add(copa);}
+      }
+      if(["estadio","masp","copan","ponte","parque"].includes(em.cat))mundo.add(marco);
       // fachada: faixa de vidro, porta e o letreiro virado para a rua
       const frente = (d) => ({ x: b.x - em.rx * (b.larg / 2 + d), z: b.z - em.rz * (b.larg / 2 + d) });
       const rotF = Math.atan2(-em.rx, -em.rz);

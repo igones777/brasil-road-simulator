@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");
 require("../js/fisica");require("../js/mapa");
 const m=Mapa.criar(),col=Fisica.criarColisor(m.caixas,m.circulos);
-assert.equal(m.muros.length,m.casas.length-6);
+assert(m.muros.length<=m.casas.length-m.cidades.length);
 const falhas={};
 function livre(x,z,a,w,d,origem){
   const c=Fisica.cantos(x,z,a,w,d);

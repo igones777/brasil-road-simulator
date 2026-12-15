@@ -27,15 +27,18 @@
     { id: "ca", nome: "Campinas", lat: -22.9056, lon: -47.0608, porte: 3 },
     { id: "ho", nome: "Holambra", lat: -22.6331, lon: -47.0553, porte: 1 },
     { id: "ja", nome: "Jaguariúna", lat: -22.7059, lon: -46.9857, porte: 2 },
+    { id: "sp", nome: "São Paulo", lat: -23.5505, lon: -46.6333, porte: 9 },
   ];
   const ESTRADAS = [
     { id: "zv1", nome: "Rod. Zeferino Vaz", sigla: "SP-332", de: "an", para: "co", faixas: 2, vel: 80, curva: 0.06 },
     { id: "zv2", nome: "Rod. Zeferino Vaz", sigla: "SP-332", de: "co", para: "pa", faixas: 2, vel: 80, curva: 0.05 },
     { id: "zv3", nome: "Rod. Zeferino Vaz", sigla: "SP-332", de: "pa", para: "ca", faixas: 2, vel: 100, curva: 0.04 },
     { id: "ad", nome: "Rod. Adhemar de Barros", sigla: "SP-340", de: "ca", para: "ja", faixas: 2, vel: 110, curva: 0.035 },
+
     { id: "jh", nome: "Estrada Jaguariúna–Holambra", sigla: "", de: "ja", para: "ho", faixas: 2, vel: 70, curva: 0.07 },
     { id: "ha", nome: "Estrada Holambra–Artur Nogueira", sigla: "", de: "ho", para: "an", faixas: 2, vel: 70, curva: 0.07 },
     { id: "pj", nome: "Estrada Paulínia–Jaguariúna", sigla: "", de: "pa", para: "ja", faixas: 2, vel: 80, curva: 0.05 },
+    { id: "sp1", nome: "Rodovia dos Bandeirantes / Anhanguera", sigla: "SP-348 / SP-330", de: "ca", para: "sp", faixas: 3, vel: 110, curva: 0.018 },
   ];
 
   function gerador(semente) {
@@ -96,7 +99,7 @@
       const nx = -dz / L, nz = dx / L;
       const ctrl = [{ x: A.x, z: A.z }];
       [0.22, 0.5, 0.78].forEach((t) => {
-        const off = (rand() * 2 - 1) * L * def.curva;
+        const off = def.id === "sp1" ? -L * (t === 0.22 ? 0.08 : t === 0.5 ? 0.04 : 0) : (rand() * 2 - 1) * L * def.curva;
         ctrl.push({ x: A.x + dx * t + nx * off, z: A.z + dz * t + nz * off });
       });
       ctrl.push({ x: B.x, z: B.z });
@@ -377,18 +380,20 @@
         return { abertura, ang: a + abertura / 2 };
       }).sort((a,b) => b.abertura - a.abertura);
 
+      // Sao Paulo: seis setores urbanos de malha metropolitana.
+      if (c.id === "sp") setores.splice(0, setores.length, ...Array.from({length:6},(_,i)=>({abertura:PI/3,ang:(i+.5)*PI/3})));
       // Campinas ocupa dois setores radiais com avenidas independentes.
       if (c.id === "ca") {
         const principal = setores.shift(), abertura = principal.abertura/2;
         setores.unshift(...[-1,1].map(lado=>({abertura,ang:principal.ang+lado*abertura/2})));
       }
       for (const [bairro, setor] of setores.entries()) {
-        if (bairro && (setor.abertura < 1.85)) continue;
+        if (bairro && c.id!=="sp" && (setor.abertura < 1.85)) continue;
         const ux = Math.cos(setor.ang), uz = Math.sin(setor.ang);
         const pos = (u,v) => ({x:c.x + ux*u - uz*v, z:c.z + uz*u + ux*v});
         const estreito = setor.abertura < 2.45;
-        const largura = estreito ? 2 : c.porte + 2;
-        const n = c.id==="ca" ? 11+bairro : c.porte===2 ? 13 : 8;
+        const largura = c.id==="sp" ? 4 : estreito ? 2 : c.porte + 2;
+        const n = c.id==="sp" ? 17 : c.id==="ca" ? 11+bairro : c.porte===2 ? 13 : 8;
         const local = 3.1, avenida = 2*LW;
         const inicio = estreito ? 145 : 116;
         const linhas = [];
@@ -503,6 +508,7 @@
       co: { cat: "usina", nome: "Usina de Açúcar e Etanol", comp: 46, larg: 24, alt: 12, cor: 0xc8c2b4, letra: "#ffffff", fundo: "#2f7d32" },
       pa: { cat: "refinaria", nome: "Refinaria de Petróleo", comp: 50, larg: 30, alt: 8, cor: 0xb9bec6, letra: "#ffffff", fundo: "#0e5c2f" },
       ca: { cat: "shopping", nome: "Shopping Campinas", comp: 52, larg: 30, alt: 14, cor: 0xe9e9ee, letra: "#ffffff", fundo: "#7a1fa2" },
+
       ho: { cat: "flores", nome: "Cooperativa de Flores", comp: 40, larg: 22, alt: 7, cor: 0xf4ecdc, letra: "#ffffff", fundo: "#c2185b" },
       ja: { cat: "fabrica", nome: "Fábrica de Bebidas", comp: 46, larg: 26, alt: 11, cor: 0xd5d8dc, letra: "#ffffff", fundo: "#b71c1c" },
     };
@@ -581,6 +587,32 @@
       }
     }
 
+    // Marcos reconheciveis da capital, distribuidos pela malha urbana.
+    const ruasSP=M.ruas.filter(r=>r.cidade.id==="sp").sort((a,b)=>b.L-a.L);
+    const marcosSP=[
+      {cat:"estadio",nome:"Estadio do Morumbi",comp:58,larg:40,alt:18,cor:0xc9cbd0,letra:"#ffffff",fundo:"#173f75"},
+      {cat:"masp",nome:"MASP · Museu de Arte de São Paulo",comp:48,larg:22,alt:18,cor:0xd9d9d9,letra:"#ffffff",fundo:"#b51f2a"},
+      {cat:"copan",nome:"Edifício Copan",comp:34,larg:22,alt:62,cor:0xc8c5bd,letra:"#ffffff",fundo:"#424b57"},
+      {cat:"ponte",nome:"Ponte Estaiada Octávio Frias",comp:42,larg:20,alt:78,cor:0xb8c0c8,letra:"#ffffff",fundo:"#173f75"},
+      {cat:"parque",nome:"Parque Ibirapuera",comp:54,larg:36,alt:8,cor:0x9aab82,letra:"#ffffff",fundo:"#246b3d"},
+      {cat:"mercadoSP",nome:"Mercado Municipal de São Paulo",comp:44,larg:28,alt:15,cor:0xd6c3a2,letra:"#ffffff",fundo:"#8d3e2c"},
+      {cat:"avenidaSP",nome:"Avenida Paulista",comp:52,larg:20,alt:24,cor:0x9da8b4,letra:"#ffffff",fundo:"#1c477a"}
+    ];
+    for(const [mi,def] of marcosSP.entries()){
+      let colocado=null;
+      for(let ri=0;ri<ruasSP.length&&!colocado;ri++){
+        const rua=ruasSP[(mi*7+ri)%ruasSP.length];
+        for(const lado of [-1,1])for(let s=70;s<rua.L-40&&!colocado;s+=37){
+          const q=lote(rua,s,lado,def,8);
+          if(q)colocado={rua,s,lado,q};
+        }
+      }
+      if(!colocado)continue;
+      const {rua,s,lado,q}=colocado;
+      const em={...def,cidade:M.porId.sp,rua,s,lado,x:q.x,z:q.z,ang:q.ang,rx:q.rx,rz:q.rz};
+      em.predio=caixa({tipo:"empresa",x:q.x,z:q.z,ang:q.ang,comp:def.comp,larg:def.larg,alt:def.alt});
+      reservar(q.x,q.z,q.raio*.85);M.empresas.push(em);
+    }
     // ---------- postes de luz (zonas urbanas) ----------
     for (const e of M.estradas) {
       for (let s = 15; s < e.L; s += 40) {
@@ -601,19 +633,19 @@
     // ---------- prédios das cidades ----------
     for (const c of M.cidades) {
       if (c.id === "an") continue; // Artur Nogueira nao recebe torres.
-      const alturaMax = c.porte === 3 ? 125 : c.porte === 2 ? 56 : 28;
-      const passo = c.porte === 3 ? 23 : 25;
+      const alturaMax = c.id === "sp" ? 260 : c.porte === 3 ? 125 : c.porte === 2 ? 56 : 28;
+      const passo = c.id === "sp" ? 22 : c.id === "ca" ? 19 : c.porte === 2 ? 22 : 25;
       for (let r = R_ROT + 22; r < c.urbano * 0.9; r += passo) {
         const n = Math.floor((2 * PI * r) / passo);
         for (let k = 0; k < n; k++) {
-          if (rand() > 0.72) continue;
+          if (rand() > (c.id === "sp" ? 0.45 : c.porte >= 2 ? 0.62 : 0.72)) continue;
           const a = (k / n) * 2 * PI + r * 0.01;
           const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
           const comp = 10 + rand() * 9, larg = 9 + rand() * 7;
           const raio = Math.hypot(comp, larg) / 2;
           if (M.folgaEstrada(x, z) < raio + 6 || !livre(x, z, raio + 2)) continue;
           const perto = 1 - r / c.urbano;
-          const chanceTorre = c.id === "ca" ? perto * 0.95 : c.porte === 2 ? perto * 0.78 : perto * 0.38;
+          const chanceTorre = c.id === "sp" ? perto * 0.98 : c.id === "ca" ? perto * 0.95 : c.porte === 2 ? perto * 0.78 : perto * 0.38;
           const alt = 5 + rand() * 4 + (rand() < chanceTorre ? rand() * alturaMax * perto : 0);
           // vira de frente para a estrada mais próxima
           const l = M.localizar(x, z, 2);
@@ -627,7 +659,7 @@
     // Casas nos lotes livres das quadras, com a fachada voltada para a calçada.
     M.casas = [];
     for (const r of M.ruas) {
-      for (let s=12; s<r.L-10; s+=14) {
+      for (let s=12; s<r.L-10; s+=(r.cidade.id === "sp" ? 40 : 14)) {
         if (r.cortes.some(k=>Math.abs(s-k.s)<k.hw+10)) continue;
         for (const lado of [-1,1]) {
           const off = (r.hw+CALCADA+8.5)*lado;
@@ -688,6 +720,12 @@
     // canteiro das rotatórias
     M.cidades.forEach((c) => M.circulos.push({ x: c.x, z: c.z, r: ILHA, tipo: "rotatoria" }));
     // postes também batem
+    // Remove postes, placas e PARE que ficariam dentro de outra rua nas quadras densas.
+    const foraDasRuas=(o,raio=0.1)=>{const l=M.localizarRua(o.x,o.z);return !l||l.dist>=l.e.hw+raio-0.1;};
+    M.postes=M.postes.filter(p=>foraDasRuas(p,.18));
+    M.plaquinhas=M.plaquinhas.filter(p=>foraDasRuas(p,.12));
+    M.pares=M.pares.filter(p=>{const l=M.localizarRua(p.x,p.z);return !l||l.e===p.rua||l.dist>=l.e.hw+.1;});
+    M.circulos=M.circulos.filter(o=>!(["placa","poste"].includes(o.tipo))||foraDasRuas(o,o.r||.1));
     M.postes.forEach((p) => M.circulos.push({ x: p.x, z: p.z, r: 0.18, tipo: "poste" }));
     M.placas.forEach((p) => M.circulos.push({ x: p.x, z: p.z, r: 0.15, tipo: "placa" }));
 
@@ -706,8 +744,8 @@
     // Vitrines e estacionamentos nos lotes livres da avenida, sem mudar a semente.
     M.comercios={dismarlub:loja};
     for(const [id,nome,cat,s,lado,comp,alt,fundo] of [
-      ["farmalar","Farmalar · Unidade 2","farmacia",387,-1,13,6.4,"#243977"],
-      ["bras","Atacadão do Brás","loja",516,1,16,7.6,"#b12526"]
+      ["farmalar","Farmalar · Unidade 2","farmacia",321,-1,13,6.4,"#243977"],
+      ["bras","Atacadão do Brás","loja",520,1,16,7.6,"#b12526"]
     ]){
       const ang=loja.ang+(lado>0?Math.PI:0);
       const rx=avenida.nx*lado,rz=avenida.nz*lado;
@@ -721,6 +759,30 @@
 
     // Distâncias ao início da avenida. A fachada olha para o passeio.
     function filial(cidade,marca,nome,cat,s,lado,fundo){
+      if(cidade.id==="sp"){
+        const id=(cat==="banco"||["construtor","paguemenos","variedade","crocase","prefeitura","giro"].includes(marca))?marca+"_"+cidade.id:marca;
+        const def={comp:cat==="banco"?12:14,larg:9,alt:cat==="banco"?8.2:6.8};
+        const ruas=M.ruas.filter(r=>r.cidade===cidade).sort((a,b)=>b.L-a.L);
+        let escolhido=null;
+        for(const rua of ruas){
+          for(const delta of [0,20,-20,40,-40,60,-60,80,-80,100,-100]){
+            const ss=Math.max(35,Math.min(rua.L-35,s+delta));
+            for(const side of [lado,-lado]){
+              const q=lote(rua,ss,side,def,2);
+              if(q){escolhido={rua,s:ss,lado:side,q};break;}
+            }
+            if(escolhido)break;
+          }
+          if(escolhido)break;
+        }
+        if(!escolhido)return;
+        const {rua,s:ss,lado:side,q}=escolhido;
+        const em={...q,id,marca,nome,cat,rua,cidade,s:ss,lado:side,fundo,vitrine:true,
+          box:{x:rua.x0+rua.tx*ss+rua.nx*(rua.hw+CALCADA+1)*side,
+            z:rua.z0+rua.tz*ss+rua.nz*(rua.hw+CALCADA+1)*side,ang:q.ang,comp:12,larg:6.1}};
+        em.predio=caixa({...q,tipo:"empresa",comp:def.comp,larg:def.larg,alt:def.alt});
+        reservar(q.x,q.z,q.raio*.8);M.empresas.push(em);M.comercios[id]=em;return;
+      }
       const rua=M.ruas.find(r=>r.cidade===cidade && r.acessoRodovia);
       const id=(cat==="banco" || ["construtor","paguemenos","variedade","crocase","prefeitura","giro"].includes(marca))?marca+"_"+cidade.id:marca;
       const ang=Math.atan2(rua.tz,rua.tx)+(lado>0?Math.PI:0);
@@ -736,7 +798,7 @@
         caixa({...ponto(22.25),tipo:"empresa",comp:12,larg:.5});
         caixa({...ponto(13.8),tipo:"empresa",comp:.56,larg:.6});
         caixa({...ponto(18,-5.25),tipo:"empresa",comp:.8,larg:6});
-        em.baias=[-2.85,2.85].map(u=>({...ponto(16.6,u),comp:4.55,larg:8.4}));
+        em.baias=[-8,8].map(u=>({...ponto(10.5,u),comp:4.55,larg:8.4}));
       }else caixa(predio);
       M.empresas.push(em);
       M.comercios[id]=em;
@@ -745,21 +807,21 @@
     filial(avenida.cidade,"magalu","Magazine Luiza","loja",308,1,"#0173d8");
     filial(avenida.cidade,"ws","WS · Troca de óleo","oleo",431,1,"#b81e32");
     for(const cidade of M.cidades){
-      const [i,n]={an:[234,476],co:[194,431],pa:[188,430],ca:[107,431],ho:[151,431],ja:[106,430]}[cidade.id];
+      const coords={an:[234,476],co:[194,431],pa:[188,430],ca:[107,431],ho:[151,431],ja:[106,430],sp:[180,450]}[cidade.id]; if(!coords)continue; const [i,n]=coords;
       filial(cidade,"itau","Itaú","banco",i,-1,"#ed6408");
       filial(cidade,"nubank","Nubank","banco",n,1,"#7408b7");
     }
     for(const cidade of M.cidades){
-      const [c,p]={an:[332,-503],co:[34,-306],pa:[163,-358],ca:[109,-234],ho:[73,-307],ja:[163,-358]}[cidade.id];
+      const coords={an:[332,-503],co:[34,-306],pa:[163,-358],ca:[150,-234],ho:[73,-307],ja:[163,-358],sp:[620,850]}[cidade.id]; if(!coords)continue; const [c,p]=coords;
       filial(cidade,"construtor","Casa do Construtor","loja",c,1,"#f4bb25");
       filial(cidade,"paguemenos","Supermercados Pague Menos","mercado",Math.abs(p),-1,"#ee710f");
     }
     filial(avenida.cidade,"buena","Buena Gente","mercado",108,1,"#e9cfaf");
     for(const cidade of M.cidades){
-      const [v,k]={an:[305,363],co:[234,307],pa:[106,232],ca:[194,242],ho:[234,307],ja:[188,232]}[cidade.id];
+      const coords={an:[305,363],co:[234,307],pa:[106,232],ca:[220,280],ho:[234,307],ja:[188,232],sp:[300,650]}[cidade.id]; if(!coords)continue; const [v,k]=coords;
       filial(cidade,"variedade","Shopping da Variedade","loja",v,-1,"#29345b");
-      filial(cidade,"giro","Giro Baixo Customs · "+cidade.nome,"custom",{an:401,co:502,pa:485,ca:173,ho:431,ja:485}[cidade.id],-1,"#10242c");
-      filial(cidade,"prefeitura","Prefeitura de "+cidade.nome,"prefeitura",{an:208,co:109,pa:135,ca:208,ho:109,ja:79}[cidade.id],1,"#155840");
+      const distGiro={an:401,co:502,pa:485,ca:173,ho:431,ja:485,sp:950}[cidade.id]; if(distGiro!==undefined)filial(cidade,"giro","Giro Baixo Customs · "+cidade.nome,"custom",distGiro,-1,"#10242c");
+      const distPref={an:208,co:109,pa:135,ca:208,ho:109,ja:79,sp:120}[cidade.id]; if(distPref!==undefined)filial(cidade,"prefeitura","Prefeitura de "+cidade.nome,"prefeitura",distPref,1,"#155840");
       filial(cidade,"crocase","Crocase · Cases e Acessórios","loja",k,1,"#13161b");
     }
     filial(M.porId.co,"marson_co","Marson · Casa & Construção","loja",151,-1,"#eddfba");
@@ -770,6 +832,10 @@
     M.muros=[];
     const vazios=new Set(M.cidades.map(c=>M.casas.filter(b=>b.cidade===c.id)
       .sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z))[1]));
+    const basesMorro=["r43","r15","r65"].map(id=>M.ruas.find(r=>r.id===id)?.balao).filter(Boolean);
+    for(const b of M.casas){
+      if(M.empresas.some(e=>e.cidade?.id===b.cidade && Math.hypot(e.x-b.x,e.z-b.z)<Math.hypot(e.comp||18,e.larg||12)/2+18) || basesMorro.some(p=>Math.hypot(p.x-b.x,p.z-b.z)<220))vazios.add(b);
+    }
     for(const [i,b] of M.casas.entries()){
       if(vazios.has(b))continue;
       const lado=(i*17%7<3?-1:1),h=[1,1.45,2.1,1.8,1.2][i*7%5];
@@ -825,9 +891,9 @@
     }
     M.morroEm=(x,z)=>M.morros.find(m=>Math.abs(x-m.box.x)<250&&Math.abs(z-m.box.z)<250);
     // Colinas largas ao longo das avenidas. A curva termina horizontal nas duas pontas.
-    M.colinas=M.ruas.filter(r=>r.avenida).map(r=>{
-      const pico={an:19,co:21,pa:30,ca:34,ho:17,ja:27}[r.cidade.id]*(r.nome.endsWith(" II") ? .82:1);
-      const largura={an:385,co:380,pa:475,ca:550,ho:375,ja:460}[r.cidade.id];
+    M.colinas=M.ruas.filter(r=>r.avenida&&r.cidade.id!=="sp").map(r=>{
+      const pico=({an:19,co:21,pa:30,ca:34,ho:17,ja:27,sp:8}[r.cidade.id]||8)*(r.nome.endsWith(" II") ? .82:1);
+      const largura=({an:385,co:380,pa:475,ca:550,ho:375,ja:460,sp:1100}[r.cidade.id]||500);
       const x=r.x0+r.tx*r.L/2,z=r.z0+r.tz*r.L/2;
       return {r,pico,largura,x,z,dx:Math.abs(r.tx)*r.L/2+Math.abs(r.nx)*largura,
         dz:Math.abs(r.tz)*r.L/2+Math.abs(r.nz)*largura};
@@ -884,6 +950,9 @@
         if(s===undefined)continue;
         anterior=s;
         const x=x0+s*tx,z=z0+s*tz;
+        const proximaRodovia=M.localizar(x,z,1); if(proximaRodovia && proximaRodovia.dist<=proximaRodovia.e.hw+2)continue;
+        const ruaProxima=M.localizarRua(x,z); if(ruaProxima && ruaProxima.e!==r && ruaProxima.dist<ruaProxima.e.hw+4)continue;
+        if(M.ruas.some(v=>v!==r && Math.abs((x-v.x0)*v.nx+(z-v.z0)*v.nz)<v.hw+4 && Math.abs((x-v.x0)*v.tx+(z-v.z0)*v.tz)<v.L/2+3))continue;
         const l={x,z,tx,tz,s,via:r,meia:hw-.15};
         M.lombadas.push(l);
         for(const a of [-12,12])for(const b of [-12,12]){
