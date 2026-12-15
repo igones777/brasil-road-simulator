@@ -1678,8 +1678,8 @@
       if(k.som.visible)for(const obj of k.falantes)obj.scale.setScalar(obj.userData.raio*(1+.48*pulso));
     }
     function suspensao(o,baixo){
-      const limite=o.moto?.045:o.perfil.carga?.135:.14;
-      const queda=typeof baixo==="number"?Math.max(-.08,Math.min(limite,baixo)):(baixo?(o.moto?.045:o.perfil.carga?.135:.095):0);
+      const limite=o.moto?.045:o.perfil.carga?.30:.30;
+      const queda=typeof baixo==="number"?Math.max(-.08,Math.min(limite,baixo)):(baixo?(o.moto?.045:o.perfil.carga?.30:.095):0);
       o.grupo.position.y=-queda;
       if(o.queda===queda)return;
       o.queda=queda;
@@ -2055,6 +2055,34 @@
       o.grupo.rotation.z+=Math.atan((M.altura(x+dx,z+dz)-M.altura(x-dx,z-dz))/3);
       o.grupo.rotation.x-=Math.atan((M.altura(x-dz,z+dx)-M.altura(x+dz,z-dx))/3);
     }
+    const faiscas = [];
+    const geoFaisca = new T.BoxGeometry(.018,.018,.11);
+    const matFaisca = new T.MeshBasicMaterial({color:0xffa12b,transparent:true,opacity:1});
+    let proximaFaisca=0;
+    function faiscarSobCarro(c,dt,altura){
+      for(let i=faiscas.length-1;i>=0;i--){
+        const f=faiscas[i];f.vida-=dt;
+        f.mesh.position.x+=f.vx*dt;f.mesh.position.y+=f.vy*dt;f.mesh.position.z+=f.vz*dt;
+        f.vy-=5.5*dt;f.mesh.material.opacity=Math.max(0,f.vida/.24);
+        if(f.vida<=0){scene.remove(f.mesh);faiscas.splice(i,1);}
+      }
+      const rebaixamento=Math.max(0,Number(altura)||0);
+      if(rebaixamento<.18||Math.abs(c.v||0)<1.1||relogioCena<proximaFaisca)return;
+      const a=c.ang||0,fx=Math.cos(a),fz=Math.sin(a),lado=-Math.sin(a),ladoZ=Math.cos(a);
+      const base=M.altura(c.x,c.z)+M.relevoLombada(c.x,c.z)+.035;
+      // Dois pontos de contato sob as laterais do assoalho; lombadas aumentam o atrito visual.
+      const lombada=M.relevoLombada(c.x+fx*.45,c.z+fz*.45)>M.relevoLombada(c.x-fx*.45,c.z-fz*.45);
+      const quantidade=lombada?7:4;
+      for(let i=0;i<quantidade&&faiscas.length<48;i++){
+        const ladoCarro=i%2?1:-1,atraso=(Math.random()-.5)*.75;
+        const mesh=new T.Mesh(geoFaisca,matFaisca.clone());
+        mesh.position.set(c.x-fx*.25+fx*atraso+lado*ladoCarro*.58,base,c.z-fz*.25+fz*atraso+ladoZ*ladoCarro*.58);
+        mesh.rotation.set(Math.random()*1.4,Math.random()*Math.PI,a);
+        scene.add(mesh);
+        faiscas.push({mesh,vida:.16+Math.random()*.12,vx:-fx*(.7+Math.random()*1.8)+lado*(Math.random()-.5)*1.2,vy:1.2+Math.random()*2.4,vz:-fz*(.7+Math.random()*1.8)+ladoZ*(Math.random()-.5)*1.2});
+      }
+      proximaFaisca=relogioCena+(lombada?.045:.095);
+    }
     function atualizar(estado) {
       pulsoFM=estado.pulso||0;
       for(const o of manchas){
@@ -2112,6 +2140,7 @@
         }
       }
       assentar(jogador,c);
+      faiscarSobCarro(c,dt||0,estado.altura??(estado.baixo?.095:0));
       jogador.pivos.forEach((pv) => (pv.rotation.y = -c.direcao));
       jogador.rodas.forEach((r,i) => (r.rotation.z = jogador.engate && i>=6 ? -c.giroBau : -c.giroRodas));
       const lz = c.luzes, aceso = lz.farol > 0;

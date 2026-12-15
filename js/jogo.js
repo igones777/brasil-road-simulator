@@ -560,7 +560,7 @@
   });
   $("painelCorpo").addEventListener("input", e=>{
     if(e.target.id!=="alturaSuspensao")return;
-    const v=Math.max(-8,Math.min(14,Number(e.target.value)))/100;
+    const v=Math.max(-8,Math.min(30,Number(e.target.value)))/100;
     J.vida.rebaixados[carro.modeloId]=Math.abs(v)<.005?0:v;
     const txt=$("alturaSuspensaoTxt");
     if(txt)txt.textContent=(v<-.005?"Elevada ":v>.005?"Rebaixada ":"Original ")+Math.abs(Math.round(v*100))+" cm";
@@ -1638,7 +1638,7 @@
       '<p>Cores e acessórios básicos grátis · As alterações ficam salvas neste veículo.</p><div class="customCores">'+
       '<label>Pintura '+cores("corCustom",cor)+'</label><label>Faróis '+cores("farolCustom",op.farol||"#fff4e0")+'</label>'+
       '<label>LED '+cores("ledCustom",op.led||"#16e8b2")+'</label></div>'+
-      botao("cores","Aplicar cores")+'<div class="item"><div class="txt"><b>Altura da suspensão</b><br><small id="alturaSuspensaoTxt">'+(altura()<-.005?"Elevada ":altura()>.005?"Rebaixada ":"Original ")+Math.abs(Math.round(altura()*100))+' cm</small></div><input id="alturaSuspensao" type="range" min="-8" max="14" step="1" value="'+Math.round(altura()*100)+'" aria-label="Altura da suspensão"></div>'+
+      botao("cores","Aplicar cores")+'<div class="item"><div class="txt"><b>Altura da suspensão</b><br><small id="alturaSuspensaoTxt">'+(altura()<-.005?"Elevada ":altura()>.005?"Rebaixada ":"Original ")+Math.abs(Math.round(altura()*100))+' cm</small></div><input id="alturaSuspensao" type="range" min="-8" max="30" step="1" value="'+Math.round(altura()*100)+'" aria-label="Altura da suspensão"></div>'+
       botao("neon",op.neon?"Remover neon":"Instalar neon")+botao("som",op.som?"Remover caixas":(id==="picapeus"||id==="saveiro_summer_1997"||Fisica.CARROS[id].forma==="picape")?"Paredão na caçamba":"Instalar caixas de som")+
       '<div class="item"><div class="txt"><b>20 modelos de rodas</b><br><small>Do raio fino ao grosso, mesh, esportivas, pretas, bronze e off-road</small></div><select id="modeloAroCustom">'+opcoesRodas+'</select></div>'+
       '<p>Com as caixas instaladas, abra Som do carro e escolha uma música. O grave acompanha a batida.</p>'+
@@ -1668,7 +1668,7 @@
     salvarJogo(true);abrirCustom();
   };
   const podeBaixar=()=>!manobra;
-  const altura=()=>{const v=J.vida.rebaixados[carro.modeloId];return typeof v==="boolean"?(v?.095:0):Math.max(-.08,Math.min(.14,Number(v)||0));};
+  const altura=()=>{const v=J.vida.rebaixados[carro.modeloId];return typeof v==="boolean"?(v?.095:0):Math.max(-.08,Math.min(.30,Number(v)||0));};
   const baixo=()=>podeBaixar() && altura()>.005;
   ACOES_PAINEL.altura=()=>{
     if(!noBox() || carro.motorLigado || Math.abs(carro.v)>.1 || !podeBaixar())return;
