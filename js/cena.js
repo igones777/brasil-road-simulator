@@ -1138,7 +1138,7 @@
     // ---------- árvores (instâncias) ----------
     const dummy = new T.Object3D();
     const tiposArvore = {
-      comum: { tronco: new T.CylinderGeometry(0.14, 0.22, 2.4, 6).translate(0, 1.2, 0), copa: fundir([new T.IcosahedronGeometry(1.7, 0).translate(0, 3.3, 0), new T.IcosahedronGeometry(1.2, 0).translate(0.6, 4.1, 0.3)]), mt: "tronco", mc: "folhas" },
+      comum: { tronco: new T.CylinderGeometry(0.14, 0.24, 2.65, 7).translate(0, 1.325, 0), copa: fundir([new T.IcosahedronGeometry(1.45, 1).scale(1.12, 0.92, 1).translate(0, 3.15, 0), new T.IcosahedronGeometry(1.18, 1).scale(1, 1.08, 1).translate(-0.92, 3.75, 0.12), new T.IcosahedronGeometry(1.22, 1).scale(1.08, 0.96, 1).translate(0.88, 3.72, -0.18), new T.IcosahedronGeometry(1.05, 1).scale(1, 1.12, 1).translate(0.12, 4.35, 0.28), new T.IcosahedronGeometry(0.82, 1).scale(1.12, 0.92, 1).translate(-0.35, 3.45, -0.82)]), mt: "tronco", mc: "folhas" },
       laranja: { tronco: new T.CylinderGeometry(0.1, 0.15, 0.9, 5).translate(0, 0.45, 0), copa: new T.IcosahedronGeometry(1.5, 0).scale(1, 0.85, 1).translate(0, 1.8, 0), mt: "tronco", mc: "laranjeira" },
       eucalipto: { tronco: new T.CylinderGeometry(0.12, 0.2, 11, 5).translate(0, 5.5, 0), copa: new T.IcosahedronGeometry(1.6, 0).scale(1, 2.2, 1).translate(0, 11, 0), mt: "troncoClaro", mc: "eucalipto" },
     };
@@ -1204,6 +1204,61 @@
         mundo.add(tronco,folhas);
       }
     }
+    // ---------- vegeta??o rasteira rural (inst?ncias leves) ----------
+    // Touceiras de capim e moitas d?o escala ao pasto sem criar milhares de meshes individuais.
+    {
+      const limite=q==="baixo"?650:q==="medio"?1350:2100;
+      const passo=q==="baixo"?18:q==="medio"?13:10.5;
+      const capimGeo=fundir([
+        new T.ConeGeometry(.13,.78,4).translate(0,.39,0),
+        new T.ConeGeometry(.12,.66,4).rotateZ(.34).translate(.13,.32,0),
+        new T.ConeGeometry(.11,.7,4).rotateZ(-.31).translate(-.12,.35,.04),
+        new T.ConeGeometry(.10,.58,4).rotateX(.28).translate(.03,.29,-.13)
+      ]);
+      const capimMat=new T.MeshStandardMaterial({color:0x9aa85a,roughness:1});
+      const capim=new T.InstancedMesh(capimGeo,capimMat,limite), d=new T.Object3D(), cor=new T.Color();
+      let n=0, semente=0;
+      for(const f of M.campos){
+        if(f.tipo!=="pasto")continue;
+        for(let x=-f.comp/2+5;x<f.comp/2-4 && n<limite;x+=passo){
+          for(let z=-f.larg/2+5;z<f.larg/2-4 && n<limite;z+=passo){
+            const k=++semente, jx=Math.sin(k*12.9898)*1.8, jz=Math.cos(k*7.233)*1.8;
+            d.position.set(f.x+x+jx,.02,f.z+z+jz);
+            d.rotation.set(0,(k*2.399)%6.283,0);
+            const h=.68+((Math.sin(k*4.17)+1)*.5)*.58;
+            d.scale.set(.78+((Math.cos(k*2.31)+1)*.5)*.42,h,.78+((Math.sin(k*8.13)+1)*.5)*.42);
+            d.updateMatrix();capim.setMatrixAt(n,d.matrix);
+            const tom=.88+((Math.sin(k*3.71)+1)*.5)*.22;
+            capim.setColorAt(n,cor.setRGB(tom,Math.min(1,tom*1.02),tom*.72));n++;
+          }
+        }
+        if(n>=limite)break;
+      }
+      capim.count=n;capim.castShadow=false;capim.receiveShadow=false;mundo.add(capim);
+
+      // Moitas baixas irregulares nas bordas dos pastos, sem bloquear as pistas.
+      const maxMoitas=q==="baixo"?90:q==="medio"?170:260;
+      const moitaGeo=fundir([
+        new T.IcosahedronGeometry(.72,1).scale(1.15,.78,1).translate(-.42,.48,0),
+        new T.IcosahedronGeometry(.78,1).scale(1,.82,.92).translate(.38,.52,.12),
+        new T.IcosahedronGeometry(.56,1).scale(1.1,.9,1).translate(0,.82,-.22)
+      ]);
+      const moitas=new T.InstancedMesh(moitaGeo,new T.MeshStandardMaterial({color:0x426d36,roughness:1}),maxMoitas);
+      let nm=0;
+      for(const f of M.campos){
+        if(f.tipo!=="pasto"||nm>=maxMoitas)continue;
+        for(let a=-f.comp/2+7;a<f.comp/2-5 && nm<maxMoitas;a+=19){
+          for(const lado of [-1,1]){
+            const k=nm+1, z=f.z+lado*(f.larg/2-5)+Math.sin(k*2.7)*1.6;
+            d.position.set(f.x+a+Math.cos(k*1.9)*1.5,.02,z);
+            d.rotation.set(0,k*1.71,0);d.scale.set(.72+(k%4)*.12,.72+(k%3)*.1,.72+(k%5)*.08);d.updateMatrix();
+            moitas.setMatrixAt(nm,d.matrix);moitas.setColorAt(nm,cor.setHSL(.27+(k%5)*.012,.34,.27+(k%4)*.025));nm++;
+          }
+        }
+      }
+      moitas.count=nm;moitas.castShadow=false;moitas.receiveShadow=true;mundo.add(moitas);
+    }
+
     // ---------- postes de luz ----------
     const postesGeo = [], lampadasGeo = [],cabos=[];
     let anterior;
