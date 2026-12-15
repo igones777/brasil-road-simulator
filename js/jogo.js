@@ -1567,11 +1567,12 @@
     if(ape || manobra)return null;
     if(Fisica.pontoNaCaixa(carro.x,carro.z,M.dismarlub.box))return M.dismarlub;
     for(const c of M.cidades){
-      const loja=M.comercios["giro_"+c.id];
-      if(Fisica.pontoNaCaixa(carro.x,carro.z,loja.box)||loja.baias.some(b=>Fisica.pontoNaCaixa(carro.x,carro.z,b)))return loja;
+      const loja=M.comercios?.["giro_"+c.id];
+      if(!loja)continue;
+      if(Fisica.pontoNaCaixa(carro.x,carro.z,loja.box)||loja.baias?.some(b=>Fisica.pontoNaCaixa(carro.x,carro.z,b)))return loja;
     }
-    const ws=M.comercios.ws;
-    return ws.baias.some(b=>Fisica.pontoNaCaixa(carro.x,carro.z,b))?ws:null;
+    const ws=M.comercios?.ws;
+    return ws?.baias?.some(b=>Fisica.pontoNaCaixa(carro.x,carro.z,b))?ws:null;
   }
   const escapamentos=[
     ["Original",0,""],["Ponteira inox",380,"#d8e5ed"],["Duplo preto",740,"#353843"],
