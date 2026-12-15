@@ -157,10 +157,10 @@
       encostos = [-0.37, 0.37].flatMap((z) => [caixaGeo(0.12, 0.82, 0.46, -0.8, p.capo + 0.3, z, -0.16), caixaGeo(0.2, 0.55, 0.07, -0.74, p.capo + 0.2, z - 0.24, -0.16), caixaGeo(0.2, 0.55, 0.07, -0.74, p.capo + 0.2, z + 0.24, -0.16)]);
       cabecas = [];
     } else {
-      const frenteBancoX=veiculo.modelo==="ram3500"?.34:-.45, frenteBancoZ=veiculo.modelo==="ram3500"?.48:.37; bancos = [-frenteBancoZ, frenteBancoZ].map((z) => caixaGeo(0.58, 0.15, 0.56, frenteBancoX, p.capo - 0.05, z)); encostos = [-frenteBancoZ, frenteBancoZ].map((z) => caixaGeo(0.14, 0.68, 0.56, frenteBancoX - 0.31, p.capo + 0.22, z, -0.2)); cabecas = EST.antigo ? [] : [-frenteBancoZ, frenteBancoZ].map((z) => caixaGeo(0.12, 0.18, 0.28, frenteBancoX - 0.39, p.capo + 0.48, z, -0.2));
+      const frenteBancoX=-.45, frenteBancoZ=veiculo.modelo==="ram3500"?.48:.37; bancos = [-frenteBancoZ, frenteBancoZ].map((z) => caixaGeo(0.58, 0.15, 0.56, frenteBancoX, p.capo - 0.05, z)); encostos = [-frenteBancoZ, frenteBancoZ].map((z) => caixaGeo(0.14, 0.68, 0.56, frenteBancoX - 0.31, p.capo + 0.22, z, -0.2)); cabecas = EST.antigo ? [] : [-frenteBancoZ, frenteBancoZ].map((z) => caixaGeo(0.12, 0.18, 0.28, frenteBancoX - 0.39, p.capo + 0.48, z, -0.2));
     }
     // Limita os assentos ao espaço útil sob o teto, inclusive nas cabines curtas.
-    const bancoX=p.carga?dx:Math.max(dx,p.xTT+1.05);
+    const bancoX=(p.carga||veiculo.modelo==="ram3500")?dx:Math.max(dx,p.xTT+1.05);
     const ajustarBanco=(geo,x)=>{
       const sy=p.carga?1:Math.min(1,(p.teto-p.capo-.095)/.73);
       geo.translate(0,-p.capo,0).scale(1,sy,1).translate(x,p.capo-(p.carga ? .28:0),0);
