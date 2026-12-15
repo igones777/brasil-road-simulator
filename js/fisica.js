@@ -445,8 +445,8 @@
     arrasto: 0.0004,         // resistência do ar (× v²)
     terra: 1.6,              // resistência extra fora do asfalto
     creepVel: 1.6, creepAcel: 0.9,     // 1ª/ré sem acelerar: o carro anda devagar
-    volanteVel: 1.5,         // rad/s das rodas segurando a seta (parado; diminui com a velocidade)
-    volanteRetorno: 1.1, volanteRetornoPorVel: 0.07,
+    volanteVel: 1.32,        // resposta progressiva da direcao, sem esterco exagerado
+    volanteRetorno: 1.25, volanteRetornoPorVel: 0.075,
     giroVolanteMax: 7.5,     // quanto o VOLANTE gira no batente (rad ≈ 430°)
     embreagemSolta: 2.2,     // velocidade com que a embreagem acopla ao soltar (/s)
     embreagemAssist: 3.2,    // com assistência: a embreagem automática acopla mais rápido
@@ -677,8 +677,8 @@
     // O auxílio urbano desaparece gradualmente até 72 km/h.
     const urbano = Math.max(0, Math.min(1, (20 - av) / 9));
     const moto = S.tipo === "moto";
-    const maxDir = S.direcaoMax * (1 + urbano * (moto ? 0.29 : 0.34)) / (1 + Math.pow(av / 24, 2) * 0.45);
-    const taxa = MOTOR.volanteVel * (1 + 1.4 * urbano) / (1 + av / 12);
+    const maxDir = S.direcaoMax * (moto ? 0.76 : 0.91) * (1 + urbano * (moto ? 0.16 : 0.22)) / (1 + Math.pow(av / (moto ? 20 : 23), 2) * 0.52);
+    const taxa = MOTOR.volanteVel * (moto ? 0.78 : 0.9) * (1 + 1.1 * urbano) / (1 + av / (moto ? 10 : 14));
     if (moto) {
       // L puxa a frente, soltar deixa a gravidade baixar. O freio interrompe a manobra.
       const pode = c.motorLigado && !c.caido && !c.freioMao && c.v > 1.5 &&

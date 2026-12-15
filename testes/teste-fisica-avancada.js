@@ -1,4 +1,4 @@
-﻿const assert = require("node:assert/strict");
+const assert = require("node:assert/strict");
 require("../js/fisica.js");
 
 // Alternância de tração preserva a configuração no estado do veículo.
@@ -11,6 +11,21 @@ assert.equal(carro.tracaoAtual, "dianteira");
 assert.equal(Fisica.alternarTracao(carro).ok, true);
 assert.equal(carro.tracaoAtual, "traseira");
 assert.equal(Fisica.alternarTracao(Fisica.criarCarro({ modelo: "mt07" })).ok, false);
+
+// Direção dos carros e motos tem batentes mais contidos e resposta própria.
+const direcaoCarro = Fisica.criarCarro({ modelo: "m3" });
+direcaoCarro.v = 10;
+direcaoCarro.motorLigado = true;
+direcaoCarro.freioMao = false;
+for (let i = 0; i < 180; i++) Fisica.atualizarCarro(direcaoCarro, { direita: true }, 1 / 60, { aderencia: 8.5 });
+assert(direcaoCarro.limiteDirecao < 0.61, "carro deve limitar o esterço em baixa velocidade");
+const direcaoMoto = Fisica.criarCarro({ modelo: "mt07" });
+direcaoMoto.v = 10;
+direcaoMoto.motorLigado = true;
+direcaoMoto.freioMao = false;
+for (let i = 0; i < 180; i++) Fisica.atualizarCarro(direcaoMoto, { direita: true }, 1 / 60, { aderencia: 8.5 });
+assert(direcaoMoto.limiteDirecao < 0.62, "moto deve ter batente de direção reduzido");
+console.log("OK direção mais contida para carros e motos");
 
 // Tração traseira com acelerador e volante desenvolve deriva progressiva.
 carro.marcha = "1";

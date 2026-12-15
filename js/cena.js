@@ -2018,8 +2018,8 @@
         if (o.pivos) o.pivos.forEach((pv) => (pv.rotation.y = -(m.direcao || 0)));
         if (o.moto) {
           const lat = ((m.v || 0) ** 2 / o.perfil.eixo) * Math.tan(m.direcao || 0);
-          const alvo = m.caido ? 1.38 : Math.max(-0.7, Math.min(0.7, Math.atan(lat / 9.8)));   // derrubada: deitada
-          o.inc = (o.inc || 0) + (alvo - (o.inc || 0)) * 0.15;
+          const alvo = m.caido ? 1.38 : Math.max(-0.74, Math.min(0.74, Math.atan(lat / 9.8)));   // derrubada: deitada
+          o.inc = (o.inc || 0) + (alvo - (o.inc || 0)) * 0.11;
           o.grupo.rotation.x = o.inc;
         }
         assentar(o,m);
@@ -2462,9 +2462,9 @@
       // moto deita na curva: tan(inclinação) = aceleração lateral / g
       if (jogador.moto) {
         const lat = (c.v * c.v / S.entreEixos) * Math.tan(c.direcao) * (c.derrapando ? 0.7 : 1);
-        let alvoInc = Math.max(-0.85, Math.min(0.85, Math.atan(lat / 9.8)));
+        let alvoInc = Math.max(-0.74, Math.min(0.74, Math.atan(lat / 9.8)));
         if (c.caido) alvoInc = inclinacao >= 0 ? 1.38 : -1.38;          // caiu: moto deitada no chão
-        inclinacao += (alvoInc - inclinacao) * Math.min(1, dt * 6);
+        inclinacao += (alvoInc - inclinacao) * Math.min(1, dt * 5);
         jogador.grupo.rotation.x = inclinacao * (1 - 0.7 * c.grau);
         // Gire moto e piloto em torno do eixo da roda traseira, mantendo o pneu no chão.
         const eixo = jogador.rodas[1].position;

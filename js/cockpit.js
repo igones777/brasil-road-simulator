@@ -596,7 +596,7 @@
     function atualizar(c, est) {
       const S = Fisica.ficha(c);
       const proporcaoDirecao = Math.max(-1,Math.min(1,(c.direcao || 0) / (c.limiteDirecao || S.direcaoMax)));
-      giro.rotation.z = proporcaoDirecao * 4.5; // cerca de 258 graus entre batentes, acompanhando o ângulo real das rodas
+      giro.rotation.z = proporcaoDirecao * 3.8; // giro visual mais contido e proporcional, cerca de 218 graus entre batentes
       atualizarMaos();
       animarTrocaMarcha(c, est.dt);
       const Hm = S.marchas > 5 ? H6 : H;
