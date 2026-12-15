@@ -459,7 +459,7 @@
   // Clio II 5 portas: propor??es compactas e rodas mais estreitas.
   PERFIS.clio_2004.lr=.175;
   // RAM 3500 dually: pneus altos, laterais reforçadas e caçamba elevada.
-  Object.assign(PERFIS.ram3500,{lr:.42,B:.595});
+  Object.assign(PERFIS.ram3500,{lr:.44,B:.655});
   PERFIS.clio_2004.B=.255;
   PERFIS.clio_2004.nariz=.704;
   PERFIS.clio_2004.capo=.86;
@@ -644,8 +644,8 @@
         preto.push(caixaGeo(.16,.27,.12,.78,1.48,lado*1.19));
         metal.push(caixaGeo(.07,.19,.025,.87,1.48,lado*1.255));
         // Estribo lateral comprido.
-        metal.push(caixaGeo(2.75,.075,.10,-.05,.31,lado*1.105));
-        preto.push(caixaGeo(2.72,.035,.14,-.05,.265,lado*1.105));
+        metal.push(caixaGeo(2.35,.075,.10,-.05,.34,lado*1.30));
+        preto.push(caixaGeo(2.32,.035,.14,-.05,.295,lado*1.30));
       }
       metal.push(caixaGeo(.19,.17,2.18,x+.06,p.B+.07,0));
       preto.push(caixaGeo(.10,.09,1.42,x+.165,p.B+.065,0));
@@ -1414,7 +1414,7 @@
         // Eixo traseiro dually: dois pneus largos por lado, como na RAM 3500 HD.
         if(modelo==="ram3500" && i===1){
           const interno=new T.Mesh(G.roda,matsRoda);
-          interno.position.z=-lado*.405;
+          interno.position.z=-lado*.47;
           interno.castShadow=true;
           pivo.add(interno); rodas.push(interno);
         }

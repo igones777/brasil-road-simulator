@@ -1712,7 +1712,7 @@
         if(prefixo==="r"){suspensao(o,m.altura??m.baixo);visual(o,m.custom,m.fm?pulsoFM:0,m.cortando&&!m.aPe);}
         o.grupo.rotation.set(0,-m.ang,0,"YZX");
         if(o.engate)o.engate.rotation.y=-(m.dobra||0);
-        o.rodas.forEach((r) => (r.rotation.z = -(m.andou || 0) / 0.33));
+        const raioVisual=o.perfil?.r||.33; o.rodas.forEach((r) => (r.rotation.z = -(m.andou || 0) / raioVisual));
         if (o.pivos) o.pivos.forEach((pv) => (pv.rotation.y = -(m.direcao || 0)));
         if (o.moto) {
           const lat = ((m.v || 0) ** 2 / o.perfil.eixo) * Math.tan(m.direcao || 0);

@@ -400,7 +400,7 @@
     ["sahara300","Honda","XRE 300 Sahara","trail",2.19,.82,1.78,1.43,.345,149,25,149,"#ed3924","traseira"],
     ["mt07","Yamaha","MT-07","street",2.08,.78,1.65,1.40,.31,184,73,210,"#224ddd","traseira"],
     ["r1300gs","BMW","R 1300 GS","trail",2.21,1,1.81,1.52,.34,237,145,225,"#ebedf0","traseira"],
-    ["ram3500","RAM","3500","picape",6.35,2.32,2.22,3.90,.62,3900,377,170,"#393b41","integral"],
+    ["ram3500","RAM","3500","picape",6.35,2.32,2.22,3.90,.68,3900,377,170,"#393b41","integral"],
     ["raptor","Ford","Ranger Raptor","picape",5.38,2.03,1.93,3.27,.42,2450,397,180,"#ea561d","integral"],
     ["strada","Fiat","Strada Ultra","picape",4.48,1.73,1.60,2.74,.326,1250,130,180,"#a32a2b","dianteira"],
     ["saveiro_extreme","Volkswagen","Saveiro Extreme","picape",4.49,1.72,1.56,2.75,.32,1150,116,177,"#e3e5e4","dianteira"],
@@ -434,6 +434,8 @@
       grip:sport?1.17:1,terra:forma==="trail"? .36:alto? .68:1.13,arrasto:alto?1.08:.78,freio:sport?1.16:1,
       suspensao:alto?1.18:sport? .79:1,tanque:moto?17:alto?78:54,consumo:moto? .48:peso/1190,somGrave:cv>240,diesel};
   }
+  // RAM 3500 HD: direção mais pesada, suspensão de carga firme e frenagem dimensionada para 3,9 t.
+  Object.assign(CARROS.ram3500,{direcaoMax:.50,grip:.96,arrasto:1.12,freio:.92,suspensao:1.08});
   const ehMoto = (id) => !!(CARROS[id] && CARROS[id].tipo === "moto");
 
   const MOTOR = {
