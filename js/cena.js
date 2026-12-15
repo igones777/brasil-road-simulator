@@ -2364,20 +2364,25 @@
     }
     // ---------- dia e noite ----------
     let noite = 0;
-    const corDia = new T.Color(0xa9cbee), corNoite = new T.Color(0x070b18), corPor = new T.Color(0xf0a060), tmp = new T.Color();
+    const corDia = new T.Color(0xa9cbee), corNoite = new T.Color(0x182438), corPor = new T.Color(0xf0a060), tmp = new T.Color();
+    const lua = new T.DirectionalLight(0x9db8e8, 0); scene.add(lua);
     function ceuPelaHora(hora, px, pz) {
+      // Protege a cena contra horário inválido vindo de saves antigos.
+      hora = Number.isFinite(Number(hora)) ? ((Number(hora) % 24) + 24) % 24 : 12;
       const a = ((hora - 6) / 24) * 2 * PI;                  // 6h nasce, 18h se põe
       const alt = Math.sin(a), luz = Math.max(0, Math.min(1, alt * 3 + 0.25));
       noite = 1 - luz;
       const por = Math.max(0, 1 - Math.abs(alt) * 2.7) * (alt > -0.25 ? 1 : 0);
       tmp.copy(corNoite).lerp(corDia, luz).lerp(corPor, por * 0.64);
       scene.background.copy(tmp); scene.fog.color.copy(tmp); ceuMat.color.copy(tmp);
-      hemi.intensity = 0.18 + luz * 0.95;
-      MD.luzReflexo(0.12 + luz * 0.88);
+      hemi.intensity = 0.42 + luz * 0.78;
+      lua.intensity = noite * 0.62;
+      MD.luzReflexo(0.2 + luz * 0.8);
       sol.intensity = luz * 2.6;
       sol.color.set(0xfff1dc).lerp(new T.Color(0xffa060), por);
       const dx = Math.cos(a) * 0.6, dy = Math.max(0.08, alt), dz = 0.45;
       const cota=M.altura(px,pz);sol.position.set(px + dx * 120, cota+dy * 120, pz + dz * 120); sol.target.position.set(px, cota, pz); sol.target.updateMatrixWorld();
+      lua.position.set(px - dx * 100, cota + Math.max(0.35, -alt) * 110, pz - dz * 100); lua.target.position.set(px, cota, pz); lua.target.updateMatrixWorld();
       solBola.position.set(px + Math.cos(a) * VISTA, Math.sin(a) * VISTA, pz + 0.3 * VISTA); solBola.visible = alt > -0.05;
       brilho.material.opacity = luz * (0.58 + por * 0.42);
       ceu.position.set(px, 0, pz); estrelas.position.set(px, 0, pz);
