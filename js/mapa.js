@@ -495,7 +495,7 @@
       { cat: "pecas", nome: "Auto Peças Nacional", comp: 18, larg: 12, alt: 6, cor: 0xcfcfcf, letra: "#ffffff", fundo: "#e0601b" },
       { cat: "academia", nome: "Academia Força Total", comp: 18, larg: 12, alt: 7, cor: 0x3a3a3f, letra: "#111111", fundo: "#ffcc00" },
     ];
-    ["Bazar Primavera","Café da Praça","Oficina Dois Irmãos","Casa das Tintas","Pizzaria da Vila","Ótica Central","Livraria Horizonte","Mercado do Bairro","Loja de Motos","Pet Shop Amigo","Sorveteria Tropical","Materiais Paulista"].forEach((nome,i)=>{
+    ["Bazar Primavera","Café da Praça","Oficina Dois Irmãos","Casa das Tintas","Pizzaria da Vila","Ótica Central","Livraria Horizonte","Mercado do Bairro","Loja de Motos","Pet Shop Amigo","Sorveteria Tropical","Materiais Paulista","Açougue do Bairro","Dona Farinha Padaria","Pastelaria Central","Lava Rápido Brilho","Mundo dos Calçados","Papelaria Escolar","Casa das Rações","Rei do Açaí","Espetinho do Zé","Floricultura Primavera","Conveniência Avenida","Depósito São José","Vidraçaria Nogueira","Studio Fitness","Chaveiro Avenida","Eletrônica do Centro","Moda & Cia","Hortifruti da Praça","Ponto do Celular"].forEach((nome,i)=>{
       EMPRESAS.push({cat:"loja",nome,comp:14+i%4*2,larg:11,alt:5+i%3,cor:0xf3e6cf,letra:"#ffffff",fundo:["#166350","#ac4025","#225183","#694380"][i%4]});
     });
     const MARCOS = {
@@ -533,7 +533,7 @@
       if (!ruas.length) continue;
       const lista = [{ cat: "delegacia", nome: "Delegacia de Polícia", comp: 22, larg: 13, alt: 7, cor: 0xeef1f6, letra: "#ffffff", fundo: "#14306b" }];
       if (MARCOS[c.id]) lista.push(MARCOS[c.id]);
-      const sorteio = EMPRESAS.slice().sort(() => rand() - 0.5).slice(0, 4 + 5*c.porte);
+      const sorteio = EMPRESAS.slice().sort(() => rand() - 0.5).slice(0, 5 + 6*c.porte);
       lista.push(...sorteio);
       if (!lista.some(e=>e.nome==="Mundo dos Brinquedos")) lista.push(EMPRESAS.find(e=>e.nome==="Mundo dos Brinquedos"));
       let iRua = 0;
