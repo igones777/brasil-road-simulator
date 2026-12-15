@@ -2047,7 +2047,8 @@
       const lx=-Math.sin(c.ang||0)*largura,lz=Math.cos(c.ang||0)*largura;
       const queda=(a,b)=>(M.buracoEm(a+lx,b+lz)||M.buracoEm(a-lx,b-lz))?.profundidade||0;
       const qf=queda(x+ex,z+ez),qt=queda(x-ex,z-ez);
-      o.grupo.position.y+=h+(frente+tras-qf-qt)/2;
+      // Altura absoluta por quadro: evita acumular relevo e deslocamento da suspensão.
+      o.grupo.position.y=-(o.queda||0)+h+(frente+tras-qf-qt)/2;
       o.grupo.rotation.z+=Math.atan((qt-qf)/(2*e));
       o.grupo.rotation.z+=Math.atan((frente-tras)/(2*e));
       if(!h)return;
