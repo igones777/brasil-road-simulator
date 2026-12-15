@@ -1695,8 +1695,12 @@
     const capacete = new T.Mesh(new T.SphereGeometry(0.155, 16, 12), op.corCapacete ? matPintura(op.corCapacete) : pintura); capacete.castShadow = true; cabeca.add(capacete);
     const viseira = new T.Mesh(new T.SphereGeometry(0.158, 14, 8, PI - 0.75, 1.5, 1.05, 0.75), mat("escuro")); cabeca.add(viseira);
 
-    // A R 1300 GS tem porte maxi-trail: largura visual ampliada no eixo lateral, sem alterar altura ou comprimento.
-    if (modelo === "r1300gs") grupo.scale.set(1, 1, 2.0);
+    // Mantem o porte original e alarga somente as pecas da moto no eixo lateral; piloto sem deformacao.
+    if (modelo === "r1300gs") {
+      for (const parte of grupo.children) {
+        if (parte !== piloto) parte.scale.z = 1.22;
+      }
+    }
     const perfil = Object.assign({ moto: true }, p);
     return { grupo, rodas: [rodaF, rodaT], pivos: [frente], frente, mats, pinturaMat: pintura, giro: null, perfil, modelo, moto: true, piloto, cabeca, olhoPiloto: new T.Vector3(cab[0] + 0.07, cab[1] + 0.01, 0) };
   }
