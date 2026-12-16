@@ -1790,7 +1790,22 @@
     if (J.trabalho) { avisar("Você está num trabalho: a rota segue o trabalho", "erro"); return; }
     definirDestino({ cidade: c }); desenharMapa();
   });
-  $("mapaGrande").addEventListener("wheel", (ev) => { ev.preventDefault(); zoomMapa = Math.max(0.6, Math.min(8, zoomMapa * (ev.deltaY < 0 ? 1.2 : 1 / 1.2))); desenharMapa(); }, { passive: false });
+  $("mapaGrande").addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const cv = $("mapaGrande"), rect = cv.getBoundingClientRect();
+    const px = (ev.clientX - rect.left) * (cv.width / rect.width);
+    const py = (ev.clientY - rect.top) * (cv.height / rect.height);
+    const antes = escalaMapa(cv);
+    // Mantém o ponto sob o cursor no mesmo lugar enquanto aproxima/afasta.
+    const mundoX = centroMapa.x + (px - cv.width / 2) / antes;
+    const mundoZ = centroMapa.z + (py - cv.height / 2) / antes;
+    const fator = ev.deltaY < 0 ? 1.22 : 1 / 1.22;
+    zoomMapa = Math.max(0.45, Math.min(16, zoomMapa * fator));
+    const depois = escalaMapa(cv);
+    centroMapa.x = mundoX - (px - cv.width / 2) / depois;
+    centroMapa.z = mundoZ - (py - cv.height / 2) / depois;
+    desenharMapa();
+  }, { passive: false });
 
   // ---------- minimapa ----------
   function desenharMinimapa() {
