@@ -108,7 +108,10 @@
     veiculo.grupo.add(g);
     // cabine avançada (perua): motorista sentado lá na frente, em cima da roda
     const dx = p.xPB - 0.86;
-    const olho = new T.Vector3(p.cacamba&&!p.dupla ? p.xTT+.52 : -0.40 + dx, Math.min(p.teto - 0.155, p.capo + (p.carga ? .42 : .335)), -0.37);
+    // O banco e a posição dos olhos usam o mesmo deslocamento em todos os veículos.
+    // Evita motorista fora do assento quando a cabine é curta ou a distância entre eixos é grande.
+    const bancoX=(p.carga||veiculo.modelo==="ram3500")?dx:Math.max(dx,p.xTT+1.05);
+    const olho = new T.Vector3(bancoX - 0.40, Math.min(p.teto - 0.155, p.capo + (p.carga ? .42 : .335)), -0.37);
     const EST = p.carga ? {...ESTILOS.sedan,volante:"onibus",painel:0x27333c,friso:0xb8bcc2} : ESTILOS[veiculo.modelo] || ESTILOS.hatch;
     const pintura = veiculo.grupo.children[0].material;
     const corDe = (c) => (c === "pintura" ? pintura.color.getHex() : c);
@@ -160,7 +163,6 @@
       const frenteBancoX=-.45, frenteBancoZ=veiculo.modelo==="ram3500"?.48:.37; bancos = [-frenteBancoZ, frenteBancoZ].map((z) => caixaGeo(0.58, 0.15, 0.56, frenteBancoX, p.capo - 0.05, z)); encostos = [-frenteBancoZ, frenteBancoZ].map((z) => caixaGeo(0.14, 0.68, 0.56, frenteBancoX - 0.31, p.capo + 0.22, z, -0.2)); cabecas = EST.antigo ? [] : [-frenteBancoZ, frenteBancoZ].map((z) => caixaGeo(0.12, 0.18, 0.28, frenteBancoX - 0.39, p.capo + 0.48, z, -0.2));
     }
     // Limita os assentos ao espaço útil sob o teto, inclusive nas cabines curtas.
-    const bancoX=(p.carga||veiculo.modelo==="ram3500")?dx:Math.max(dx,p.xTT+1.05);
     const ajustarBanco=(geo,x)=>{
       const sy=p.carga?1:Math.min(1,(p.teto-p.capo-.095)/.73);
       geo.translate(0,-p.capo,0).scale(1,sy,1).translate(x,p.capo-(p.carga ? .28:0),0);

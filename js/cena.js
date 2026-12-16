@@ -462,8 +462,19 @@
       const agua=new T.Mesh(geo,new T.MeshStandardMaterial({color:rio.id==="tiete"?0x477d91:0x4b91a0,roughness:.24,metalness:.08,transparent:true,opacity:.88,side:T.DoubleSide}));
       agua.receiveShadow=true;mundo.add(agua);
     }
+    // Lagoa dos Pássaros: margem de terra, água rasa e reflexo suave.
+    for(const lago of (M.lagos||[])){
+      const g=new T.Group();g.position.set(lago.x,-.12,lago.z);g.rotation.y=-lago.ang;mundo.add(g);
+      const margem=new T.Mesh(new T.CircleGeometry(1,64).rotateX(-PI/2),new T.MeshStandardMaterial({color:0x6f7754,roughness:1}));
+      margem.scale.set(lago.comprimento*.56,1,lago.largura*.56);g.add(margem);
+      const agua=new T.Mesh(new T.CircleGeometry(1,64).rotateX(-PI/2),new T.MeshStandardMaterial({color:0x397f91,roughness:.19,metalness:.08,transparent:true,opacity:.9}));
+      agua.scale.set(lago.comprimento*.5,1,lago.largura*.5);agua.position.y=.045;g.add(agua);
+      for(let i=0;i<18;i++){const a=i*Math.PI*2/18,rocha=new T.Mesh(new T.DodecahedronGeometry(.7+(i%3)*.18,0),new T.MeshStandardMaterial({color:i%2?0x777c6b:0x9a967f,roughness:1}));rocha.position.set(Math.cos(a)*lago.comprimento*.53,.12,Math.sin(a)*lago.largura*.53);rocha.scale.y=.55;g.add(rocha);}
+      const placa=new T.Mesh(new T.BoxGeometry(9,1.6,.22),new T.MeshStandardMaterial({color:0x684a2b,roughness:.95}));placa.position.set(0,1.9,lago.largura*.57);g.add(placa);
+      const nome=new T.Mesh(new T.PlaneGeometry(8.5,1.3),new T.MeshBasicMaterial({map:texTexto(lago.nome,"#ffffff","#31563a",768,128,48),toneMapped:false,side:T.DoubleSide}));nome.position.set(0,1.9,lago.largura*.695);g.add(nome);
+    }
     for(const p of (M.pontes||[])){
-      const g=new T.Group();g.position.set(p.x,.22,p.z);g.rotation.y=-p.ang;mundo.add(g);
+      const g=new T.Group();g.position.set(p.x,p.altura-.24,p.z);g.rotation.y=-p.ang;mundo.add(g);
       const concreto=new T.MeshStandardMaterial({color:0x858d92,roughness:.86});
       const metal=new T.MeshStandardMaterial({color:0xb9c2c7,metalness:.72,roughness:.34});
       const tab=new T.Mesh(new T.BoxGeometry(p.comprimento,.48,p.largura),concreto);tab.position.y=0;tab.castShadow=true;g.add(tab);
@@ -824,21 +835,35 @@
     }
     mecanico(dismar,2.7,.65);
     mundo.add(dismar);
-    // Ato cívico genérico na Paulista: público, cartazes de cidadania e bandeiras sem partido.
-    if(M.manifestacao){
-      const ev=M.manifestacao,grupo=new T.Group();grupo.position.set(ev.x-ev.rx*8,0,ev.z-ev.rz*8);grupo.rotation.y=-ev.ang;mundo.add(grupo);
-      const faixaMat=new T.MeshStandardMaterial({color:0xeeeeea,roughness:.9}),hasteMat=mat("metal");
-      for(let i=0;i<18;i++){
-        const x=(i%6-2.5)*4.3,z=(Math.floor(i/6)-1)*4.2;
-        const pessoa=MD.criarPessoa(i%2?"#344b68":"#8a4d36",{detalhe:true}).grupo;pessoa.position.set(x,.12,z);pessoa.rotation.y=(i%2?Math.PI:0);grupo.add(pessoa);
+    // Manifestações públicas: diversidade, cidadania e atos partidários em áreas distintas.
+    const gruposManifestacao=[];
+    for(const [ei,ev] of (M.manifestacoes||[]).entries()){
+      const grupo=new T.Group();grupo.position.set(ev.x-ev.rx*8,0,ev.z-ev.rz*8);grupo.rotation.y=-ev.ang;mundo.add(grupo);
+      const paleta=ev.tipo==="lgbtqia"?[0xe74c3c,0xf39c12,0xf1c40f,0x27ae60,0x2980b9,0x8e44ad]:ev.tipo==="pl"?[0x263d78,0xffffff,0x263d78]:[0xc62835,0xffffff,0xc62835];
+      if(ev.tipo!=="lgbtqia"){
+        const caminhao=new T.Group();caminhao.position.set(0,0,13);grupo.add(caminhao);
+        const metal=new T.MeshStandardMaterial({color:0x27323b,metalness:.32,roughness:.65}),carroceria=new T.MeshStandardMaterial({color:ev.cor,roughness:.72});
+        const chassi=new T.Mesh(new T.BoxGeometry(10,.9,3.2),metal);chassi.position.y=1.05;caminhao.add(chassi);
+        const cabine=new T.Mesh(new T.BoxGeometry(3.2,2.2,3.05),carroceria);cabine.position.set(3.2,2.35,0);caminhao.add(cabine);
+        const para=new T.Mesh(new T.BoxGeometry(3.2,.35,3.1),metal);para.position.set(3.2,1.2,0);caminhao.add(para);
+        for(const x of [-3.5,-1.9,-.3,1.3])for(const z of [-.9,.9]){const caixa=new T.Mesh(new T.BoxGeometry(1.25,2.4,.7),metal);caixa.position.set(x,2.55,z);caminhao.add(caixa);const falante=new T.Mesh(new T.CylinderGeometry(.43,.43,.13,16),new T.MeshStandardMaterial({color:0x111111,roughness:.5}));falante.rotation.x=Math.PI/2;falante.position.set(x,2.65,z+(z>0?.38:-.38));caminhao.add(falante);}
+        const vidro=new T.Mesh(new T.BoxGeometry(.08,.9,2.35),new T.MeshStandardMaterial({color:0x8bb9cc,metalness:.2,roughness:.2}));vidro.position.set(4.83,2.6,0);caminhao.add(vidro);
+        for(const x of [-3.2,3.5])for(const z of [-1.35,1.35]){const roda=new T.Mesh(new T.CylinderGeometry(.55,.55,.32,16),mat("pneu"));roda.rotation.x=Math.PI/2;roda.position.set(x,.58,z);caminhao.add(roda);}
+        const faixa=new T.Mesh(new T.PlaneGeometry(7.8,1.05),new T.MeshBasicMaterial({map:texTexto(ev.titulo.toUpperCase(),"#ffffff",ev.tipo==="pl"?"#263d78":"#c62835",1024,180,56),toneMapped:false,side:T.DoubleSide}));faixa.position.set(-1.1,4.05,1.63);caminhao.add(faixa);
       }
-      for(let i=0;i<3;i++){
-        const x=(i-1)*7,z=-8;
-        const haste=new T.Mesh(new T.CylinderGeometry(.07,.07,3.5,8),hasteMat);haste.position.set(x,2,z);grupo.add(haste);
-        const placa=new T.Mesh(new T.BoxGeometry(4.4,1.7,.12),faixaMat);placa.position.set(x,3.35,z);grupo.add(placa);
-        const txt=texTexto(["CIDADANIA","PARTICIPAÇÃO","VOZES DA CIDADE"][i],"#17324b","#f4f1e8",512,128,66);
-        const frente=new T.Mesh(new T.PlaneGeometry(4.1,1.4),new T.MeshBasicMaterial({map:txt,toneMapped:false,side:T.DoubleSide}));frente.position.set(x,3.35,z+.08);grupo.add(frente);
+      const pessoas=[],tons=["#f1c9a5","#c98d65","#8d5a3c","#603b2d"];
+      for(let i=0;i<14;i++){
+        const x=(i%7-3)*3.1,z=(Math.floor(i/7)-.5)*5.2-2;
+        const cor=ev.tipo==="lgbtqia"?["#e74c3c","#f39c12","#27ae60","#2980b9","#8e44ad","#f1c40f"][i%6]:ev.tipo==="pl"?"#263d78":i%3===0?"#c62835":"#f1f1f1";
+        const boneco=MD.criarPessoa(cor,{aparencia:{pele:tons[(i+ei)%tons.length],camisa:cor,calca:i%2?"#303a4c":"#4b5360",tenis:"#eeeeee",cabelo:"#241a15",corte:i%4===0?"cacheado":"curto"}});
+        boneco.grupo.position.set(x,.08,z);boneco.grupo.rotation.y=(i%2?Math.PI:0);grupo.add(boneco.grupo);pessoas.push(boneco);
       }
+      for(let i=0;i<3;i++){const x=(i-1)*7,z=-10,haste=new T.Mesh(new T.CylinderGeometry(.055,.055,3.4,8),mat("metal"));haste.position.set(x,1.8,z);grupo.add(haste);
+        if(ev.tipo==="lgbtqia"){for(let k=0;k<6;k++){const tira=new T.Mesh(new T.PlaneGeometry(3.5,.28),new T.MeshBasicMaterial({color:paleta[k],side:T.DoubleSide}));tira.position.set(x,3.12-k*.29,z);grupo.add(tira);}}
+        else {const placa=new T.Mesh(new T.PlaneGeometry(4.3,1.45),new T.MeshBasicMaterial({map:texTexto(ev.tipo==="pl"?"PL · ATO PÚBLICO":"PT · ATO PÚBLICO","#ffffff",ev.tipo==="pl"?"#263d78":"#c62835",512,160,60),toneMapped:false,side:T.DoubleSide}));placa.position.set(x,3.2,z);grupo.add(placa);}
+      }
+      const titulo=new T.Mesh(new T.PlaneGeometry(12,1.4),new T.MeshBasicMaterial({map:texTexto(ev.titulo.toUpperCase(),"#ffffff",ev.tipo==="lgbtqia"?"#6b348b":ev.tipo==="pl"?"#263d78":"#b51f2a",1024,160,54),toneMapped:false,side:T.DoubleSide}));titulo.position.set(0,5.4,-12);grupo.add(titulo);
+      gruposManifestacao.push({pessoas,grupo,tipo:ev.tipo});
     }
     const moinhos = [];
     const agencias=new Map();
@@ -861,9 +886,16 @@
       }
       const marco=new T.Group();marco.position.set(b.x,0,b.z);marco.rotation.y=-b.ang;
       if(em.cat==="estadio"){
-        const sr=Math.min(b.comp,b.larg)*.48;const parede=new T.Mesh(new T.CylinderGeometry(sr*.9,sr,13,64,1,true),new T.MeshStandardMaterial({color:0x9ca5ae,roughness:.88,side:T.DoubleSide}));parede.scale.x=1.28;parede.position.y=8;marco.add(parede);
-        for(const [raio,y] of [[sr*.78,8.5],[sr*.64,10.5]]){const anel=new T.Mesh(new T.TorusGeometry(raio,1.35,8,64),new T.MeshStandardMaterial({color:0x315b88,roughness:.8}));anel.scale.x=1.28;anel.rotation.x=PI/2;anel.position.y=y;marco.add(anel);}
-        const gramado=new T.Mesh(new T.PlaneGeometry(sr*1.45,sr*.9),new T.MeshStandardMaterial({color:0x278344,roughness:1}));gramado.rotation.x=-PI/2;gramado.position.y=5.2;marco.add(gramado);
+        const sr=Math.min(b.comp,b.larg)*.48,corEstadio=em.corEstadio||0x315b88;
+        const parede=new T.Mesh(new T.CylinderGeometry(sr*.9,sr,13,64,1,true),new T.MeshStandardMaterial({color:0x9ca5ae,roughness:.88,side:T.DoubleSide}));parede.scale.x=1.28;parede.position.y=8;marco.add(parede);
+        for(const [raio,y] of [[sr*.78,8.5],[sr*.64,10.5]]){const anel=new T.Mesh(new T.TorusGeometry(raio,1.35,8,64),new T.MeshStandardMaterial({color:corEstadio,roughness:.8}));anel.scale.x=1.28;anel.rotation.x=PI/2;anel.position.y=y;marco.add(anel);}
+        const gramado=new T.Mesh(new T.PlaneGeometry(sr*1.9,sr*1.12),new T.MeshStandardMaterial({color:0x278344,roughness:1}));gramado.rotation.x=-PI/2;gramado.position.y=5.2;marco.add(gramado);
+        const linhaCampo=new T.MeshBasicMaterial({color:0xf2f1dc});
+        for(const [x,z,w,h] of [[0,0,.12,sr*1.08],[0,-sr*.54,sr*1.82,.12],[0,sr*.54,sr*1.82,.12],[-sr*.91,0,.12,sr*1.08],[sr*.91,0,.12,sr*1.08]]){
+          const l=new T.Mesh(new T.BoxGeometry(w,.035,h),linhaCampo);l.position.set(x,5.24,z);marco.add(l);
+        }
+        const faixaClube=new T.Mesh(new T.PlaneGeometry(sr*1.45,2.1),new T.MeshBasicMaterial({map:texTexto((em.clube||em.nome).toUpperCase(),"#ffffff",new T.Color(corEstadio).getStyle(),768,128,54),toneMapped:false,side:T.DoubleSide}));
+        faixaClube.position.set(0,12.2,-sr*.72);faixaClube.rotation.y=PI;marco.add(faixaClube);
         for(const x of [-sr*.9,sr*.9])for(const z of [-sr*.62,sr*.62]){const poste=new T.Mesh(new T.CylinderGeometry(.22,.32,17,8),mat("metal"));poste.position.set(x,17,z);marco.add(poste);const luz=new T.Mesh(new T.BoxGeometry(3,.45,.8),new T.MeshBasicMaterial({color:0xfff2c2}));luz.position.set(x,25.5,z);marco.add(luz);}
       }else if(em.cat==="masp"){
         for(const x of [-17,17])for(const z of [-7,7]){const pilar=new T.Mesh(new T.BoxGeometry(1.6,11,1.6),new T.MeshStandardMaterial({color:0xb52d35}));pilar.position.set(x,5.5,z);marco.add(pilar);}
@@ -1097,7 +1129,7 @@
       for (const [partes,material] of componentes) {
         const geometria = fundir(partes);
         for (const cidade of M.cidades) {
-          const lotes = M.casas.filter(b=>!b.terreno && b.cidade===cidade.id);
+          const lotes = M.casas.filter(b=>!b.terreno && b.cidade===cidade.id && (partes!==telhas || b.andares!==2));
           if (!lotes.length) continue;
           const bloco = new T.InstancedMesh(geometria,material,lotes.length);
           lotes.forEach((b,i)=>{
@@ -1108,6 +1140,17 @@
           bloco.receiveShadow = true;
           mundo.add(bloco);
         }
+      }
+      // Parte das casas recebe segundo pavimento, laje/telhado e janelas alinhadas.
+      const piso2=caixaGeo(9.8,3.05,8.8,0,4.92,0),telhado2=caixaGeo(10.35,.24,9.35,0,6.58,0);
+      const janelas2=fundir([caixaGeo(2.15,1.05,.12,-2.65,5.05,4.48),caixaGeo(2.15,1.05,.12,2.65,5.05,4.48),
+        caixaGeo(2.15,1.05,.12,-2.65,5.05,-4.48),caixaGeo(2.15,1.05,.12,2.65,5.05,-4.48)]);
+      for(const cidade of M.cidades){const lotes=M.casas.filter(b=>b.andares===2&&b.cidade===cidade.id);if(!lotes.length)continue;
+        const paredes2=new T.InstancedMesh(piso2,new T.MeshStandardMaterial({color:0xffffff,roughness:.88}),lotes.length);
+        const coberturas=new T.InstancedMesh(telhado2,new T.MeshStandardMaterial({color:0x9b4932,roughness:.9}),lotes.length);
+        const vidros2=new T.InstancedMesh(janelas2,mat("vidro"),lotes.length);
+        lotes.forEach((b,i)=>{const matriz=new T.Matrix4().makeRotationY(-b.ang).setPosition(b.x,0,b.z);paredes2.setMatrixAt(i,matriz);coberturas.setMatrixAt(i,matriz);vidros2.setMatrixAt(i,matriz);paredes2.setColorAt(i,paleta[b.cor]);});
+        paredes2.castShadow=coberturas.castShadow=q!=="baixo";paredes2.receiveShadow=true;coberturas.receiveShadow=true;mundo.add(paredes2,coberturas,vidros2);
       }
     }
 
@@ -1305,12 +1348,27 @@
         const p=m.ponto(126,0);
         return Math.abs(f.x-p.x)<f.comp/2+128 && Math.abs(f.z-p.z)<f.larg/2+108;
       }))continue;
-      if (f.tipo === "cana") { canaLados.push(uvMundo(caixaGeo(f.comp, 2.4, f.larg, f.x, 1.2, f.z), 8)); canaTopo.push(uvMundo(plano(f.comp, f.larg, f.x, 2.41, f.z), 16)); }
+      if (f.tipo === "cana") { canaLados.push(uvMundo(caixaGeo(f.comp, .22, f.larg, f.x, .11, f.z), 8)); canaTopo.push(uvMundo(plano(f.comp, f.larg, f.x, .23, f.z), 16)); }
       else if (f.tipo === "pasto" || f.tipo === "laranja") pastos.push(uvMundo(plano(f.comp, f.larg, f.x, 0.01, f.z), 20));
       else terras.push(uvMundo(plano(f.comp, f.larg, f.x, 0.01, f.z), 20));
     }
-    malha(canaLados, mat("cana"), false);
-    malha(canaTopo, mat("canaTopo"), false);
+    malha(canaLados, mat("terra"), false);
+    malha(canaTopo, mat("terra"), false);
+    // Fileiras de cana com colmos e folhas; instanciadas para manter o mapa leve.
+    {
+      const limite=q==="baixo"?850:q==="medio"?1650:2450;
+      const geoCana=fundir([new T.CylinderGeometry(.045,.065,2.05,5).translate(0,1.025,0),
+        new T.ConeGeometry(.035,.95,4).rotateZ(.32).translate(.09,1.45,0),
+        new T.ConeGeometry(.035,.9,4).rotateZ(-.34).translate(-.08,1.38,.025)]);
+      const inst=new T.InstancedMesh(geoCana,new T.MeshStandardMaterial({color:0x648d3b,roughness:.94}),limite),d=new T.Object3D(),c=new T.Color();let n=0;
+      for(const f of M.campos){if(f.tipo!=="cana")continue;const a=f.ang||0,ca=Math.cos(a),sa=Math.sin(a);
+        for(let u=-f.comp/2+2;u<f.comp/2-2&&n<limite;u+=1.65)for(let v=-f.larg/2+2;v<f.larg/2-2&&n<limite;v+=1.35){
+          const x=f.x+u*ca-v*sa+(Math.sin(n*4.7)*.12),z=f.z+u*sa+v*ca+(Math.cos(n*3.1)*.12);
+          d.position.set(x,M.alturaMorro(x,z)+.22,z);d.rotation.set(0,(n%7)*.08,Math.sin(n*2.3)*.045);const h=.82+(n%5)*.065;d.scale.set(.85,h,.85);d.updateMatrix();inst.setMatrixAt(n,d.matrix);
+          inst.setColorAt(n,c.setHSL(.25+(n%7)*.004,.43,.29+(n%4)*.018));n++;
+        }if(n>=limite)break;
+      }inst.count=n;inst.castShadow=q!=="baixo";inst.receiveShadow=true;mundo.add(inst);
+    }
     malha(pastos, mat("pasto"), false);
     malha(terras, mat("terra"), false);
 
@@ -1473,7 +1531,7 @@
     // ---------- animais rurais com modelos orgânicos e movimento físico ----------
     const animais=[];
     {
-      const maxAnimais=q==="baixo"?3:q==="medio"?5:8;
+      const maxAnimais=q==="baixo"?4:q==="medio"?7:11;
       const campos=M.campos.filter(f=>f.tipo==="pasto"&&f.comp>72&&f.larg>72);
       const passo=Math.max(1,Math.floor(campos.length/maxAnimais));
       const escolhidos=[];
@@ -2173,7 +2231,7 @@
     }
 
     // ---------- o jogador a pé: boneco e câmera de 1ª, 2ª e 3ª pessoa ----------
-    let pessoa = null, corPessoa = null;
+    let pessoa = null, corPessoa = null, estiloPessoa = null;
     const camPe = new T.PerspectiveCamera(72, container.clientWidth / container.clientHeight, 0.05, VISTA * 1.3);
     // Acessório de arcade reutilizado entre as câmeras.
     const acessorio=new T.Group(),visaoMao=new T.Group();
@@ -2185,10 +2243,11 @@
     ]),esmalte));
     acessorio.add(new T.Mesh(caixaGeo(.039,.083,.079,.154,.088,0),detalhe));
     scene.add(visaoMao);
-    function atualizarApe(pe, cor, olhar, dt, agora) {
+    function atualizarApe(pe, cor, olhar, dt, agora, aparencia) {
       acessorio.visible=false;visaoMao.visible=false;
       if (!pe) { if (pessoa) pessoa.grupo.visible = false; if (jogador && jogador.piloto) jogador.piloto.visible = true; return; }
-      if (!pessoa || corPessoa !== cor) { if (pessoa) scene.remove(pessoa.grupo); pessoa = MD.criarPessoa(cor || "#c0392b", { detalhe: true }); corPessoa = cor; scene.add(pessoa.grupo); }
+      const chaveAparencia=JSON.stringify(aparencia||{});
+      if (!pessoa || corPessoa !== cor || estiloPessoa!==chaveAparencia) { if (pessoa) scene.remove(pessoa.grupo); pessoa = MD.criarPessoa(cor || "#c0392b", { detalhe: true,aparencia:aparencia||{} }); corPessoa = cor;estiloPessoa=chaveAparencia; scene.add(pessoa.grupo); }
       if (jogador && jogador.piloto) jogador.piloto.visible = false;          // desceu da moto
       const g = pessoa.grupo, P = pessoa;
       g.visible = !pe.carona && pe.cam !== 0;
@@ -2385,7 +2444,7 @@
         let o = gente.get(p.id);
         if (o && o.tipo !== p.tipo) { scene.remove(o.grupo); o = null; }   // id reaproveitado numa partida nova
         if (!o) {
-          o = p.tipo === "bike" ? MD.criarBicicleta(p.corBike, p.cor) : MD.criarPessoa(p.cor);
+          o = p.tipo === "bike" ? MD.criarBicicleta(p.corBike, p.cor) : MD.criarPessoa(p.cor,{aparencia:p.aparencia||{}});
           if(p.tipo==="online"){
             const sp=new T.Sprite(new T.SpriteMaterial({map:texTexto(p.nome,"#ffffff","rgba(0,0,0,0.6)",256,64,34),depthTest:false}));
             o.item=acessorio.clone();
@@ -2599,7 +2658,8 @@
         p.esq.rotation.z=flap;p.dir.rotation.z=-flap;
       }
       atualizarBairros(c,estado.ape,remotos||[],dt||0);
-      atualizarApe(estado.ape, estado.corPessoa, olhar || {}, dt,estado.relogio);
+      atualizarApe(estado.ape, estado.corPessoa, olhar || {}, dt,estado.relogio,estado.aparenciaPessoa);
+      for(const [i,g] of gruposManifestacao.entries())for(const [j,p] of g.pessoas.entries()){const fase=relogioCena*2.2+j*.83+i;for(let k=0;k<p.bracos.length;k++)p.bracos[k].rotation.z=Math.sin(fase+k*Math.PI)*.42;for(let k=0;k<p.pernas.length;k++)p.pernas[k].rotation.z=Math.sin(fase+k*Math.PI)*.13;}
       atualizarPorta(dt || 0);
       // carro do jogador
       jogador.grupo.position.set(c.x, 0, c.z);

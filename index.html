@@ -80,8 +80,18 @@
   <div id="telaNovo" class="tela escondida">
     <div class="caixa">
       <h1>Novo jogo</h1>
-      <p class="sub">Você começa em Artur Nogueira com R$ 5.000. Dá para trocar de veículo depois, na Garagem (menu Esc).</p>
+      <p class="sub">Escolha sua cidade de origem e monte seu personagem. Você começa com R$ 5.000; o veículo pode ser trocado depois na Garagem.</p>
       <div class="cfgLinha"><span>Seu nome</span><input type="text" id="nNome" maxlength="16" value="Motorista"></div>
+      <h2>Onde sua história começa</h2>
+      <div class="cfgLinha"><span>Cidade de nascimento</span><select id="nCidade"></select></div>
+      <h2>Guarda-roupa e aparência</h2>
+      <div class="cfgLinha"><span>Tom de pele</span><select id="nPele"><option value="#f3d1b1">Claro</option><option value="#d9a47d" selected>Moreno claro</option><option value="#a96f4e">Moreno</option><option value="#75452f">Escuro</option><option value="#42291f">Retinto</option></select></div>
+      <div class="cfgLinha"><span>Rosto</span><select id="nRosto"><option value="oval">Oval</option><option value="redondo">Redondo</option><option value="quadrado">Quadrado</option></select></div>
+      <div class="cfgLinha"><span>Cabelo</span><input type="color" id="nCabelo" value="#2a1a10"></div>
+      <div class="cfgLinha"><span>Corte</span><select id="nCorte"><option value="curto">Curto</option><option value="raspado">Raspado</option><option value="cacheado">Cacheado</option><option value="comprido">Comprido</option></select></div>
+      <div class="cfgLinha"><span>Camisa</span><input type="color" id="nCamisa" value="#c0392b"></div>
+      <div class="cfgLinha"><span>Calça</span><input type="color" id="nCalca" value="#2b3a55"></div>
+      <div class="cfgLinha"><span>Tênis</span><input type="color" id="nTenis" value="#eeeeee"></div>
       <div class="cfgLinha"><span>Veículo</span><select id="nVeiculo">
         <optgroup label="🇧🇷 Clássicos Brasileiros">
           <option value="santana_gls_1991" selected>Volkswagen Santana GLS (1991)</option>
@@ -224,25 +234,25 @@
   <link rel="preload" as="script" href="js/config.js?v=b9aba8bb8ba4">
   <link rel="preload" as="script" href="js/config-ui.js?v=19f593571bee">
   <link rel="preload" as="script" href="js/fisica.js?v=71ecb052c96c">
-  <link rel="preload" as="script" href="js/mapa.js?v=a61ec2fa8f33">
+  <link rel="preload" as="script" href="js/mapa.js?v=3c8b3e95ba56">
   <link rel="preload" as="script" href="js/economia.js?v=4de0a01bca92">
   <link rel="preload" as="script" href="js/gps.js?v=9de6d574478e">
   <link rel="preload" as="script" href="js/trafego.js?v=93cc9fefde56">
   <link rel="preload" as="script" href="js/perseguicao.js?v=cbb7917d6c79">
-  <link rel="preload" as="script" href="js/pedestres.js?v=3921167e7379">
+  <link rel="preload" as="script" href="js/pedestres.js?v=237abcd14d61">
   <link rel="preload" as="script" href="js/ape.js?v=046623036831">
-  <link rel="preload" as="script" href="js/audio.js?v=15ab14afe869">
+  <link rel="preload" as="script" href="js/audio.js?v=17bba8699bbe">
   <link rel="preload" as="script" href="js/salvar.js?v=3f9f5b83f540">
   <link rel="preload" as="script" href="js/rede.js?v=3618ed56be6d">
-  <link rel="preload" as="script" href="js/modelos.js?v=f4b589003a2c">
-  <link rel="preload" as="script" href="js/cockpit.js?v=ccbf997770df">
+  <link rel="preload" as="script" href="js/modelos.js?v=dc6347f32610">
+  <link rel="preload" as="script" href="js/cockpit.js?v=fe93e9c0c5e8">
   <link rel="preload" as="script" href="js/garagem3d.js?v=78c78b97bf7d">
-  <link rel="preload" as="script" href="js/cena.js?v=b27adbb165c5">
+  <link rel="preload" as="script" href="js/cena.js?v=79aa1fa1a984">
   <link rel="preload" as="script" href="js/vida.js?v=e3e8ac10d6d9">
   <link rel="preload" as="script" href="js/celular.js?v=693b2a14164a">
   <link rel="preload" as="script" href="js/interiores.js?v=c5b0524b5c84">
 <link rel="preload" as="script" href="js/calendario.js?v=5a0c7cc5fe42">
-  <link rel="preload" as="script" href="js/jogo.js?v=a3e52a19c987">
+  <link rel="preload" as="script" href="js/jogo.js?v=1daeba26efe1">
   <div id="boot" style="position:fixed;inset:0;z-index:99999;background:#08131d;color:white;display:grid;place-content:center;text-align:center;font:600 18px system-ui">
     <p id="progresso">Carregando Brasil Road…</p>
     <button hidden id="repetir" class="botao" onclick="location.replace('jogar.html?v='+Date.now())">Tentar novamente</button>

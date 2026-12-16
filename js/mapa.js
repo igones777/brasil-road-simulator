@@ -48,6 +48,9 @@
     { id: "in", nome: "Indaiatuba", lat: -23.0884, lon: -47.2113, porte: 2 },
     { id: "it", nome: "Itu", lat: -23.2642, lon: -47.2992, porte: 2 },
     { id: "at", nome: "Atibaia", lat: -23.1171, lon: -46.5563, porte: 2 },
+    { id: "mg", nome: "Mogi Guaçu", lat: -22.3674, lon: -46.9421, porte: 2 },
+    { id: "ip", nome: "Itapira", lat: -22.4361, lon: -46.8224, porte: 1 },
+    { id: "mm", nome: "Monte Mor", lat: -22.9463, lon: -47.3158, porte: 2 },
   ];
   const ESTRADAS = [
     { id: "zv1", nome: "Rod. Zeferino Vaz", sigla: "SP-332", de: "an", para: "co", faixas: 2, vel: 80, curva: 0.06 },
@@ -81,6 +84,10 @@
     { id: "init", nome: "Rodovia Waldomiro Corrêa de Camargo", sigla: "SP-079", de: "in", para: "it", faixas: 2, vel: 90, curva: 0.04 },
     { id: "jdat", nome: "Rodovia Dom Gabriel Paulino Bueno Couto", sigla: "SP-300", de: "jd", para: "it", faixas: 2, vel: 90, curva: 0.04 },
     { id: "jdatb", nome: "Rodovia Dom Pedro I", sigla: "SP-065", de: "jd", para: "at", faixas: 2, vel: 100, curva: 0.04 },
+    { id: "mimg", nome: "Rodovia Deputado Nagib Chaib", sigla: "SP-340", de: "mi", para: "mg", faixas: 2, vel: 80, curva: 0.035 },
+    { id: "mgip", nome: "Rodovia SP-352", sigla: "SP-352", de: "mg", para: "ip", faixas: 2, vel: 80, curva: 0.04 },
+    { id: "camm", nome: "Rodovia Jornalista Francisco Aguirre Proença", sigla: "SP-101", de: "ca", para: "mm", faixas: 2, vel: 90, curva: 0.035 },
+    { id: "mmin", nome: "Ligação Monte Mor–Indaiatuba", sigla: "", de: "mm", para: "in", faixas: 2, vel: 70, curva: 0.045 },
   ];
   function gerador(semente) {
     let s = semente >>> 0;
@@ -123,7 +130,7 @@
       cidades: [], estradas: [], porId: {},
       predios: [], campos: [], arvores: [], placas: [], radares: [], postos: [], lotes: [], vagas: [], hoteis: [], quadrasEsportivas: [],
       semaforos: [], rotatoriasUrbanas: [], postes: [], estacionados: [], caixas: [], circulos: [], reservas: [], ruas: [], empresas: [], plaquinhas: [],
-      rios: [], pontes: [], ferrovias: [], favelas: [], limites: null,
+      rios: [], lagos: [], aguas: [], pontes: [], ferrovias: [], favelas: [], manifestacoes: [], limites: null,
     };
 
     // ---------- cidades ----------
@@ -132,6 +139,8 @@
       const cid = Object.assign({}, c, p, { urbano: 220 + c.porte * 110, estradas: [] });
       M.cidades.push(cid); M.porId[c.id] = cid;
     }
+    const lagoPassaros=xy(-22.5750,-47.1667);
+    M.lagos.push({id:"lagoa-dos-passaros",nome:"Lagoa dos Pássaros",cidade:"an",x:lagoPassaros.x,z:lagoPassaros.z,comprimento:118,largura:76,ang:-.28});
 
     // ---------- estradas ----------
     for (const def of ESTRADAS) {
@@ -179,6 +188,7 @@
       { id:"atibaia", nome:"Rio Atibaia", largura:20, coords:[[-22.850,-47.230],[-22.875,-47.170],[-22.900,-47.110],[-22.930,-47.060]] },
       { id:"piracicaba", nome:"Rio Piracicaba", largura:26, coords:[[-22.735,-47.705],[-22.720,-47.660],[-22.708,-47.615],[-22.690,-47.575]] },
       { id:"jaguari", nome:"Rio Jaguari", largura:18, coords:[[-22.620,-47.010],[-22.660,-46.975],[-22.700,-46.935],[-22.735,-46.900]] },
+      { id:"corrego-nogueira",nome:"Córrego Nogueira",largura:9,coords:[[-22.5550,-47.1930],[-22.5630,-47.1840],[-22.5720,-47.1750],[-22.5810,-47.1660],[-22.5900,-47.1580]] },
       { id:"jacare", nome:"Rio Jacaré-Pepira", largura:22, coords:[[-22.250,-48.170],[-22.285,-48.125],[-22.315,-48.080],[-22.340,-48.035]] },
     ];
     M.rios=riosDef.map(r=>({...r,pts:r.coords.map(([lat,lon])=>xy(lat,lon))}));
@@ -254,10 +264,14 @@
       if (r) f = Math.min(f, r.dist - r.e.hw - CALCADA);
       return f;
     };
+    // Índice espacial das ruas: consultas locais não precisam varrer os 600+ segmentos.
+    const CEL_RUA=60,gradeRuas=new Map(),chRua=(i,j)=>i*100003+j;
+    M.indexarRua=r=>{for(let d=0;d<=r.L;d+=20){const p=M.pontoEm(r,d),k=chRua(Math.floor(p.x/CEL_RUA),Math.floor(p.z/CEL_RUA));if(!gradeRuas.has(k))gradeRuas.set(k,[]);gradeRuas.get(k).push(r);}};
     // rua da cidade mais próxima (as ruas são retas: projeta direto no segmento)
     M.localizarRua = function (x, z) {
-      let melhor = null;
-      for (const r of M.ruas) {
+      let melhor = null;const candidatas=new Set(),cx=Math.floor(x/CEL_RUA),cz=Math.floor(z/CEL_RUA);
+      for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++)for(const r of gradeRuas.get(chRua(i,j))||[])candidatas.add(r);
+      for (const r of candidatas) {
         const dx = x - r.x0, dz = z - r.z0, lon = dx * r.tx + dz * r.tz;
         if (lon < -25 || lon > r.L + 25) continue;
         const lat = dx * r.nx + dz * r.nz;
@@ -266,6 +280,7 @@
       }
       return melhor;
     };
+    M.ruasProximas=(x,z,raio=2)=>{const set=new Set(),cx=Math.floor(x/CEL_RUA),cz=Math.floor(z/CEL_RUA);for(let i=cx-raio;i<=cx+raio;i++)for(let j=cz-raio;j<=cz+raio;j++)for(const r of gradeRuas.get(chRua(i,j))||[])set.add(r);return [...set];};
     M.pontoEm = function (e, s) {
       const pts = e.pts;
       s = Math.max(0, Math.min(e.L, s));
@@ -288,8 +303,21 @@
     };
     M.urbano = (e, s) => e.tipo==="rua" || s < e.A.urbano - R_ROT || e.L - s < e.B.urbano - R_ROT;
 
-    const reservar = (x, z, r) => M.reservas.push({ x, z, r });
-    const livre = (x, z, r) => M.reservas.every((q) => Math.hypot(q.x - x, q.z - z) > q.r + r);
+    const CEL_RESERVA=40,gradeReservas=new Map(),chReserva=(i,j)=>i*100003+j;
+    const reservar=(x,z,r)=>{
+      const q={x,z,r};M.reservas.push(q);
+      for(let i=Math.floor((x-r)/CEL_RESERVA);i<=Math.floor((x+r)/CEL_RESERVA);i++)
+        for(let j=Math.floor((z-r)/CEL_RESERVA);j<=Math.floor((z+r)/CEL_RESERVA);j++){
+          const k=chReserva(i,j);if(!gradeReservas.has(k))gradeReservas.set(k,[]);gradeReservas.get(k).push(q);
+        }
+    };
+    const livre=(x,z,r)=>{
+      const vistos=new Set();
+      for(let i=Math.floor((x-r)/CEL_RESERVA);i<=Math.floor((x+r)/CEL_RESERVA);i++)
+        for(let j=Math.floor((z-r)/CEL_RESERVA);j<=Math.floor((z+r)/CEL_RESERVA);j++)
+          for(const q of gradeReservas.get(chReserva(i,j))||[])if(!vistos.has(q)){vistos.add(q);if(Math.hypot(q.x-x,q.z-z)<=q.r+r)return false;}
+      return true;
+    };
     const caixa = (o) => { M.caixas.push(o); return o; };
 
     // ---------- semáforos (com faixa de pedestre) na entrada de cada cidade ----------
@@ -472,7 +500,7 @@
     M.pracas = [];
     M.pares = [];
     // Cidades satélites têm malha compacta; as metrópoles preservam os bairros completos.
-    const CIDADES_COMPACTAS=new Set(["va","vn","lv","jd","cj","ht","sm","ac","li","ar","rc","sc","pi","mi","am","sn","br","in","it","at"]);
+    const CIDADES_COMPACTAS=new Set(["va","vn","lv","jd","cj","ht","sm","ac","li","ar","rc","sc","pi","mi","am","sn","br","in","it","at","mg","ip","mm"]);
     // Cada bairro ocupa um setor livre entre duas saídas da rotatória.
     // A avenida radial e as transversais compartilham as mesmas coordenadas.
     for (const c of M.cidades) {
@@ -547,7 +575,7 @@
             acessoRodovia:acesso, x0:a.x,z0:a.z,tx,tz,nx:-tz,nz:tx,pts,L,faixas,
             hw,hwPista:hw,med:0,vel:acesso?50:40,curva:0, cortes,
             balao:{...b,r:hw+3.4}};
-          M.ruas.push(r);
+          M.ruas.push(r); M.porId[r.id]=r;M.indexarRua(r);
           if (acesso) {
             adicionarSemaforo(r, 42, c);
           }
@@ -595,6 +623,22 @@
       }
     }
     M.pares.forEach(p=>M.circulos.push({x:p.x,z:p.z,r:0.1,tipo:"placa"}));
+    // Posiciona o córrego atravessando a malha de Artur Nogueira para criar travessias urbanas reais.
+    const rioAN=M.rios.find(r=>r.id==="corrego-nogueira"),ruaAN=M.ruas.find(r=>r.id==="r8");
+    if(rioAN&&ruaAN){const centro=M.pontoEm(ruaAN,ruaAN.L/2);rioAN.pts=[-260,-130,0,130,260].map(d=>({x:centro.x+centro.nx*d,z:centro.z+centro.nz*d}));}
+    // Pontes urbanas sobre o córrego de Artur Nogueira: cada travessia recebe tabuleiro e guarda-corpo.
+    for(const rio of M.rios.filter(r=>r.id==="corrego-nogueira"))for(const e of M.ruas){
+      let added=false;
+      for(let i=1;i<e.pts.length&&!added;i++)for(let j=1;j<rio.pts.length&&!added;j++){
+        const hit=cruzamento(e.pts[i-1],e.pts[i],rio.pts[j-1],rio.pts[j]);if(!hit)continue;
+        const a=e.pts[i-1],b=e.pts[i],ang=Math.atan2(b.z-a.z,b.x-a.x),ss=a.s+(b.s-a.s)*hit.t;
+        const lr=Math.hypot(b.x-a.x,b.z-a.z),c=rio.pts[j-1],d=rio.pts[j],ls=Math.hypot(d.x-c.x,d.z-c.z);
+        const seno=Math.max(.25,Math.abs((b.x-a.x)*(d.z-c.z)-(b.z-a.z)*(d.x-c.x))/(lr*ls));
+        const comprimento=Math.min(70,Math.max(22,rio.largura/seno+10));
+        if(!M.pontes.some(p=>p.estrada===e.id&&p.rio===rio.id))M.pontes.push({id:"ponte-"+rio.id+"-"+e.id,rio:rio.id,estrada:e.id,x:hit.x,z:hit.z,ang,s:ss,largura:e.hwPista*2+2,comprimento,altura:.16});
+        added=true;
+      }
+    }
 
     // Viaduto da saída de Artur Nogueira: a SP-332 passa elevada sobre a avenida de acesso.
     {
@@ -646,6 +690,9 @@
       mi: { cat: "industria", nome: "Indústria de Mogi Mirim", comp: 38, larg: 24, alt: 10, cor: 0xc9c7bd, letra: "#ffffff", fundo: "#536b46" },
       sn: { cat: "turismo", nome: "Centro Turístico Serra Negra", comp: 34, larg: 22, alt: 9, cor: 0xf0e5d4, letra: "#ffffff", fundo: "#8b3d72" },
       br: { cat: "turismo", nome: "Portal Turístico de Brotas", comp: 34, larg: 22, alt: 9, cor: 0xe5dfce, letra: "#ffffff", fundo: "#267c89" },
+      mg: { cat: "industria", nome: "Polo Industrial de Mogi Guaçu", comp: 42, larg: 26, alt: 12, cor: 0xc6cbd0, letra: "#ffffff", fundo: "#425a6e" },
+      ip: { cat: "industria", nome: "Distrito Industrial de Itapira", comp: 38, larg: 24, alt: 10, cor: 0xc9c7bd, letra: "#ffffff", fundo: "#536b46" },
+      mm: { cat: "industria", nome: "Distrito Industrial de Monte Mor", comp: 42, larg: 26, alt: 11, cor: 0xc9c6bb, letra: "#ffffff", fundo: "#4c6945" },
     };
     // lote na beira de uma rua: s ao longo dela, lado ±1
     function lote(rua, s, lado, def, recuo) {
@@ -674,7 +721,7 @@
       if (!ruas.length) continue;
       const lista = [{ cat: "delegacia", nome: "Delegacia de Polícia", comp: 22, larg: 13, alt: 7, cor: 0xeef1f6, letra: "#ffffff", fundo: "#14306b" }];
       if (MARCOS[c.id]) lista.push(MARCOS[c.id]);
-      if(["va","vn","lv","jd","cj","ht","sm","ac","li","ar","rc","sc","pi","mi","am","sn","br"].includes(c.id)) lista.push({cat:"prefeitura",nome:"Prefeitura de "+c.nome,comp:28,larg:18,alt:9,cor:0xe5e9ed,letra:"#ffffff",fundo:"#155840"});
+      if(["va","vn","lv","jd","cj","ht","sm","ac","li","ar","rc","sc","pi","mi","am","sn","br","mg","ip","mm"].includes(c.id)) lista.push({cat:"prefeitura",nome:"Prefeitura de "+c.nome,comp:28,larg:18,alt:9,cor:0xe5e9ed,letra:"#ffffff",fundo:"#155840"});
       const sorteio = EMPRESAS.slice().sort(() => rand() - 0.5).slice(0, 5 + 6*c.porte);
       lista.push(...sorteio);
       if (!lista.some(e=>e.nome==="Mundo dos Brinquedos")) lista.push(EMPRESAS.find(e=>e.nome==="Mundo dos Brinquedos"));
@@ -726,7 +773,7 @@
     // Marcos reconheciveis da capital, distribuidos pela malha urbana.
     const ruasSP=M.ruas.filter(r=>r.cidade.id==="sp").sort((a,b)=>b.L-a.L);
     const marcosSP=[
-      {cat:"estadio",nome:"Estadio do Morumbi",comp:58,larg:40,alt:18,cor:0xc9cbd0,letra:"#ffffff",fundo:"#173f75"},
+      {cat:"estadio",nome:"Estádio do Morumbi · São Paulo FC",clube:"São Paulo FC",corEstadio:0xd02b35,comp:58,larg:40,alt:18,cor:0xc9cbd0,letra:"#ffffff",fundo:"#173f75"},
       {cat:"masp",nome:"MASP · Museu de Arte de São Paulo",comp:48,larg:22,alt:18,cor:0xd9d9d9,letra:"#ffffff",fundo:"#b51f2a"},
       {cat:"copan",nome:"Edifício Copan",comp:34,larg:22,alt:62,cor:0xc8c5bd,letra:"#ffffff",fundo:"#424b57"},
       {cat:"ponte",nome:"Ponte Estaiada Octávio Frias",comp:42,larg:20,alt:78,cor:0xb8c0c8,letra:"#ffffff",fundo:"#173f75"},
@@ -767,16 +814,37 @@
       em.predio=caixa({tipo:"empresa",x:q.x,z:q.z,ang:q.ang,comp:escola.comp,larg:escola.larg,alt:escola.alt});
       reservar(q.x,q.z,q.raio*.9);M.empresas.push(em);
     }
-    // Ato cívico próximo ao traçado real da Avenida Paulista (coordenadas geográficas).
-    const alvoPaulista=xy(-23.5613,-46.6565);let evento=null,distEvento=Infinity;
-    for(const rua of ruasSP){
-      const dx=alvoPaulista.x-rua.x0,dz=alvoPaulista.z-rua.z0;
-      const s=Math.max(18,Math.min(rua.L-18,dx*rua.tx+dz*rua.tz)),p=M.pontoEm(rua,s);
-      const d=Math.hypot(p.x-alvoPaulista.x,p.z-alvoPaulista.z);
-      if(d<distEvento){distEvento=d;const lado=Math.sign((alvoPaulista.x-p.x)*p.nx+(alvoPaulista.z-p.z)*p.nz)||1;evento={rua,p,s,lado};}
+    // Estádios dos clubes paulistas, posicionados em terrenos livres nas cidades corretas.
+    const estadios=[
+      {cidade:"sp",nome:"Allianz Parque · Palmeiras",clube:"Palmeiras",corEstadio:0x176b43},
+      {cidade:"sp",nome:"Neo Química Arena · Corinthians",clube:"Corinthians",corEstadio:0xe9e9e9},
+      {cidade:"sp",nome:"Vila Belmiro · Santos FC",clube:"Santos FC",corEstadio:0x252525},
+      {cidade:"ca",nome:"Estádio Moisés Lucarelli · Ponte Preta",clube:"Ponte Preta",corEstadio:0x242424},
+      {cidade:"ca",nome:"Brinco de Ouro da Princesa · Guarani FC",clube:"Guarani",corEstadio:0x168447}
+    ];
+    for(const def of estadios){
+      const cidade=M.porId[def.cidade],ruas=M.ruas.filter(r=>r.cidade===cidade).sort((a,b)=>b.L-a.L);let alvo=null;
+      const edif={cat:"estadio",comp:48,larg:36,alt:17,cor:0xc8cbd0,letra:"#ffffff",fundo:"#24415d",...def};
+      for(const rua of ruas){for(let s=65;s<rua.L-55&&!alvo;s+=34)for(const lado of [-1,1]){const q=lote(rua,s,lado,edif,10);if(q){alvo={rua,s,lado,q};break;}}if(alvo)break;}
+      if(!alvo)continue;
+      const {rua,s,lado,q}=alvo,em={...edif,cidade,rua,s,lado,x:q.x,z:q.z,ang:q.ang,rx:q.rx,rz:q.rz};
+      em.predio=caixa({tipo:"empresa",x:q.x,z:q.z,ang:q.ang,comp:edif.comp,larg:edif.larg,alt:edif.alt});
+      reservar(q.x,q.z,q.raio*.9);M.empresas.push(em);
     }
-    if(evento){const {rua,p,lado}=evento,off=rua.hw+18;M.manifestacao={x:p.x+p.nx*off*lado,z:p.z+p.nz*off*lado,ang:Math.atan2(p.tz,p.tx),rx:p.nx*lado,rz:p.nz*lado,cidade:"São Paulo"};}
-
+    // Atos públicos em três pontos distintos da capital, sem preferência partidária.
+    function pontoEvento(lat,lon,tipo,titulo,partido,cor){
+      const alvo=xy(lat,lon);let melhor=null,dist=Infinity;
+      for(const rua of ruasSP){const dx=alvo.x-rua.x0,dz=alvo.z-rua.z0,s=Math.max(18,Math.min(rua.L-18,dx*rua.tx+dz*rua.tz)),p=M.pontoEm(rua,s),d=Math.hypot(p.x-alvo.x,p.z-alvo.z);
+        if(d<dist){dist=d;const lado=Math.sign((alvo.x-p.x)*p.nx+(alvo.z-p.z)*p.nz)||1;melhor={rua,p,lado};}}
+      if(!melhor)return null;const {rua,p,lado}=melhor,off=rua.hw+18;
+      return {tipo,titulo,partido,cor,x:p.x+p.nx*off*lado,z:p.z+p.nz*off*lado,ang:Math.atan2(p.tz,p.tx),rx:p.nx*lado,rz:p.nz*lado,cidade:"São Paulo"};
+    }
+    M.manifestacoes=[
+      pontoEvento(-23.5613,-46.6565,"pl","Ato público · PL / Jair Bolsonaro","PL",0x263d78),
+      pontoEvento(-23.5489,-46.6388,"pt","Ato público · PT / Luiz Inácio Lula da Silva","PT",0xc62835),
+      pontoEvento(-23.5650,-46.6510,"lgbtqia","Parada do Orgulho LGBTQIA+","Orgulho",0x8e44ad)
+    ].filter(Boolean);
+    M.manifestacao=M.manifestacoes[0]||null;
     // ---------- postes de luz (zonas urbanas) ----------
     for (const e of M.estradas) {
       for (let s = 15; s < e.L; s += 40) {
@@ -832,8 +900,9 @@
           if (M.caixas.some(b=>Math.abs(b.x-x)<45 && Math.abs(b.z-z)<45 &&
             Math.hypot(b.x-x,b.z-z)<Math.hypot(b.comp,b.larg)/2+7.5)) continue;
           const ang = Math.atan2(r.tz,r.tx)+(lado>0?PI:0);
+          const indiceCasa=M.casas.length;
           M.casas.push(caixa({tipo:"predio",cidade:r.cidade.id,x,z,ang,comp:10,larg:9,alt:3.3,
-            cor:M.casas.length%4}));
+            cor:indiceCasa%4,andares:indiceCasa%4===0?2:1}));
           reservar(x,z,7.5);
         }
       }
@@ -992,6 +1061,13 @@
     filial(M.porId.an,"marson_an","Marson · Casa & Construção","loja",475,-1,"#782632");
     filial(M.porId.co,"cinemania","Cine Mania","loja",208,1,"#f58a32");
     filial(M.porId.ho,"veiling","Veiling Holambra","loja",194,-1,"#c6b599");
+    // Lojas adicionais em corredores comerciais de São Paulo.
+    for(const [marca,nome,cat,ss,lado,fundo] of [
+      ["carrefour","Carrefour","mercado",245,1,"#164b91"],["assai","Assaí Atacadista","mercado",365,-1,"#d62828"],
+      ["renner","Lojas Renner","loja",485,1,"#b51e2b"],["cea","C&A","loja",605,-1,"#171717"],
+      ["decathlon","Decathlon","loja",725,1,"#1472b8"],["leroy","Leroy Merlin","loja",845,-1,"#16733a"],
+      ["drogasil","Drogasil","farmacia",965,1,"#d32f2f"],["fastshop","Fast Shop","loja",1085,-1,"#202020"]
+    ])filial(M.porId.sp,marca,nome,cat,ss,lado,fundo);
 
 
 
@@ -1004,8 +1080,8 @@
       if(M.empresas.some(e=>e.cidade?.id===b.cidade && Math.hypot(e.x-b.x,e.z-b.z)<Math.hypot(e.comp||18,e.larg||12)/2+18) || basesMorro.some(p=>Math.hypot(p.x-b.x,p.z-b.z)<220))vazios.add(b);
     }
     for(const [i,b] of M.casas.entries()){
-      if(vazios.has(b)||(b.cidade==="sp"&&M.folgaEstrada(b.x,b.z)<10)||i%4!==0)continue;
-      const lado=(i*17%7<3?-1:1),h=[1,1.45,2.1,1.8,1.2][i*7%5];
+      if(vazios.has(b)||(b.cidade==="sp"&&M.folgaEstrada(b.x,b.z)<10)||i%3!==0)continue;
+      const lado=(i*17%7<3?-1:1),h=[1.75,2.05,2.25,1.9,2.35][i*7%5];
       const lote={b,i,lado,h,partes:[]};
       const p=(u,v,comp,larg)=>{
         const o={tipo:"muro",x:b.x+u*Math.cos(b.ang)-v*Math.sin(b.ang),
@@ -1058,7 +1134,7 @@
     }
     M.morroEm=(x,z)=>M.morros.find(m=>Math.abs(x-m.box.x)<250&&Math.abs(z-m.box.z)<250);
     // Colinas largas ao longo das avenidas. A curva termina horizontal nas duas pontas.
-    M.colinas=M.ruas.filter(r=>r.avenida&&r.cidade.id!=="sp"&&!["in","it","at"].includes(r.cidade.id)).map(r=>{
+    M.colinas=M.ruas.filter(r=>r.avenida&&r.cidade.id!=="sp"&&!["in","it","at","mg","ip","mm"].includes(r.cidade.id)).map(r=>{
       const pico=({an:19,co:21,pa:30,ca:34,ho:17,ja:27,sp:8}[r.cidade.id]||(CIDADES_COMPACTAS.has(r.cidade.id)?13:8))*(r.nome.endsWith(" II") ? .82:1);
       const largura=({an:385,co:380,pa:475,ca:550,ho:375,ja:460,sp:1100}[r.cidade.id]||(CIDADES_COMPACTAS.has(r.cidade.id)?950:500));
       const x=r.x0+r.tx*r.L/2,z=r.z0+r.tz*r.L/2;
@@ -1074,7 +1150,7 @@
         const v=(a*r.nx+b*r.nz)/c.largura;
         if(Math.abs(v)>=1)continue;
         const f=4*t*(1-t);
-        h+=c.pico*f*f*(1-v*v)**2;
+        h=Math.max(h,c.pico*f*f*(1-v*v)**2);
       }
       return h;
     };
@@ -1134,7 +1210,7 @@
       for(let i=0;i<n;i++){
         const alvo=L*(i+.5)/n;
         let melhor=Infinity,s;
-        for(let d=12;d<=L-12;d+=.5){
+        for(let d=12;d<=L-12;d+=1.5){
           if(d-anterior<65||Math.abs(d-alvo)>=melhor||restricoes.some(([a,b])=>Math.abs(d-a)<b))continue;
           s=d;melhor=Math.abs(d-alvo);
         }
@@ -1143,7 +1219,7 @@
         const x=x0+s*tx,z=z0+s*tz;
         const proximaRodovia=M.localizar(x,z,1); if(proximaRodovia && proximaRodovia.dist<=proximaRodovia.e.hw+2)continue;
         const ruaProxima=M.localizarRua(x,z); if(ruaProxima && ruaProxima.e!==r && ruaProxima.dist<ruaProxima.e.hw+4)continue;
-        if(M.ruas.some(v=>v!==r && Math.abs((x-v.x0)*v.nx+(z-v.z0)*v.nz)<v.hw+4 && Math.abs((x-v.x0)*v.tx+(z-v.z0)*v.tz-v.L/2)<v.L/2+3))continue;
+        if(M.ruasProximas(x,z,2).some(v=>v!==r && Math.abs((x-v.x0)*v.nx+(z-v.z0)*v.nz)<v.hw+4 && Math.abs((x-v.x0)*v.tx+(z-v.z0)*v.tz-v.L/2)<v.L/2+3))continue;
         const l={x,z,tx,tz,s,via:r,meia:hw-.15};
         M.lombadas.push(l);
         for(const a of [-12,12])for(const b of [-12,12]){
@@ -1180,8 +1256,8 @@
     const falhas=new Map();
     for(const [i,r] of M.ruas.entries()){
       const desgaste=r.cidade.id==="an";
-      if(r.acessoRodovia||r.faixas>1||i%(desgaste?6:2)===0)continue;
-      for(let s=26+i%17;s<r.L-16;s+=(desgaste?24:149)+(i+s)%27){
+      if(!desgaste&&!r.acessoRodovia&&i%2===0)continue;
+      for(let s=26+i%17;s<r.L-16;s+=((desgaste?24:r.acessoRodovia?46:149)+(i+s)%27)){
         if(r.cortes.some(k=>Math.abs(s-k.s)<k.hw+7)||M.lombadas.some(l=>l.via===r&&Math.abs(s-l.s)<8))continue;
         const n=(s*37+i*23)|0,lado=n%2?1:-1;
         const lat=lado*(r.hw*.5+(n%3-1)*.72),x=r.x0+s*r.tx+lat*r.nx,z=r.z0+s*r.tz+lat*r.nz;
@@ -1211,6 +1287,7 @@
           return {tipo:"terra",cidade:morro.cidade,asfalto:false};
         }
       }
+      for(const lago of M.lagos||[]){const dx=x-lago.x,dz=z-lago.z,c=Math.cos(lago.ang),s=Math.sin(lago.ang),u=dx*c+dz*s,v=-dx*s+dz*c;if((u/(lago.comprimento/2))**2+(v/(lago.largura/2))**2<1)return {tipo:"agua",nome:lago.nome,cidade:M.porId[lago.cidade],asfalto:false};}
       for(const em of estacionamentos){
         if(em.baias?.some(b=>Fisica.pontoNaCaixa(x,z,b)))return {tipo:"loja",nome:em.nome,cidade:em.cidade,asfalto:true};
         if(Fisica.pontoNaCaixa(x,z,em.box))return {tipo:"loja",nome:em.nome,cidade:em.cidade,asfalto:true};
@@ -1229,10 +1306,26 @@
       const lr = M.localizarRua(x, z);
       if (lr && lr.dist <= lr.e.hw + 0.4) return { tipo: "rua", rua: lr.e, loc: lr, s: lr.s, asfalto: true, cidade: lr.e.cidade };
       if (lr && lr.dist <= lr.e.hw + CALCADA) return { tipo: "calcada", rua: lr.e, asfalto: true, cidade: lr.e.cidade };
+      for(const agua of M.aguas)if(Math.hypot(x-agua.x,z-agua.z)<agua.r)return {tipo:"agua",nome:"Córrego Nogueira",cidade:M.porId.an,asfalto:false};
       const cid = M.cidades.find((cc) => Math.hypot(cc.x - x, cc.z - z) < cc.urbano);
       return { tipo: "terra", asfalto: false, cidade: cid, loc: l };
     };
 
+    // Guard-rails de pontes e defensas centrais são obstáculos físicos, não apenas decoração.
+    for(const p of M.pontes){const nx=-Math.sin(p.ang),nz=Math.cos(p.ang);for(const lado of [-1,1])M.caixas.push({tipo:"guarda-ponte",x:p.x+nx*lado*(p.largura/2-.12),z:p.z+nz*lado*(p.largura/2-.12),ang:p.ang,comp:p.comprimento,larg:.28,alt:1.15});}
+    for(const e of M.estradas)if(e.med>0)for(let s=2;s<e.L-1;s+=10){const p=M.pontoEm(e,s);M.caixas.push({tipo:"defensa-central",x:p.x,z:p.z,ang:Math.atan2(p.tz,p.tx),comp:10.25,larg:.48,alt:.9});}
+    for(const lago of M.lagos){const n=20;for(let i=0;i<n;i++){const a=i*2*Math.PI/n,c=Math.cos(lago.ang),s=Math.sin(lago.ang),u=Math.cos(a)*lago.comprimento*.51,v=Math.sin(a)*lago.largura*.51;M.circulos.push({x:lago.x+u*c-v*s,z:lago.z+u*s+v*c,r:13,tipo:"margem-lago"});}}
+    // A água do córrego é obstáculo físico fora dos tabuleiros; os vãos das pontes ficam livres.
+    const rioLocal=M.rios.find(r=>r.id==="corrego-nogueira");
+    if(rioLocal)for(let i=1;i<rioLocal.pts.length;i++){const a=rioLocal.pts[i-1],b=rioLocal.pts[i],L=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(L/8);
+      for(let k=0;k<=n;k++){const t=k/n,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
+        const pertoPonte=M.pontes.some(p=>p.rio===rioLocal.id&&Math.hypot(x-p.x,z-p.z)<p.largura/2+5);
+        const pertoRua=M.ruasProximas(x,z,2).some(v=>{const dx=x-v.x0,dz=z-v.z0;return Math.abs(dx*v.nx+dz*v.nz)<v.hw+6&&Math.abs(dx*v.tx+dz*v.tz-v.L/2)<v.L/2+3;});
+        if(pertoPonte||pertoRua)continue;
+        const agua={x,z,r:rioLocal.largura*.62,tipo:"agua"};M.aguas.push(agua);M.circulos.push(agua);
+      }
+    }
+    M.inicioCidade=id=>{const c=M.porId[id];if(!c)return M.inicio;const ruas=M.ruas.filter(r=>r.cidade===c&&r.acessoRodovia).sort((a,b)=>b.L-a.L);const r=ruas[0]||M.ruas.find(v=>v.cidade===c);if(!r)return M.inicio;const p=M.pontoEm(r,Math.min(70,r.L*.45));return {x:p.x+p.nx*r.hwPista*.34,z:p.z+p.nz*r.hwPista*.34,ang:Math.atan2(p.tz,p.tx)};};
     // ponto de partida: na rotatória de saída de Artur Nogueira, no acostamento da SP-332 sentido Cosmópolis
     const e0 = M.porId.zv1, p0 = M.pontoFaixa(e0, 70, 1, 0), q0 = M.pontoEm(e0, 70);
     M.inicio = { x: q0.x + q0.nx * (e0.hwPista + 1.2), z: q0.z + q0.nz * (e0.hwPista + 1.2), ang: p0.ang };

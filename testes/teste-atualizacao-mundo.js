@@ -1,0 +1,18 @@
+﻿require("../js/fisica");require("../js/mapa");
+const assert=require("assert"),m=Mapa.criar();
+const ids=m.cidades.map(c=>c.id);
+for(const id of ["mg","ip","mm"])assert(ids.includes(id),"cidade "+id);
+assert(m.cidades.length>=30);
+assert(m.rios.some(r=>r.id==="corrego-nogueira"));
+const lago=m.lagos.find(l=>l.id==="lagoa-dos-passaros");
+assert(lago&&m.ondeEsta(lago.x,lago.z).tipo==="agua");const rio=m.rios.find(r=>r.id==="corrego-nogueira");assert(rio&&m.aguas.length>0&&m.ondeEsta(m.aguas[0].x,m.aguas[0].z).tipo==="agua","córrego com água e colisão");
+for(const t of ["pl","pt","lgbtqia"])assert(m.manifestacoes.some(e=>e.tipo===t),"manifestação "+t);
+for(const nome of ["Allianz Parque · Palmeiras","Neo Química Arena · Corinthians","Vila Belmiro · Santos FC","Estádio Moisés Lucarelli · Ponte Preta","Brinco de Ouro da Princesa · Guarani FC","Estádio do Morumbi · São Paulo FC"])assert(m.empresas.some(e=>e.nome===nome),"estádio "+nome);
+assert(m.pontes.length>=9);assert(m.pontes.some(p=>p.rio==="corrego-nogueira"),"ponte sobre o córrego de Artur Nogueira");
+assert(m.caixas.some(o=>o.tipo==="defensa-central"));
+assert(m.caixas.some(o=>o.tipo==="guarda-ponte"));
+assert(m.buracos.some(b=>b.cidade==="an"));
+assert(m.casas.some(c=>c.andares===2));
+const sp=m.inicioCidade("sp");assert(m.ondeEsta(sp.x,sp.z).tipo==="rua");
+assert(m.empresas.filter(e=>e.cidade?.id==="sp"&&e.vitrine).length>=16);
+console.log("Atualização do mundo OK:",m.cidades.length,"cidades,",m.pontes.length,"pontes,",m.manifestacoes.length,"atos,",m.buracos.length,"buracos,",m.casas.filter(c=>c.andares===2).length,"casas de 2 andares.");

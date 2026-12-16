@@ -8,6 +8,9 @@
   "use strict";
   const CORES_ROUPA = ["#c0392b", "#2980b9", "#27ae60", "#f1c40f", "#8e44ad", "#ecf0f1", "#111111", "#e67e22", "#16a085", "#d35400", "#7f8c8d", "#e84393"];
   const CORES_BIKE = ["#c0392b", "#111111", "#2980b9", "#f1c40f", "#ecf0f1", "#27ae60"];
+  const PELES=["#f3d1b1","#d9a47d","#a96f4e","#75452f","#42291f","#c98d65"];
+  const CABELOS=["#241a15","#4a2d20","#171717","#8b5a2b","#b88a4b"];
+  const CALCAS=["#26364c","#41464c","#272727","#72533d","#344b68"];
 
   function criar(M, opcoes) {
     opcoes = opcoes || {};
@@ -36,7 +39,9 @@
     function criarPessoa(tipo, e, s, dir) {
       const p = {
         id: "p" + (Pedestres.serie = (Pedestres.serie || 0) + 1), tipo, e, s, dir, v: 0, x: 0, z: 0, ang: 0, andou: rand() * 10,
-        cor: sortear(CORES_ROUPA), corBike: sortear(CORES_BIKE), caido: 0, batido: -99, fase: "andando",
+        cor: sortear(CORES_ROUPA), corBike: sortear(CORES_BIKE),
+        aparencia:{pele:sortear(PELES),camisa:sortear(CORES_ROUPA),calca:sortear(CALCAS),tenis:sortear(["#eeeeee","#222222","#c6c6c6"]),cabelo:sortear(CABELOS),corte:sortear(["curto","raspado","cacheado","comprido"]),rosto:sortear(["oval","redondo","quadrado"])},
+        caido: 0, batido: -99, fase: "andando",
         comp: tipo === "bike" ? 1.75 : 0.5, larg: tipo === "bike" ? 0.6 : 0.5,
       };
       if (tipo === "bike") {
@@ -67,7 +72,7 @@
       }
       for (let t = 0; t < 30; t++) {
         // pedestres também andam nas calçadas das ruas da cidade
-        const naRua = tipo === "pedestre" && M.ruas && M.ruas.length && rand() < 0.45;
+        const naRua = tipo === "pedestre" && M.ruas && M.ruas.length && rand() < 0.78;
         const e = naRua ? M.ruas[Math.floor(rand() * M.ruas.length)] : M.estradas[Math.floor(rand() * M.estradas.length)];
         const s = 20 + rand() * (e.L - 40);
         if (tipo === "pedestre" && (!M.urbano(e, s) || esquina(e, s))) continue;
@@ -85,8 +90,8 @@
 
     function atualizar(dt, jogador, hora, tempoSemaforo,todos=[jogador]) {
       const dia = hora > 6 && hora < 20;
-      const alvoPed = Math.round((dia ? 18 : 6) * (opcoes.densidade === undefined ? 1 : opcoes.densidade));
-      const alvoBike = Math.round((dia ? 7 : 2) * (opcoes.densidade === undefined ? 1 : opcoes.densidade));
+      const alvoPed = Math.round((dia ? 24 : 8) * (opcoes.densidade === undefined ? 1 : opcoes.densidade));
+      const alvoBike = Math.round((dia ? 9 : 3) * (opcoes.densidade === undefined ? 1 : opcoes.densidade));
       // some quem ficou longe; nasce gente nova fora da vista
       for (let i = lista.length - 1; i >= 0; i--) {
         const p = lista[i];

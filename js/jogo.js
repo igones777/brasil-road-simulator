@@ -21,6 +21,7 @@
   let interior=null, guia=null;
   const urna=$("urna"),cal=$("abrirAgenda");
   let dormindo=false,ultimoDiaOnline=null;
+  let ultimoTickManifestacao=0,passoSomManifestacao=0;
   const botoes=(txt,id)=>'<button type="button" data-id="'+id+'">'+txt+'</button>';
   function janela(titulo,html,acao){
     if(document.pointerLockElement)document.exitPointerLock();
@@ -180,10 +181,11 @@
     return {dia:Math.floor((hoje-base)/86400000),minutos:agora.getHours()*60+agora.getMinutes()};
   }
   function novaPartida(perfil) {
+    const cidadeInicio=perfil?.cidadeInicio||"an",inicio=M.inicioCidade?M.inicioCidade(cidadeInicio):M.inicio;
     return {
-      perfil: Object.assign({ nome: "Motorista", cor: "#4a535c" }, perfil),
+      perfil: Object.assign({ nome: "Motorista", cor: "#4a535c",cidadeInicio,aparencia:{} }, perfil),
       dinheiro: 5000, minutos: 7 * 60,
-      carro: { modelo: "santana_gls_1991", x: M.inicio.x, z: M.inicio.z, ang: M.inicio.ang, marcha: "N", combustivel: 50, odometro: 48210 * 1000 / 6, dano: 0, danoMotor: 0, freioMao: true, motorLigado: false, etanol: 0, contaminado: false },
+      carro: { modelo: "santana_gls_1991", x: inicio.x, z: inicio.z, ang: inicio.ang, marcha: "N", combustivel: 50, odometro: 48210 * 1000 / 6, dano: 0, danoMotor: 0, freioMao: true, motorLigado: false, etanol: 0, contaminado: false },
       trabalho: null, destino: null, garagem: {},
       stats: { km: 0, trabalhos: 0, ganhos: 0, combustivel: 0, litros: 0, multas: 0, valorMultas: 0, batidas: 0, guinchos: 0, oficina: 0, tempo: 0, manobras: 0, ganhosManobra: 0 },
       multas: [], app: { notas: [], corridas: 0 },
@@ -326,6 +328,7 @@
     if(ficha && ficha.tipo!=="moto") opcao.textContent+=Cockpit.temMultimidia(ficha.modelo)?" · Multimídia":" · Rádio";
   }
   $("mNovo").onclick = () => {
+    const cidades=$("nCidade");cidades.replaceChildren();for(const c of M.cidades)cidades.add(new Option(c.nome,c.id));cidades.value="an";
     $("nNome").value = cfg.op.nome;
     const vSel = $("nVeiculo").value, S = Fisica.CARROS[vSel];
     $("nCor").value = (S && S.corPadrao) || cfg.op.cor;
@@ -340,7 +343,8 @@
   $("nVoltar").onclick = abrirMenu;
   $("nComecar").onclick = () => {
     cfg.op.nome = $("nNome").value.trim() || "Motorista"; cfg.op.cor = $("nCor").value; Config.definirCambio(cfg.op, $("nCambio").value); Config.salvar(cfg);
-    const partida = novaPartida({ nome: cfg.op.nome, cor: cfg.op.cor }), id = $("nVeiculo").value;
+    const aparencia={pele:$("nPele").value,rosto:$("nRosto").value,cabelo:$("nCabelo").value,corte:$("nCorte").value,camisa:$("nCamisa").value,calca:$("nCalca").value,tenis:$("nTenis").value};
+    const partida = novaPartida({ nome: cfg.op.nome, cor: cfg.op.cor,cidadeInicio:$("nCidade").value,aparencia }), id = $("nVeiculo").value;
     if (Fisica.CARROS[id]) {
       Object.assign(partida.carro, { modelo: id, combustivel: Fisica.CARROS[id].tanque * 0.7, odometro: 0, dano: 0 });
       partida.garagem[id] = { combustivel: Fisica.CARROS[id].tanque * 0.7, dano: 0, danoMotor: 0, odometro: 0, etanol: 0, contaminado: false, cor: $("nCor").value };
@@ -2149,6 +2153,7 @@
       batidaRua=batidaRua*.75+pulso*grave*.25;
       if(batidaRua>.32&&ativo)cena.sacudir(batidaRua*dt*.85);
       Som.atualizar(c, { chuva,ronco,distancia,escape:acabamento().escape||0,modelo: c.modeloId, tom: Som.VOZES[c.modeloId] ? 1 : Fisica.ficha(c).somGrave ? 0.62 : Fisica.ehMoto(c.modeloId) ? 1.25 : 1, hora: (J.minutos / 60) % 24, ape: !!ape, pausado: !ativo, interna: !ape && cena.CAMERAS[modoCam].id === "interna", buzina: ativo && seg("buzina"), sirene: sireneMaisPerto() });
+        const agoraSom=Date.now();if(agoraSom-ultimoTickManifestacao>180){ultimoTickManifestacao=agoraSom;const eventoSom=ativo&&(M.manifestacoes||[]).find(e=>e.tipo!=="lgbtqia"&&Math.hypot(ouvinte.x-e.x,ouvinte.z-e.z)<130);if(eventoSom){const d=Math.hypot(ouvinte.x-eventoSom.x,ouvinte.z-eventoSom.z);Som.manifestacao(1-d/130,passoSomManifestacao++);}}
       const est = estadoHud || { onde: M.ondeEsta(c.x, c.z), limite: null, kmh: 0 };
       const modo = ape ? "pe" + ape.cam : cena.CAMERAS[modoCam].id;
       const remotos = vizinhos;
@@ -2156,7 +2161,7 @@
         const t=J.trabalho;
         cena.jogador.cargaVisual(t?.toneladas && t.etapa==="entregar" ? (t.item.includes("cana-de-açúcar")?"cana":"caixas") : null);
       }
-      cena.atualizar({ ape, custom:acabamento(),chuva,molhado:pista,pulso,altura:altura(),baixo:baixo(), relogio, meuId:rede?.meuId, corPessoa: J.perfil.cor, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
+      cena.atualizar({ ape, custom:acabamento(),chuva,molhado:pista,pulso,altura:altura(),baixo:baixo(), relogio, meuId:rede?.meuId, corPessoa: J.perfil.aparencia?.camisa||J.perfil.cor,aparenciaPessoa:J.perfil.aparencia||{}, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
       tGps -= dt;
       if (tGps <= 0 && (cena.cockpit.moto || cena.cockpit.multimidia)) { tGps = 0.25; GPS.desenharTela(cena.cockpit.cvGps, M, c, rota, progresso, { instrucao: destino && progresso ? GPS.instrucao(progresso, destino.nome).curta : "", estrada: est.onde.e ? (est.onde.e.sigla || est.onde.e.nome) : est.onde.cidade ? est.onde.cidade.nome : "", limite: est.limite, eta: etaSeg() }); cena.cockpit.texGps.needsUpdate = true; }
       const desenhar = !pularQuadros || diag.quadros % pularQuadros === 0 || diag.quadros < 3;

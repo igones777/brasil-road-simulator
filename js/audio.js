@@ -226,6 +226,14 @@
   // passo: um "toc" curto e abafado; correndo, mais forte
   const passo = (forte) => estalo(forte ? 0.32 : 0.18, 380 + Math.random() * 160, 0.035);
 
+  // Grave instrumental original, como som amplificado de carreata (sem jingles ou músicas de campanha).
+  function somManifestacao(intensidade,passo){
+    if(!ctx)return;const v=Math.max(0,Math.min(1,intensidade));if(v<=0)return;
+    if(passo%4===0)tom(55,.26,.12*v,"sine");
+    if(passo%4===2)tom(82,.16,.075*v,"triangle");
+    if(passo%8===4)estalo(.035*v,1050,.06);
+    if(passo%8===6)tom(110,.11,.045*v,"square");
+  }
   function alternarMudo() { mudo = !mudo; if (geral) geral.gain.value = mudo ? 0 : volume; return mudo; }
   function definirVolume(v) { volume = v; if (geral && !mudo) geral.gain.value = v; }
 
@@ -274,5 +282,5 @@
     analisador.getByteFrequencyData(espectro);
     return Math.max(0,(espectro[1]+espectro[2]-170)/340);
   }
-  global.Som = { raspar(f){estalo(.22*f,1450,.34);estalo(.16*f,4100,.19);tom(185,.21,.032*f,"sawtooth",0);}, buraco(f){tom(66,.15,.16*f,"sine",0);estalo(.13*f,250,.08);}, conectarSom,pulso,radio,jazz, disparo(){estalo(.46,3600,.08);estalo(.34,500,.27);tom(88,.16,.22,"triangle",0);}, iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, urna, alternarMudo, definirVolume, VOZES };
+  global.Som = { manifestacao:somManifestacao, raspar(f){estalo(.22*f,1450,.34);estalo(.16*f,4100,.19);tom(185,.21,.032*f,"sawtooth",0);}, buraco(f){tom(66,.15,.16*f,"sine",0);estalo(.13*f,250,.08);}, conectarSom,pulso,radio,jazz, disparo(){estalo(.46,3600,.08);estalo(.34,500,.27);tom(88,.16,.22,"triangle",0);}, iniciar, atualizar, batida, seta, clique, cambio, erro, sucesso, caixa, radar, limpador, porta, passo, urna, alternarMudo, definirVolume, VOZES };
 })(window);

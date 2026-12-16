@@ -58,7 +58,7 @@ const rotaSP = GPS.calcular(M, ini, { cidade: M.porId.sp });
 ok(rotaSP && rotaSP.passos.some((p) => p.tipo === "estrada" && p.e.id === "sp1"), "GPS conecta Campinas à capital pela rodovia dos Bandeirantes/Anhanguera");
 ok(Math.abs((M.porId.sp.urbano / M.porId.ca.urbano) ** 2 - 5) < 0.2, "São Paulo ocupa aproximadamente cinco vezes a área urbana de Campinas");
 ok(M.ruas.filter((r) => r.cidade.id === "sp").length >= 100, "São Paulo tem malha urbana ampla com bairros e ruas conectadas");
-for (const nome of ["Estadio do Morumbi", "MASP · Museu de Arte de São Paulo", "Edifício Copan", "Ponte Estaiada Octávio Frias", "Parque Ibirapuera", "Mercado Municipal de São Paulo", "Avenida Paulista"])
+for (const nome of ["Estádio do Morumbi · São Paulo FC", "MASP · Museu de Arte de São Paulo", "Edifício Copan", "Ponte Estaiada Octávio Frias", "Parque Ibirapuera", "Mercado Municipal de São Paulo", "Avenida Paulista"])
   ok(M.empresas.some((e) => e.nome === nome), "marco de São Paulo: " + nome);
 console.log("     total", Math.round(rota.total), "m, tempo", Math.round(rota.tempo), "s");
 const pr = GPS.progresso(M, rota, ini);

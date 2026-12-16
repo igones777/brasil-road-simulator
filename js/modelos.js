@@ -1755,30 +1755,37 @@
   // op.detalhe: o personagem do jogador — joelhos, cotovelos, mãos, pés, pescoço,
   // cabeça que vira, cabelo e olhos (os pedestres usam a versão simples, mais leve)
   function criarPessoa(cor, op) {
-    if (op && op.detalhe) return criarPersonagem(cor);
-    const g = new T.Group();
-    const mPele = new T.MeshStandardMaterial({ color: 0xc68642, roughness: 0.8 });
-    const mRoupa = new T.MeshStandardMaterial({ color: new T.Color(cor), roughness: 0.8 });
-    const mCalca = new T.MeshStandardMaterial({ color: 0x2b3a55, roughness: 0.9 });
+    if (op && op.detalhe) return criarPersonagem(cor,op.aparencia||{});
+    const a=op?.aparencia||{},g = new T.Group();
+    const mPele = new T.MeshStandardMaterial({ color: new T.Color(a.pele||"#c68642"), roughness: 0.8 });
+    const mRoupa = new T.MeshStandardMaterial({ color: new T.Color(a.camisa||cor), roughness: 0.8 });
+    const mCalca = new T.MeshStandardMaterial({ color: new T.Color(a.calca||"#2b3a55"), roughness: 0.9 });
+    const mTenis = new T.MeshStandardMaterial({color:new T.Color(a.tenis||"#eeeeee"),roughness:.65});
+    const mCabelo = new T.MeshStandardMaterial({color:new T.Color(a.cabelo||"#2a1a10"),roughness:.9});
     const membro = (w, h, d, material, px, py, pz) => {
       const piv = new T.Group(); piv.position.set(px, py, pz);
       const m = new T.Mesh(new T.BoxGeometry(w, h, d), material); m.position.y = -h / 2; m.castShadow = true;
       piv.add(m); g.add(piv); return piv;
     };
     const pernas = [membro(0.15, 0.86, 0.16, mCalca, 0, 0.88, 0.1), membro(0.15, 0.86, 0.16, mCalca, 0, 0.88, -0.1)];
-    const tronco = new T.Mesh(new T.BoxGeometry(0.26, 0.62, 0.44), mRoupa); tronco.position.y = 1.2; tronco.castShadow = true; g.add(tronco);
-    const cabeca = new T.Mesh(new T.SphereGeometry(0.12, 12, 10), mPele); cabeca.position.y = 1.66; g.add(cabeca);
+    for(const z of [.1,-.1]){const tenis=new T.Mesh(new T.SphereGeometry(.12,9,7),mTenis);tenis.scale.set(1,.42,1.45);tenis.position.set(.045,.07,z);g.add(tenis);}
+    const tronco = new T.Mesh(new T.SphereGeometry(1,12,10), mRoupa); tronco.scale.set(.17,.32,.235);tronco.position.y = 1.2; tronco.castShadow = true; g.add(tronco);
+    const cabeca = new T.Mesh(new T.SphereGeometry(0.12, 14, 12), mPele); cabeca.position.y = 1.66;g.add(cabeca);
+    const cabelo=new T.Mesh(new T.SphereGeometry(.124,12,8,0,Math.PI*2,0,Math.PI*.56),mCabelo);cabelo.position.set(0,1.69,0);if(a.corte==="raspado")cabelo.scale.set(.98,.78,.98);g.add(cabelo);
+    const olhoMat=new T.MeshBasicMaterial({color:0x171411});for(const z of [-.043,.043]){const olho=new T.Mesh(new T.SphereGeometry(.012,6,6),olhoMat);olho.position.set(.112,1.68,z);g.add(olho);}
+    if(a.corte==="comprido"){const cabeloAtras=new T.Mesh(new T.BoxGeometry(.12,.22,.19),mCabelo);cabeloAtras.position.set(-.035,1.57,0);g.add(cabeloAtras);}
+    if(a.corte==="cacheado"){for(let i=0;i<5;i++){const c=new T.Mesh(new T.SphereGeometry(.047,7,6),mCabelo);c.position.set(-.07+i*.035,1.76,Math.sin(i*1.2)*.06);g.add(c);}}
     const bracos = [membro(0.1, 0.6, 0.1, mRoupa, 0, 1.48, 0.28), membro(0.1, 0.6, 0.1, mRoupa, 0, 1.48, -0.28)];
     return { grupo: g, pernas, bracos };
   }
 
-  function criarPersonagem(cor) {
+  function criarPersonagem(cor,aparencia={}) {
     const g = new T.Group();
-    const mPele = new T.MeshStandardMaterial({ color: 0xc68642, roughness: 0.75 });
-    const mRoupa = new T.MeshStandardMaterial({ color: new T.Color(cor), roughness: 0.85 });
-    const mCalca = new T.MeshStandardMaterial({ color: 0x2b3a55, roughness: 0.9 });
-    const mTenis = new T.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.6 });
-    const mCabelo = new T.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.9 });
+    const mPele = new T.MeshStandardMaterial({ color: new T.Color(aparencia.pele||"#c68642"), roughness: 0.75 });
+    const mRoupa = new T.MeshStandardMaterial({ color: new T.Color(aparencia.camisa||cor), roughness: 0.85 });
+    const mCalca = new T.MeshStandardMaterial({ color: new T.Color(aparencia.calca||"#2b3a55"), roughness: 0.9 });
+    const mTenis = new T.MeshStandardMaterial({ color: new T.Color(aparencia.tenis||"#eeeeee"), roughness: 0.6 });
+    const mCabelo = new T.MeshStandardMaterial({ color: new T.Color(aparencia.cabelo||"#2a1a10"), roughness: 0.9 });
     const mOlho = new T.MeshBasicMaterial({ color: 0x111111 });
     const caixa = (w, h, d, m, x, y, z, pai) => { const me = new T.Mesh(new T.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.castShadow = true; pai.add(me); return me; };
     const piv = (x, y, z, pai) => { const p = new T.Group(); p.position.set(x, y, z); pai.add(p); return p; };
@@ -1798,8 +1805,10 @@
     caixa(0.26, 0.56, 0.44, mRoupa, 0, 0.28, 0, tronco);
     caixa(0.1, 0.08, 0.1, mPele, 0, 0.6, 0, tronco);                    // pescoço
     const cabeca = piv(0, 0.66, 0, tronco);
-    const cranio = new T.Mesh(new T.SphereGeometry(0.12, 14, 12), mPele); cranio.position.y = 0.1; cranio.scale.set(1, 1.12, 0.95); cranio.castShadow = true; cabeca.add(cranio);
-    const cabelo = new T.Mesh(new T.SphereGeometry(0.126, 14, 8, 0, PI * 2, 0, PI * 0.55), mCabelo); cabelo.position.set(-0.01, 0.12, 0); cabelo.scale.set(1, 1.1, 0.97); cabeca.add(cabelo);
+    const cranio = new T.Mesh(new T.SphereGeometry(0.12, 18, 14), mPele); cranio.position.y = 0.1; cranio.scale.set(aparencia.rosto==="redondo"?1.12:aparencia.rosto==="quadrado"?1.08:1, aparencia.rosto==="alongado"?1.28:1.12, .95); cranio.castShadow = true; cabeca.add(cranio);
+    const cabelo = new T.Mesh(new T.SphereGeometry(0.126, 16, 10, 0, PI * 2, 0, PI * (aparencia.corte==="raspado"?.35:.55)), mCabelo); cabelo.position.set(-0.01, 0.12, 0); cabelo.scale.set(1, aparencia.corte==="raspado"?.8:1.1, 0.97); cabeca.add(cabelo);
+    if(aparencia.corte==="comprido"){const nuca=new T.Mesh(new T.SphereGeometry(.105,10,8),mCabelo);nuca.position.set(-.015,-.035,-.015);nuca.scale.set(1,1.35,1.05);cabeca.add(nuca);}
+    if(aparencia.corte==="cacheado"){for(let i=0;i<7;i++){const c=new T.Mesh(new T.SphereGeometry(.043,8,7),mCabelo);const a=i/7*Math.PI*2;c.position.set(-.01+Math.cos(a)*.095,.17+Math.sin(a)*.035,Math.sin(a)*.07);cabeca.add(c);}}
     caixa(0.02, 0.025, 0.025, mOlho, 0.112, 0.12, 0.042, cabeca); caixa(0.02, 0.025, 0.025, mOlho, 0.112, 0.12, -0.042, cabeca);
     caixa(0.05, 0.05, 0.035, mPele, 0.125, 0.085, 0, cabeca);          // nariz
     const bracos = [], antebracos = [], maos = [];
