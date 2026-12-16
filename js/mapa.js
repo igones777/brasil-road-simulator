@@ -1626,7 +1626,8 @@
       for(let k=0;k<=n;k++){const t=k/n,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
         const pertoPonte=M.pontes.some(p=>p.rio===rioLocal.id&&Math.hypot(x-p.x,z-p.z)<p.largura/2+5);
         const pertoRua=M.ruasProximas(x,z,2).some(v=>{const dx=x-v.x0,dz=z-v.z0;return Math.abs(dx*v.nx+dz*v.nz)<v.hw+6&&Math.abs(dx*v.tx+dz*v.tz-v.L/2)<v.L/2+3;});
-        if(pertoPonte||pertoRua)continue;
+        const pertoEstrada=M.localizar(x,z,2);
+        if(pertoPonte||pertoRua||(pertoEstrada&&pertoEstrada.dist<=pertoEstrada.e.hw+rioLocal.largura*.62+2))continue;
         const agua={x,z,r:rioLocal.largura*.62,tipo:"agua"};M.aguas.push(agua);M.circulos.push(agua);
       }
     }
