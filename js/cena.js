@@ -852,8 +852,10 @@
         const faixa=new T.Mesh(new T.PlaneGeometry(7.8,1.05),new T.MeshBasicMaterial({map:texTexto(ev.titulo.toUpperCase(),"#ffffff",ev.tipo==="pl"?"#263d78":"#c62835",1024,180,56),toneMapped:false,side:T.DoubleSide}));faixa.position.set(-1.1,4.05,1.63);caminhao.add(faixa);
       }
       const pessoas=[],tons=["#f1c9a5","#c98d65","#8d5a3c","#603b2d"];
-      for(let i=0;i<14;i++){
-        const x=(i%7-3)*3.1,z=(Math.floor(i/7)-.5)*5.2-2;
+      const totalPessoas=ev.tipo==="pl"?84:ev.tipo==="pt"?14:24;
+      for(let i=0;i<totalPessoas;i++){
+        const colunas=ev.tipo==="pl"?12:7;
+        const x=(i%colunas-(colunas-1)/2)*2.7,z=(Math.floor(i/colunas)-(Math.ceil(totalPessoas/colunas)-1)/2)*2.8-2;
         const cor=ev.tipo==="lgbtqia"?["#e74c3c","#f39c12","#27ae60","#2980b9","#8e44ad","#f1c40f"][i%6]:ev.tipo==="pl"?"#263d78":i%3===0?"#c62835":"#f1f1f1";
         const boneco=MD.criarPessoa(cor,{aparencia:{pele:tons[(i+ei)%tons.length],camisa:cor,calca:i%2?"#303a4c":"#4b5360",tenis:"#eeeeee",cabelo:"#241a15",corte:i%4===0?"cacheado":"curto"}});
         boneco.grupo.position.set(x,.08,z);boneco.grupo.rotation.y=(i%2?Math.PI:0);grupo.add(boneco.grupo);pessoas.push(boneco);
