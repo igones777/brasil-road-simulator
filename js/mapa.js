@@ -1,4 +1,4 @@
-// =====================================================================
+﻿// =====================================================================
 //  MAPA — o interior paulista em escala reduzida (1:6).
 //  Cidades nas posições reais (latitude/longitude), ligadas por
 //  rodovias com curvas, faixas, acostamento, rotatórias, semáforos,
@@ -1256,7 +1256,7 @@
     const falhas=new Map();
     for(const [i,r] of M.ruas.entries()){
       const desgaste=r.cidade.id==="an";
-      if(!desgaste&&!r.acessoRodovia&&i%2===0)continue;
+      if(!desgaste)continue; // Buracos e remendos concentrados somente em Artur Nogueira.
       for(let s=26+i%17;s<r.L-16;s+=((desgaste?24:r.acessoRodovia?46:149)+(i+s)%27)){
         if(r.cortes.some(k=>Math.abs(s-k.s)<k.hw+7)||M.lombadas.some(l=>l.via===r&&Math.abs(s-l.s)<8))continue;
         const n=(s*37+i*23)|0,lado=n%2?1:-1;
@@ -1340,3 +1340,4 @@
 
   global.Mapa = { criar, estadoSemaforo, CIDADES, ESTRADAS, xy, CALCADA };
 })(typeof window !== "undefined" ? window : globalThis);
+
