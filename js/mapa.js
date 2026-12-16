@@ -1,4 +1,4 @@
-﻿// =====================================================================
+// =====================================================================
 //  MAPA — o interior paulista em escala reduzida (1:6).
 //  Cidades nas posições reais (latitude/longitude), ligadas por
 //  rodovias com curvas, faixas, acostamento, rotatórias, semáforos,
@@ -592,7 +592,7 @@
         const abertura = (angulos[i+1] ?? angulos[0] + 2*PI) - a;
         return { abertura, ang: a + abertura / 2 };
       }).sort((a,b) => b.abertura - a.abertura);
-      if (c.id === "sp") setores.splice(0, setores.length, ...Array.from({length:6},(_,i)=>({abertura:PI/3,ang:(i+.5)*PI/3}))); // seis bairros em setores recortados, sem grades sobrepostas
+      if (c.id === "sp") setores.splice(0, setores.length, {abertura:2*PI, ang:angulos[0] ?? 0}); // capital: uma malha retangular ampla, alinhada ao principal acesso viário
       if(CIDADES_COMPACTAS.has(c.id))setores.splice(1);
       // Campinas ocupa dois setores radiais com avenidas independentes.
       if (c.id === "ca") {
@@ -606,8 +606,8 @@
         const ux = Math.cos(setor.ang), uz = Math.sin(setor.ang);
         const pos = (u,v) => ({x:c.x + ux*u - uz*v, z:c.z + uz*u + ux*v});
         const estreito = setor.abertura < 2.45;
-        const largura = c.id==="sp" ? 4 : CIDADES_COMPACTAS.has(c.id) ? (c.porte>=2?2:1) : estreito ? 2 : c.porte + 2;
-        const n = c.id==="sp" ? 17 : c.id==="ca" ? 12+bairro : CIDADES_COMPACTAS.has(c.id) ? (c.porte>=2?9:7) : c.porte===2 ? 13 : 8;
+        const largura = c.id==="sp" ? 25 : CIDADES_COMPACTAS.has(c.id) ? (c.porte>=2?2:1) : estreito ? 2 : c.porte + 2;
+        const n = c.id==="sp" ? 53 : c.id==="ca" ? 12+bairro : CIDADES_COMPACTAS.has(c.id) ? (c.porte>=2?9:7) : c.porte===2 ? 13 : 8;
         const local = 3.1, avenida = 2*LW;
         const inicio = estreito ? 145 : 116;
         const linhas = [];
@@ -617,16 +617,16 @@
           const dir = Math.min(largura,1+Math.floor(i*0.85),1+n-1-i);
           // Pequena variação angular abre as quadras em leque.
           // Malha paulistana irregular: pequenas mudanças de ângulo evitam quadras perfeitamente quadradas.
-          const k = c.id === "sp" ? Math.sin(i * 0.71 + bairro * 1.37) * 0.075 + Math.sin(i * 0.29 - bairro) * 0.035 : 0;
+          const k = 0; // eixos retos; as quadras ficam retangulares, sem convergir para o centro
           linhas.push({u,esq,dir,k});
           u += [64,73,58,68,62][(i+bairro+c.porte)%5];
         }
-        const vDe = j => j*62 + (j%2)*5 + (c.id === "sp" ? Math.sin(j * 1.13 + bairro) * 7 : 0);
+        const vDe = j => j*62 + (j%2)*5;
         const laterais = Array.from({length:2*largura+1},(_,i)=>i-largura);
         const larguraVia = j => j===0 ? avenida : local;
 
         function via(a,b,acesso,cortes) {
-          if(c.id==="sp"){
+          if(c.id==="sp" && setor.abertura < 2*PI-0.01){
             const L0=Math.hypot(b.x-a.x,b.z-a.z),esq=setor.ang-setor.abertura/2,dir=setor.ang+setor.abertura/2;
             let t0=0,t1=1;
             const f1=p=>Math.cos(esq)*(p.z-c.z)-Math.sin(esq)*(p.x-c.x);
