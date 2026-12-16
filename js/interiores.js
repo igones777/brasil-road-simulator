@@ -2,7 +2,7 @@
 (function(global){
   const T=Modelos.T;
   function enderecos(m){
-    const portas=m.empresas.filter(e=>["prefeitura","mercado","loja","banco","lanche","farmacia","padaria","pecas","academia","shopping"].includes(e.cat))
+    const portas=m.empresas.filter(e=>["prefeitura","mercado","loja","banco","lanche","farmacia","padaria","pecas","academia","shopping","escola","universidade"].includes(e.cat))
       .map(e=>({loja:e.marca || (e.vitrine?e.id:null),nome:e.nome,app:({banco:"banco",pecas:"tuning",shopping:"shopping"})[e.cat],cidade:e.cidade,x:e.x-e.rx*(e.larg/2+1),z:e.z-e.rz*(e.larg/2+1),cor:e.fundo}));
     for(const cidade of m.cidades){
       const lotes=m.casas.filter(b=>b.cidade===cidade.id).sort((a,b)=>Math.hypot(a.x-cidade.x,a.z-cidade.z)-Math.hypot(b.x-cidade.x,b.z-cidade.z));

@@ -991,7 +991,7 @@
     }
 
     // Distâncias ao início da avenida. A fachada olha para o passeio.
-    function filial(cidade,marca,nome,cat,s,lado,fundo){
+    function filial(cidade,marca,nome,cat,s,lado,fundo,ruaPreferida){
       if(cidade.id==="sp"){
         const id=(cat==="banco"||["construtor","paguemenos","variedade","crocase","prefeitura","giro"].includes(marca))?marca+"_"+cidade.id:marca;
         const def={comp:cat==="banco"?12:14,larg:9,alt:cat==="banco"?8.2:6.8};
@@ -1016,7 +1016,31 @@
         em.predio=caixa({...q,tipo:"empresa",comp:def.comp,larg:def.larg,alt:def.alt});
         reservar(q.x,q.z,q.raio*.8);M.empresas.push(em);M.comercios[id]=em;return;
       }
-      const rua=M.ruas.find(r=>r.cidade===cidade && r.acessoRodovia);
+      let rua=ruaPreferida||M.ruas.find(r=>r.cidade===cidade && r.acessoRodovia);
+      // Em novos pontos locais, busca outra via quando o primeiro lote estiver ocupado.
+      if(ruaPreferida){
+        let escolhido=null;
+        const vias=[rua,...M.ruas.filter(r=>r.cidade===cidade&&r!==rua).sort((a,b)=>b.L-a.L)];
+        for(const via of vias){
+          for(const delta of [0,35,-35,70,-70,105,-105,140,-140,175,-175,210,-210,245,-245]){
+            const ss=Math.max(30,Math.min(via.L-30,s+delta));
+            for(const side of [lado,-lado]){
+              const x=via.x0+via.tx*ss+via.nx*side*18,z=via.z0+via.tz*ss+via.nz*side*18;
+              const boxX=via.x0+via.tx*ss+via.nx*side*8,boxZ=via.z0+via.tz*ss+via.nz*side*8;
+              const testePredio={x,z,ang:Math.atan2(via.tz,via.tx)+(side>0?Math.PI:0),comp:12,larg:9};
+              const pertoEmpresa=M.empresas.some(e=>Math.hypot(e.x-x,e.z-z)<Math.hypot(e.comp||12,e.larg||9)/2+13);
+              const pertoCasa=(M.casas||[]).some(c=>Math.hypot(c.x-x,c.z-z)<17);
+              const cruzaRua=M.ruas.some(r=>r!==via&&r.cidade===cidade&&r.pts.some(p=>global.Fisica.pontoNaCaixa(p.x,p.z,testePredio,r.hw)));
+              const pertoCaixa=M.caixas.some(o=>Math.hypot(o.x-x,o.z-z)<Math.hypot(o.comp||12,o.larg||9)/2+13);
+              const estacionamentoOcupado=M.caixas.some(o=>Math.hypot(o.x-boxX,o.z-boxZ)<Math.hypot(o.comp||12,o.larg||9)/2+8);
+              if(!pertoEmpresa&&!pertoCasa&&!pertoCaixa&&!estacionamentoOcupado&&!cruzaRua){escolhido={rua:via,s:ss,lado:side};break;}
+            }
+            if(escolhido)break;
+          }
+          if(escolhido)break;
+        }
+        if(escolhido){rua=escolhido.rua;s=escolhido.s;lado=escolhido.lado;}
+      }
       const id=(cat==="banco" || ["construtor","paguemenos","variedade","crocase","prefeitura","giro"].includes(marca))?marca+"_"+cidade.id:marca;
       const ang=Math.atan2(rua.tz,rua.tx)+(lado>0?Math.PI:0);
       const rx=rua.nx*lado, rz=rua.nz*lado;
@@ -1025,7 +1049,7 @@
       const ws=marca==="ws"||marca==="giro",alt=ws?6.2:cat==="banco"?8.2:6.8;
       const predio={...ponto(18),tipo:"empresa",comp:12,larg:9,alt};
       const em={...predio,id,marca,nome,cat,rua,cidade,s,lado,rx,rz,fundo,predio,vitrine:true,
-        box:{...ponto(10.45),comp:12,larg:6.1}};
+        box:{...ponto(8),comp:12,larg:6.1}};
       if(ws){
         for(const u of [-5.8,5.8])caixa({...ponto(18,u),tipo:"empresa",comp:.4,larg:9});
         caixa({...ponto(22.25),tipo:"empresa",comp:12,larg:.5});
@@ -1071,6 +1095,59 @@
 
 
 
+    // Bairros e pontos comerciais pedidos para Artur Nogueira e Cosmópolis.
+    const ruaLocalAN=id=>M.porId[id], ruaLocalCO=id=>M.porId[id];
+    const an=M.porId.an, co=M.porId.co;
+    for(const [nome,id,s,lado] of [["Residencial Bom Jardim","r3",300,-1],["Jardim Bela Vista","r11",250,1],["Parque dos Trabalhadores","r4",350,1],["Jardim Egydio Tagliari","r7",95,-1]]){
+      const r=ruaLocalAN(id),q=M.pontoEm(r,s),off=r.hw+CALCADA+2;
+      M.plaquinhas.push({nome,x:q.x+q.nx*off*lado,z:q.z+q.nz*off*lado,ang:Math.atan2(r.tz,r.tx)});
+    }
+    filial(an,"padaria-primor","Padaria Primor","padaria",170,-1,"#a52a22",ruaLocalAN("r3"));
+    filial(an,"padaria-paraiso","Padaria Paraíso","padaria",235,1,"#d8a33c",ruaLocalAN("r4"));
+    filial(an,"padaria-alquimia","Padaria Alquimia","padaria",330,-1,"#7d3c98",ruaLocalAN("r3"));
+    filial(an,"autopecas-bela-vista","Autopeças Bela Vista","pecas",350,1,"#28628a",ruaLocalAN("r4"));
+    filial(an,"mecanica-bela-vista","Mecânica do Bela Vista","oleo",125,-1,"#343a40",ruaLocalAN("r1"));
+    filial(an,"drogal-artur","Farmácia Drogal","farmacia",95,-1,"#d32f2f",ruaLocalAN("r0"));
+    filial(an,"infocenter-artur","Infocenter · Manutenção de Celular","loja",160,1,"#176b87",ruaLocalAN("r13"));
+    filial(an,"espetinho-alemao","Espetinho do Alemão","lanche",105,-1,"#8b4513",ruaLocalAN("r8"));
+    filial(an,"padaria-esquina","Padaria Esquina","padaria",65,1,"#d49b3e",ruaLocalAN("r0"));
+    filial(an,"creche-municipal","Creche Municipal","escola",80,-1,"#3f7c58",ruaLocalAN("r14"));
+    filial(an,"mini-mercado-an","Mini Mercado","mercado",105,1,"#257342",ruaLocalAN("r5"));
+    filial(an,"escola-leonor","Escola Leonor","escola",190,1,"#d0a52e",ruaLocalAN("r2"));
+    const saudade=ruaLocalCO("r15"), avenidaCO=ruaLocalCO("r30");
+    ruaLocalAN("r0").nome="Avenida Bela Vista";
+    for(const pl of M.plaquinhas)if(pl.nome==="Av. de Acesso Artur Nogueira")pl.nome="Avenida Bela Vista";
+    if(saudade)saudade.nome="Avenida da Saudade";
+    if(avenidaCO)avenidaCO.nome="Avenida Centenário Dr. Paulo de Almeida Nogueira";
+    filial(co,"papittos-cosmopolis","Papitos","lanche",105,-1,"#b52b2b",saudade);
+    filial(co,"plaza-cosmopolis","Shopping Cosmópolis Plaza","shopping",48,1,"#3e5688",saudade);
+    filial(co,"berton-cosmopolis","Supermercado Berton","mercado",350,-1,"#1b713d",saudade);
+    filial(co,"chuto-supermercados","Chuto Supermercados","mercado",175,1,"#c13a2d",avenidaCO);
+    filial(co,"unicesumar-cosmopolis","UniCesumar · Polo EAD Cosmópolis","universidade",225,1,"#155b9b",ruaLocalCO("r33"));
+    filial(co,"fratelli-cosmopolis","Padaria e Pizzaria Fratelli","lanche",205,-1,"#a42e34",ruaLocalCO("r32"));
+    filial(co,"casa-decors-cosmopolis","Casa Decors · Piso e Acabamento","loja",330,-1,"#9b784e",ruaLocalCO("r33"));
+    filial(co,"quintal77-cosmopolis","Quintal 77 · Food Bikes","lanche",160,1,"#5a6c36",ruaLocalCO("r34"));
+    filial(co,"madruga-lanches","Madruga Lanches","lanche",155,-1,"#333333",ruaLocalCO("r31"));
+    filial(co,"shopping-carnes","Shopping das Carnes","mercado",345,1,"#8d2828",ruaLocalCO("r32"));
+    filial(co,"espaco-promessa","Espaço Promessa","loja",230,-1,"#6d4c8b",ruaLocalCO("r34"));
+    filial(co,"fora-hora-vilas","Fora da Hora · Vilas Bar","lanche",465,1,"#263c55",avenidaCO);
+    filial(co,"cosmopolitano-fc","Cosmopolitano Futebol Clube","academia",230,-1,"#174a78",ruaLocalCO("r18"));
+    filial(co,"padaria-rainha","Padaria da Rainha","padaria",265,1,"#d9a33d",ruaLocalCO("r19"));
+    filial(co,"churrascaria-gaucha","Churrascaria Gaúcha","lanche",235,-1,"#7d2525",ruaLocalCO("r20"));
+    for(const [nome,id,s,lado] of [["Jardim Campos Salles","r18",120,1],["Jardim Eldorado","r19",185,-1],["Parque Jardim das Paineiras","r26",180,1],["Parque Donster","r27",175,-1]]){
+      const r=ruaLocalCO(id),q=M.pontoEm(r,s),off=r.hw+CALCADA+2;
+      M.plaquinhas.push({nome,x:q.x+q.nx*off*lado,z:q.z+q.nz*off*lado,ang:Math.atan2(r.tz,r.tx)});
+    }
+    {
+      const r=ruaLocalCO("r33"),q=M.pontoEm(r,60);
+      M.pracas.push({x:q.x+q.nx*85,z:q.z+q.nz*85,cidade:co,ang:Math.atan2(r.tz,r.tx),nome:"Praça do Rodrigo"});
+    }
+    for(const [id,nome,ruaId,s,lado,comp,larg,off] of [["parque-paineiras","Parque Jardim das Paineiras","r22",25,1,50,35,85],["parque-donster","Parque Donster","r22",115,1,50,35,85]]){
+      const r=ruaLocalCO(ruaId),q=M.pontoEm(r,s),x=q.x+q.nx*off*lado,z=q.z+q.nz*off*lado;
+      M.empresas.push({id,nome,cat:"parque",cidade:co,x,z,ang:Math.atan2(r.tz,r.tx),rx:r.nx*lado,rz:r.nz*lado,comp,larg,cor:0x4d8c4c,fundo:"#286b3d",letra:"#ffffff",predio:{x,z,ang:Math.atan2(r.tz,r.tx),comp,larg,alt:1}});
+    }
+    if(M.comercios["berton-cosmopolis"])M.comercios["berton-cosmopolis"].interior=true;
+    for(const id of ["escola-leonor","creche-municipal"]){const e=M.comercios[id];if(e){e.marca=null;e.vitrine=false;}}
     // A frente das casas é o eixo +Z local. Mesmos lotes vazios de Interiores.
     M.muros=[];
     const vazios=new Set(M.cidades.map(c=>M.casas.filter(b=>b.cidade===c.id)
