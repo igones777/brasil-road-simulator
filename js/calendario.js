@@ -63,6 +63,7 @@
     return clubes.map((c,i)=>({mandante:c.nome,visitante:adversarios[(rodada*3+i*2)%adversarios.length],estadio:c.estadio,serie:c.serie,horario:semana===6?"16:00":"18:30",dia:semana===6?"Sábado":"Domingo",data:String(data.getUTCDate()).padStart(2,"0")+"/"+String(data.getUTCMonth()+1).padStart(2,"0")+"/2026",simulado:true}));
   }
   const classificacao={A:[["Palmeiras",2,75],["Santos",7,56],["São Paulo",11,49],["Corinthians",12,47]],B:[["Ponte Preta",20,15]]};
+  function fimDeSemana(d){const r=[];for(let i=0;i<7;i++){const lista=jogos(d+i);if(lista.length)r.push(...lista);}return r;}
   function tabela(){return classificacao;}
-  g.Calendario={iniciar,data,avancar,turno,finalistas,opcoes,confirmar,nomes,jogos,tabela,clubes};
+  g.Calendario={iniciar,data,avancar,turno,finalistas,opcoes,confirmar,nomes,jogos,fimDeSemana,tabela,clubes};
 })(globalThis);
