@@ -947,7 +947,7 @@
 
     // ---------- prédios das cidades ----------
     for (const c of M.cidades) {
-      if (c.id === "an") continue; // Artur Nogueira nao recebe torres.
+      if (c.id === "an" || c.id === "sp") continue; // Artur Nogueira sem torres; SP usa apenas a malha retangular, sem anel radial sobre os bairros.
       const alturaMax = c.id === "sp" ? 260 : c.porte === 3 ? 125 : c.porte === 2 ? 56 : 28;
       const passo = c.id === "sp" ? 22 : c.id === "ca" ? 19 : c.porte === 2 ? 22 : 25;
       for (let r = R_ROT + 22; r < c.urbano * 0.9; r += passo) {
