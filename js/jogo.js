@@ -2173,15 +2173,19 @@
       const est = estadoHud || { onde: M.ondeEsta(c.x, c.z), limite: null, kmh: 0 };
       const modo = ape ? "pe" + ape.cam : cena.CAMERAS[modoCam].id;
       const remotos = vizinhos;
-      if(cena.jogador.cargaVisual){
-        const t=J.trabalho;
-        cena.jogador.cargaVisual(t?.toneladas && t.etapa==="entregar" ? (t.item.includes("cana-de-açúcar")?"cana":"caixas") : null);
+      // O menu principal cobre toda a tela: não há motivo para atualizar e
+      // desenhar o mundo 3D atrás dele. Retoma normalmente ao fechar o menu.
+      if ($("telaMenu").classList.contains("escondida")) {
+        if(cena.jogador.cargaVisual){
+          const t=J.trabalho;
+          cena.jogador.cargaVisual(t?.toneladas && t.etapa==="entregar" ? (t.item.includes("cana-de-açúcar")?"cana":"caixas") : null);
+        }
+        cena.atualizar({ ape, custom:acabamento(),chuva,molhado:pista,pulso,altura:altura(),baixo:baixo(), relogio, meuId:rede?.meuId, corPessoa: J.perfil.aparencia?.camisa||J.perfil.cor,aparenciaPessoa:J.perfil.aparencia||{}, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
+        tGps -= dt;
+        if (tGps <= 0 && (cena.cockpit.moto || cena.cockpit.multimidia)) { tGps = 0.25; GPS.desenharTela(cena.cockpit.cvGps, M, c, rota, progresso, { instrucao: destino && progresso ? GPS.instrucao(progresso, destino.nome).curta : "", estrada: est.onde.e ? (est.onde.e.sigla || est.onde.e.nome) : est.onde.cidade ? est.onde.cidade.nome : "", limite: est.limite, eta: etaSeg() }); cena.cockpit.texGps.needsUpdate = true; }
+        const desenhar = !pularQuadros || diag.quadros % pularQuadros === 0 || diag.quadros < 3;
+        if (desenhar) cena.renderizar(modo, c);
       }
-      cena.atualizar({ ape, custom:acabamento(),chuva,molhado:pista,pulso,altura:altura(),baixo:baixo(), relogio, meuId:rede?.meuId, corPessoa: J.perfil.aparencia?.camisa||J.perfil.cor,aparenciaPessoa:J.perfil.aparencia||{}, estacionados: estacionadosHotel(), gente: gente.lista, carro: c, dt: ativo ? dt : 0, hora: (J.minutos / 60) % 24, horaTxt: hora(), modo, olhar, olharTras: ativo && seg("olharTras"), pisca, trafego: comPatrulha(), remotos, tempoSemaforo: trafego.estado.tempo, limite: est.limite });
-      tGps -= dt;
-      if (tGps <= 0 && (cena.cockpit.moto || cena.cockpit.multimidia)) { tGps = 0.25; GPS.desenharTela(cena.cockpit.cvGps, M, c, rota, progresso, { instrucao: destino && progresso ? GPS.instrucao(progresso, destino.nome).curta : "", estrada: est.onde.e ? (est.onde.e.sigla || est.onde.e.nome) : est.onde.cidade ? est.onde.cidade.nome : "", limite: est.limite, eta: etaSeg() }); cena.cockpit.texGps.needsUpdate = true; }
-      const desenhar = !pularQuadros || diag.quadros % pularQuadros === 0 || diag.quadros < 3;
-      if (desenhar) cena.renderizar(modo, c);
       if (++tMini % 3 === 0) desenharMinimapa();
       atualizarHUD(est.onde, est.limite, est.kmh);
       diag.quadros++;

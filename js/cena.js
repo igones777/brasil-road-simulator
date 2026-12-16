@@ -419,6 +419,7 @@
     scene.fog = new T.Fog(0xcfdde8, VISTA * 0.35, VISTA);
     scene.background = new T.Color(0xa9cbee);
     const mundo = new T.Group(); scene.add(mundo);
+    const lotesArvores=[];
     const trens=[];
     // Reutiliza até oito marcas no chão, inclusive em aparelhos móveis.
     const manchas=[];
@@ -444,7 +445,31 @@
       (pai || mundo).add(m);
       return m;
     };
-    const plano = (w, h, x, y, z, ang) => { const passo=y===.01?24:4; const g = new T.PlaneGeometry(w,h,Math.ceil(w/passo),Math.ceil(h/passo)); g.rotateX(-PI / 2); if (ang) g.rotateY(-ang); g.translate(x, y, z); return g; };
+    // Junta geometria por setor espacial. Cada mesh fica com origem local,
+    // permitindo ao frustum culling ignorar prédios e trechos distantes.
+    const malhaSetorizada=(geos,material,sombra,recebe,pai,tamanho=1600)=>{
+      if(!geos.length)return [];
+      const setores=new Map();
+      for(const geo of geos){
+        if(!geo.boundingBox)geo.computeBoundingBox();
+        const b=geo.boundingBox,x=(b.min.x+b.max.x)/2,z=(b.min.z+b.max.z)/2;
+        const sx=Math.floor(x/tamanho),sz=Math.floor(z/tamanho),chave=sx+":"+sz;
+        if(!setores.has(chave))setores.set(chave,{sx,sz,geos:[]});
+        setores.get(chave).geos.push(geo);
+      }
+      const criadas=[];
+      for(const setor of setores.values()){
+        const x=(setor.sx+.5)*tamanho,z=(setor.sz+.5)*tamanho;
+        for(const geo of setor.geos)geo.translate(-x,0,-z);
+        const geometria=fundir(setor.geos);
+        geometria.computeBoundingSphere();
+        const mesh=new T.Mesh(geometria,material);
+        mesh.position.set(x,0,z);
+        mesh.castShadow=!!sombra&&q!=="baixo";mesh.receiveShadow=recebe!==false;
+        (pai||mundo).add(mesh);criadas.push(mesh);
+      }
+      return criadas;
+    };    const plano = (w, h, x, y, z, ang) => { const passo=y===.01?24:4; const g = new T.PlaneGeometry(w,h,Math.ceil(w/passo),Math.ceil(h/passo)); g.rotateX(-PI / 2); if (ang) g.rotateY(-ang); g.translate(x, y, z); return g; };
     // ---------- rios e pontes do interior paulista ----------
     for(const rio of (M.rios||[])){
       // Divide a agua em trechos curtos e omite os que cruzam pistas ou pontes.
@@ -1161,7 +1186,7 @@
       const dia = texFachada(Number(v), false), noite = texFachada(Number(v), true);
       const m = new T.MeshStandardMaterial({ map: dia.map, emissiveMap: noite.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.85 });
       matsPredio.push(m);
-      malha(porVar[v], m, true);
+      malhaSetorizada(porVar[v], m, true, true, mundo, 1600);
     }
 
     // Uma geometria por componente, instanciada por cidade para descartar bairros distantes.
@@ -1430,12 +1455,22 @@
 
     // ---------- árvores (instâncias) ----------
     const dummy = new T.Object3D();
+    // Copas com nível de detalhe proporcional à qualidade gráfica.
+    // A quantidade de árvores permanece igual; reduzimos polígonos por árvore.
+    const copaComumPartes=[
+      new T.SphereGeometry(1.45,q==="baixo"?5:6,q==="baixo"?3:4).scale(1.12,.92,1).translate(0,3.15,0)
+    ];
+    if(q!=="baixo")copaComumPartes.push(
+      new T.SphereGeometry(1.18,5,4).scale(1,1.08,1).translate(-.72,3.72,.12)
+    );
+    if(q==="ultra")copaComumPartes.push(
+      new T.SphereGeometry(1.05,6,4).scale(1,1.12,1).translate(.48,4.15,.22)
+    );
     const tiposArvore = {
-      comum: { tronco: new T.CylinderGeometry(0.14, 0.24, 2.65, 7).translate(0, 1.325, 0), copa: fundir([new T.SphereGeometry(1.45, 8, 6).scale(1.12, 0.92, 1).translate(0, 3.15, 0), new T.SphereGeometry(1.18, 8, 6).scale(1, 1.08, 1).translate(-0.92, 3.75, 0.12), new T.SphereGeometry(1.22, 8, 6).scale(1.08, 0.96, 1).translate(0.88, 3.72, -0.18), new T.SphereGeometry(1.05, 8, 6).scale(1, 1.12, 1).translate(0.12, 4.35, 0.28), new T.SphereGeometry(0.82, 8, 6).scale(1.12, 0.92, 1).translate(-0.35, 3.45, -0.82)]), mt: "tronco", mc: "folhas" },
-      laranja: { tronco: new T.CylinderGeometry(0.1, 0.15, 0.9, 5).translate(0, 0.45, 0), copa: new T.SphereGeometry(1.5, 8, 6).scale(1, 0.85, 1).translate(0, 1.8, 0), mt: "tronco", mc: "laranjeira" },
-      eucalipto: { tronco: new T.CylinderGeometry(0.12, 0.2, 11, 5).translate(0, 5.5, 0), copa: new T.SphereGeometry(1.6, 8, 6).scale(1, 2.2, 1).translate(0, 11, 0), mt: "troncoClaro", mc: "eucalipto" },
-    };
-    // Árvores de calçada no lado oposto à garagem.
+      comum: { tronco: new T.CylinderGeometry(.14,.24,2.65,5).translate(0,1.325,0), copa: fundir(copaComumPartes), mt:"tronco", mc:"folhas" },
+      laranja: { tronco: new T.CylinderGeometry(.1,.15,.9,5).translate(0,.45,0), copa: new T.SphereGeometry(1.5,6,4).scale(1,.85,1).translate(0,1.8,0), mt:"tronco", mc:"laranjeira" },
+      eucalipto: { tronco: new T.CylinderGeometry(.12,.2,11,5).translate(0,5.5,0), copa: new T.SphereGeometry(1.6,6,4).scale(1,2.2,1).translate(0,11,0), mt:"troncoClaro", mc:"eucalipto" },
+    };    // Árvores de calçada no lado oposto à garagem.
     const passeios=[];
     for(const {i,b,lado} of M.muros){
       if(i%7!==2)continue;
@@ -1479,13 +1514,34 @@
       }
       if (!lista.length) continue;
       const t = tiposArvore[tipo];
-      const tr = new T.InstancedMesh(t.tronco, mat(t.mt), lista.length), cp = new T.InstancedMesh(t.copa, mat(t.mc), lista.length);
-      lista.forEach((a, i) => {
-        dummy.position.set(a.x, M.alturaMorro(a.x,a.z), a.z); dummy.rotation.set(0, (i * 1.7) % 6.28, 0); dummy.scale.setScalar(a.s); dummy.updateMatrix();
-        tr.setMatrixAt(i, dummy.matrix); cp.setMatrixAt(i, dummy.matrix);
-        cp.setColorAt(i,new T.Color().setRGB(.73+i%5*.065,.8+i%4*.065,.7+i%6*.05));
-      });
-      for (const im of [tr, cp]) { im.castShadow = q !== "baixo"; im.computeBoundingSphere && im.computeBoundingSphere(); mundo.add(im); }
+      // Divide as árvores em setores espaciais para o Three.js descartar
+      // lotes inteiros fora da câmera, sem remover vegetação do mapa.
+      const tamanhoSetor=600, setores=new Map();
+      const passoArvore=q==="ultra"?2:q==="alto"?3:q==="medio"?4:5; const arvoresVisiveis=lista.filter((_,i)=>i%passoArvore===0);
+      for(const a of arvoresVisiveis){
+        const sx=Math.floor(a.x/tamanhoSetor),sz=Math.floor(a.z/tamanhoSetor),chave=sx+":"+sz;
+        if(!setores.has(chave))setores.set(chave,{sx,sz,itens:[]});
+        setores.get(chave).itens.push(a);
+      }
+      for(const setor of setores.values()){
+        const cx=(setor.sx+.5)*tamanhoSetor,cz=(setor.sz+.5)*tamanhoSetor;
+        const itens=setor.itens;
+        const tr=new T.InstancedMesh(t.tronco,mat(t.mt),itens.length);
+        const cp=new T.InstancedMesh(t.copa,mat(t.mc),itens.length);
+        tr.position.set(cx,0,cz);cp.position.set(cx,0,cz);
+        itens.forEach((a,i)=>{
+          dummy.position.set(a.x-cx,M.alturaMorro(a.x,a.z),a.z-cz);
+          dummy.rotation.set(0,(i*1.7)%6.28,0);dummy.scale.setScalar(a.s);dummy.updateMatrix();
+          tr.setMatrixAt(i,dummy.matrix);cp.setMatrixAt(i,dummy.matrix);
+          cp.setColorAt(i,new T.Color().setRGB(.73+i%5*.065,.8+i%4*.065,.7+i%6*.05));
+        });
+        for(const im of [tr,cp]){
+          im.castShadow=q!=="baixo";im.frustumCulled=true;
+          if(im.computeBoundingSphere)im.computeBoundingSphere();
+          mundo.add(im);
+        }
+        lotesArvores.push({x:cx,z:cz,meshes:[tr,cp]});
+      }
     }
 
     // ---------- palmeiras urbanas (avenidas e calçadas) ----------
@@ -2689,6 +2745,12 @@
         o.scale.setScalar(Math.min(1,.25+(9-t)*1.8));
       }
       const { carro: c, dt, hora, modo, olhar, pisca, trafego, remotos, tempoSemaforo } = estado;
+      // Culling por distância: a neblina oculta os setores além do alcance.
+      const alcanceArvores=VISTA+150, alcanceArvores2=alcanceArvores*alcanceArvores;
+      for(const lote of lotesArvores){
+        const dx=lote.x-c.x,dz=lote.z-c.z,vis=dx*dx+dz*dz<=alcanceArvores2;
+        if(lote.meshes[0].visible!==vis){lote.meshes[0].visible=vis;lote.meshes[1].visible=vis;}
+      }
       const S = Fisica.ficha(c);
       ceuPelaHora(hora, c.x, c.z);
       tempoAtmosferico(estado.ape||c,estado.chuva||0,dt||0,estado);
