@@ -7,7 +7,7 @@
   "use strict";
   let ctx = null, geral = null, mudo = false, volume = 0.7;
   let ronco, gRonco, turbo, gTurbo, gFreio, gAmb, proxAmb = 0;
-  let proximoCorte=0,proximoPulsoDiesel=0,chuvisco;
+  let proximoCorte=0,proximoPulsoDiesel=0,chuvisco,gMultidao=null,proximoGrito=0;
   let motorA, motorB, filtro, gMotor, gVento, fVento, gPneu, buzinaO, gBuzina, gSirene, sirene, gArranque;
 
   function ruidoBuffer(seg) {
@@ -44,6 +44,9 @@
     const fAmb = ctx.createBiquadFilter(); fAmb.type = "lowpass"; fAmb.frequency.value = 600;
     gAmb = ctx.createGain(); gAmb.gain.value = 0;
     loopRuido().connect(fAmb); fAmb.connect(gAmb); gAmb.connect(geral);
+    // Ambiente de multidão sintetizado e filtrado.
+    const fMultidao=ctx.createBiquadFilter();fMultidao.type="bandpass";fMultidao.frequency.value=1050;fMultidao.Q.value=.38;
+    gMultidao=ctx.createGain();gMultidao.gain.value=0;loopRuido().connect(fMultidao);fMultidao.connect(gMultidao);gMultidao.connect(geral);
     chuvisco=ctx.createGain();chuvisco.gain.value=0;
     const agua=ctx.createBiquadFilter();agua.type="bandpass";agua.frequency.value=1650;agua.Q.value=.45;
     loopRuido().connect(agua);agua.connect(chuvisco);chuvisco.connect(geral);
@@ -226,13 +229,20 @@
   // passo: um "toc" curto e abafado; correndo, mais forte
   const passo = (forte) => estalo(forte ? 0.32 : 0.18, 380 + Math.random() * 160, 0.035);
 
-  // Grave instrumental original, como som amplificado de carreata (sem jingles ou músicas de campanha).
-  function somManifestacao(intensidade,passo){
-    if(!ctx)return;const v=Math.max(0,Math.min(1,intensidade));if(v<=0)return;
-    if(passo%4===0)tom(55,.26,.12*v,"sine");
-    if(passo%4===2)tom(82,.16,.075*v,"triangle");
-    if(passo%8===4)estalo(.035*v,1050,.06);
-    if(passo%8===6)tom(110,.11,.045*v,"square");
+  // Multidão: murmúrio contínuo, palmas e gritos curtos, sem fala política gravada.
+  function somManifestacao(intensidade,passo,tipo){
+    if(!ctx||!gMultidao)return;
+    const v=Math.max(0,Math.min(1,intensidade)),t=ctx.currentTime;
+    gMultidao.gain.setTargetAtTime(v*.095,t,.28);
+    if(v<.04)return;
+    if(passo%5===0){estalo(.09*v,1250+Math.random()*900,.12);estalo(.055*v,700+Math.random()*600,.08);}
+    if(t>proximoGrito){
+      proximoGrito=t+2.1+Math.random()*2.6;
+      const base=tipo==="lgbtqia"?470:tipo==="pl"?350:390;
+      tom(base+Math.random()*100,.38,.055*v,"triangle");
+      tom(base*1.28+Math.random()*130,.3,.035*v,"sine",.08);
+      if(Math.random()>.3)estalo(.13*v,1900+Math.random()*1700,.15);
+    }
   }
   function alternarMudo() { mudo = !mudo; if (geral) geral.gain.value = mudo ? 0 : volume; return mudo; }
   function definirVolume(v) { volume = v; if (geral && !mudo) geral.gain.value = v; }

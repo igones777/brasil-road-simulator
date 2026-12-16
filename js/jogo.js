@@ -2169,7 +2169,7 @@
       batidaRua=batidaRua*.75+pulso*grave*.25;
       if(batidaRua>.32&&ativo)cena.sacudir(batidaRua*dt*.85);
       Som.atualizar(c, { chuva,ronco,distancia,escape:acabamento().escape||0,modelo: c.modeloId, tom: Som.VOZES[c.modeloId] ? 1 : Fisica.ficha(c).somGrave ? 0.62 : Fisica.ehMoto(c.modeloId) ? 1.25 : 1, hora: (J.minutos / 60) % 24, ape: !!ape, pausado: !ativo, interna: !ape && cena.CAMERAS[modoCam].id === "interna", buzina: ativo && seg("buzina"), sirene: sireneMaisPerto() });
-        const agoraSom=Date.now();if(agoraSom-ultimoTickManifestacao>180){ultimoTickManifestacao=agoraSom;const eventoSom=ativo&&(M.manifestacoes||[]).find(e=>e.tipo!=="lgbtqia"&&Math.hypot(ouvinte.x-e.x,ouvinte.z-e.z)<130);if(eventoSom){const d=Math.hypot(ouvinte.x-eventoSom.x,ouvinte.z-eventoSom.z);Som.manifestacao(1-d/130,passoSomManifestacao++);}}
+        const agoraSom=Date.now();if(agoraSom-ultimoTickManifestacao>180){ultimoTickManifestacao=agoraSom;const eventoSom=ativo&&(M.manifestacoes||[]).map(e=>({e,d:Math.hypot(ouvinte.x-e.x,ouvinte.z-e.z)})).filter(v=>v.d<180).sort((a,b)=>a.d-b.d)[0];if(eventoSom){Som.manifestacao(1-eventoSom.d/180,passoSomManifestacao++,eventoSom.e.tipo);}else Som.manifestacao(0,passoSomManifestacao++);}
       const est = estadoHud || { onde: M.ondeEsta(c.x, c.z), limite: null, kmh: 0 };
       const modo = ape ? "pe" + ape.cam : cena.CAMERAS[modoCam].id;
       const remotos = vizinhos;
