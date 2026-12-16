@@ -616,11 +616,12 @@
           const esq = Math.min(largura,1+i,2+n-1-i);
           const dir = Math.min(largura,1+Math.floor(i*0.85),1+n-1-i);
           // Pequena variação angular abre as quadras em leque.
-          const k = 0; // alinhamento ortogonal das quadras
+          // Malha paulistana irregular: pequenas mudanças de ângulo evitam quadras perfeitamente quadradas.
+          const k = c.id === "sp" ? Math.sin(i * 0.71 + bairro * 1.37) * 0.075 + Math.sin(i * 0.29 - bairro) * 0.035 : 0;
           linhas.push({u,esq,dir,k});
           u += [64,73,58,68,62][(i+bairro+c.porte)%5];
         }
-        const vDe = j => j*62 + (j%2)*5;
+        const vDe = j => j*62 + (j%2)*5 + (c.id === "sp" ? Math.sin(j * 1.13 + bairro) * 7 : 0);
         const laterais = Array.from({length:2*largura+1},(_,i)=>i-largura);
         const larguraVia = j => j===0 ? avenida : local;
 
