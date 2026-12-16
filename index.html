@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Brazil Road Simulator — Interior Paulista</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b6b3a'/%3E%3Cpath d='M7 2h2l2 12H5z' fill='%23333'/%3E%3Cpath d='M7.6 4h.8v2h-.8zm0 3.5h.8v2h-.8zm0 3.5h.8v2h-.8z' fill='%23ffd200'/%3E%3C/svg%3E">
+  <link rel="stylesheet" onerror="const n=Number(this.dataset.retry||0)+1;if(n<=2){this.dataset.retry=n;this.href=this.href.split('&retry=')[0]+'&retry='+n}" href="estilo.css?v=3d5467d25b5b">
+</head>
+<body>
+  <dialog id="urna"></dialog><div id="sono"></div><div id="visita" hidden></div>
+  <div id="palco"></div>
+  <div id="telaCelular" class="tela escondida">
+    <section id="fone" role="dialog" aria-label="Celular">
+      <header><span>BR　● 4G</span><span id="celHora"></span></header>
+      <nav><button id="celVoltar" aria-label="Início">‹</button><b id="celTitulo"></b><button id="celSair" aria-label="Fechar">×</button></nav>
+      <div id="celAviso" role="status"></div><div id="apps"></div>
+      <footer>BRASIL ROAD　 · 　Tab PARA FECHAR</footer>
+    </section>
+  </div>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="escondida">
+    <canvas id="vidroChuva" width="800" height="450" hidden style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+    <div id="manobras"><div id="procurado" hidden></div><div id="equilibrio" hidden>GRAU · dose L <div><i id="ponteiro"></i></div></div></div>
+    <div id="livreHud"><small id="fantasma" hidden>NOCLIP</small><button id="descerLivre" hidden>Sair</button><button hidden id="roubar">Roubar · X</button><button hidden id="disparo">Atirar</button></div>
+    <div id="passos" hidden><button data-tecla="ArrowLeft">↶</button><button data-tecla="ArrowUp">▲</button><button data-tecla="ArrowDown">▼</button><button data-tecla="ArrowRight">↷</button></div>
+    <div id="clarão" hidden>✦</div>
+    <div id="ruaBotoes"><button id="cortaGiro">GIRO · 0</button><button id="tempoRua" title="Alternar chuva, tempo seco e automático">☀ Auto</button></div>
+    <button id="hCelular">📱 Celular　Tab</button>
+    <div id="hTopo" class="vidro">
+      <div><span class="rotulo">Dinheiro</span><b id="hDinheiro">R$ 0</b></div>
+      <div><span class="rotulo">Hora</span><b id="hHora">07:00</b> <button id="abrirAgenda" title="Calendário eleitoral e casa · 8">04/10</button></div>
+      <div><span class="rotulo">Local</span><b id="hLocal">—</b></div>
+    </div>
+    <div id="hTrabalho" class="vidro escondida"></div>
+    <div id="hGps" class="vidro">
+      <div id="hInstrucao">Sem destino — aperte <kbd>G</kbd></div>
+      <div id="hRotaInfo"></div>
+    </div>
+    <canvas id="minimapa" width="220" height="220" class="vidro"></canvas>
+    <div id="hDirecao" class="vidro">
+      <div class="linhaVel"><span id="hVel">0</span><small>km/h</small><span id="hMarcha" class="marcha">N</span><span id="hLimite" class="limite">80</span></div>
+      <div class="barraRpm"><i id="hRpm"></i></div>
+      <div class="indicadores">
+        <span id="iSetaE" class="ind">◀</span><span id="iEmb" class="ind">EMBR</span><span id="iFreio" class="ind">FREIO</span>
+        <span id="iMotor" class="ind">MOTOR</span><span id="iFarol" class="ind">FAROL</span><span id="iSetaD" class="ind">▶</span>
+      </div>
+      <div class="barras">
+        <div><span class="rotulo">⛽ <b id="hComb">0 L</b></span><div class="barra"><i id="hCombBar"></i></div></div>
+        <div><span class="rotulo">Dano <b id="hDano">0%</b></span><div class="barra"><i id="hDanoBar"></i></div></div>
+      </div>
+      <div id="hCam" class="rotulo"></div>
+    </div>
+    <div id="hInteracao" class="vidro escondida"></div>
+    <div id="avisos"></div>
+    <div id="hOnline" class="vidro escondida"><span id="hRede"></span>
+      <button type="button" id="hAcaoOnline">Garagem</button>
+    </div>
+  </div>
+
+  <!-- ================= MENU PRINCIPAL ================= -->
+  <div id="telaMenu" class="tela fundoMenu escondida">
+    <div class="caixa menu">
+      <div class="logo"><span>BRAZIL ROAD</span><span>SIMULATOR</span><small>Interior Paulista</small></div>
+      <div class="botoesMenu">
+        <button class="botao" id="mContinuar" disabled>Continuar</button>
+        <button class="botao" id="mNovo">Novo jogo</button>
+        <button class="botao sec" id="mOnline">Jogar online</button>
+        <button class="botao sec" id="mMapa">Mapa</button>
+        <button class="botao sec" id="mConfig">Configurações</button>
+        <button class="botao sec" id="mEstat">Estatísticas</button>
+        <button class="botao sec" id="mCreditos">Créditos</button>
+      </div>
+      <p class="sub" id="mSave"></p>
+    </div>
+  </div>
+
+  <!-- Novo jogo: criação do motorista -->
+  <div id="telaNovo" class="tela escondida">
+    <div class="caixa">
+      <h1>Novo jogo</h1>
+      <p class="sub">Escolha sua cidade de origem e monte seu personagem. Você começa com R$ 5.000; o veículo pode ser trocado depois na Garagem.</p>
+      <div class="cfgLinha"><span>Seu nome</span><input type="text" id="nNome" maxlength="16" value="Motorista"></div>
+      <h2>Onde sua história começa</h2>
+      <div class="cfgLinha"><span>Cidade de nascimento</span><select id="nCidade"></select></div>
+      <h2>Guarda-roupa e aparência</h2>
+      <div class="cfgLinha"><span>Tom de pele</span><select id="nPele"><option value="#f3d1b1">Claro</option><option value="#d9a47d" selected>Moreno claro</option><option value="#a96f4e">Moreno</option><option value="#75452f">Escuro</option><option value="#42291f">Retinto</option></select></div>
+      <div class="cfgLinha"><span>Rosto</span><select id="nRosto"><option value="oval">Oval</option><option value="redondo">Redondo</option><option value="quadrado">Quadrado</option></select></div>
+      <div class="cfgLinha"><span>Cabelo</span><input type="color" id="nCabelo" value="#2a1a10"></div>
+      <div class="cfgLinha"><span>Corte</span><select id="nCorte"><option value="curto">Curto</option><option value="raspado">Raspado</option><option value="cacheado">Cacheado</option><option value="comprido">Comprido</option></select></div>
+      <div class="cfgLinha"><span>Camisa</span><input type="color" id="nCamisa" value="#c0392b"></div>
+      <div class="cfgLinha"><span>Calça</span><input type="color" id="nCalca" value="#2b3a55"></div>
+      <div class="cfgLinha"><span>Tênis</span><input type="color" id="nTenis" value="#eeeeee"></div>
+      <div class="cfgLinha"><span>Veículo</span><select id="nVeiculo">
+        <optgroup label="🇧🇷 Clássicos Brasileiros">
+          <option value="santana_gls_1991" selected>Volkswagen Santana GLS (1991)</option>
+          <option value="fusca_1975">Volkswagen Fusca 1300 (1975)</option>
+          <option value="gol_gti_1993">Volkswagen Gol GTI Quadrado (1993)</option>
+          <option value="parati_gls_1994">Volkswagen Parati GLS (1994)</option>
+          <option value="saveiro_summer_1997">Volkswagen Saveiro Summer (1997)</option>
+          <option value="brasilia_1978">Volkswagen Brasília (1978)</option>
+          <option value="kombi_1975">Volkswagen Kombi (1975)</option>
+          <option value="passat_gts_1988">Volkswagen Passat GTS Pointer (1988)</option>
+          <option value="opala_diplomata_1992">Chevrolet Opala Diplomata (1992)</option>
+          <option value="chevette_sl_1988">Chevrolet Chevette SL (1988)</option>
+          <option value="monza_classic_1990">Chevrolet Monza Classic SE (1990)</option>
+          <option value="kadett_gsi_1993">Chevrolet Kadett GSi (1993)</option>
+          <option value="caravan_comodoro_1988">Chevrolet Caravan Comodoro (1988)</option>
+          <option value="uno_turbo_1994">Fiat Uno Turbo (1994)</option>
+          <option value="tempra_turbo_1995">Fiat Tempra Turbo (1995)</option>
+          <option value="fiat_147_1980">Fiat 147 (1980)</option>
+          <option value="marea_turbo_1999">Fiat Marea Turbo (1999)</option>
+          <option value="escort_xr3_1993">Ford Escort XR3 (1993)</option>
+          <option value="maverick_gt_1974">Ford Maverick GT V8 (1974)</option>
+          <option value="del_rey_1989">Ford Del Rey Ghia (1989)</option>
+        </optgroup>
+        <optgroup label="🚛 Caminhões a diesel">
+          <option value="carga34">Paulista 3/4 · 3 t</option>
+          <option value="toco">Estradeiro Toco · 7 t</option>
+          <option value="truck">Canavieiro Truck · 13 t</option>
+          <option value="gigante">Gigante 540 Baú · 30 t</option>
+        </optgroup>
+        <optgroup label="🏍️ Motos">
+          <option value="moto">Street 160</option>
+          <option value="trail">Trail 300</option>
+          <option value="esportiva">Esportiva 1000</option>
+        </optgroup>
+      </select></div>
+      <div class="cfgLinha"><span>Cor do veículo</span><input type="color" id="nCor" value="#c0392b"></div>
+      <div class="cfgLinha"><span>Câmbio</span><select id="nCambio"><option value="facil">Manual fácil (a embreagem é automática)</option><option value="manual">Manual completo (você segura a embreagem)</option><option value="auto">Automático</option></select></div>
+      <p class="aviso" id="nAviso"></p>
+      <div class="botoes"><button class="botao" id="nComecar">Começar</button><button class="botao sec" id="nVoltar">Voltar</button></div>
+    </div>
+  </div>
+
+  <!-- Online -->
+  <div id="telaOnline" class="tela escondida">
+    <div class="caixa">
+      <h1>Jogar online</h1>
+      <p class="sub">Escolha seu veículo e entre no mesmo servidor dos seus amigos. Para pegar carona, vá a pé até o carro parado e use o botão Carona.</p>
+      <label class="cfgLinha"><span>Nome online</span><input id="oNome" type="text" maxlength="16"></label>
+      <p class="sub">Carros com até três passageiros · WhatsZap e Rádio Rodovia no celular.</p>
+      <label class="cfgLinha"><span>Escolher veículo</span><select id="oVeiculo" style="max-width:62%"></select></label>
+      <div class="cfgLinha"><span>Endereço do servidor</span><input type="text" id="oEndereco" spellcheck="false"></div>
+      <p class="aviso" id="oAviso"></p>
+      <div class="botoes">
+        <button class="botao" id="oConectar">Conectar e jogar</button>
+        <button class="botao sec" id="oLocal">Testar com outra aba</button>
+        <button class="botao sec" id="oVoltar">Voltar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pausa -->
+  <div id="telaPausa" class="tela escondida">
+    <div class="caixa">
+      <h1>Pausado</h1>
+      <div class="botoes coluna">
+        <button class="botao" id="pContinuar">Continuar (Esc)</button>
+        <button class="botao sec" id="pSalvar">Salvar agora</button>
+        <button class="botao sec" id="pCelular">📱 Celular (Tab)</button>
+        <button class="botao sec" id="pGaragem">🏁 Garagem (carros, esportivos e motos)</button>
+        <button class="botao sec" id="pGuincho">Chamar guincho</button>
+        <button class="botao sec" id="pConfig">Configurações</button>
+        <button class="botao sec" id="pEstat">Estatísticas</button>
+        <button class="botao sec" id="pControles">Controles</button>
+        <button class="botao sec" id="pMenu">Salvar e sair para o menu</button>
+      </div>
+      <p class="aviso" id="pAviso"></p>
+    </div>
+  </div>
+
+  <!-- Painel genérico (posto, trabalhos, GPS, estatísticas, créditos, controles) -->
+  <div id="telaPainel" class="tela escondida">
+    <div class="caixa larga">
+      <h1 id="painelTitulo"></h1>
+      <div id="painelCorpo"></div>
+      <div class="botoes"><button class="botao sec" id="painelFechar">Fechar (Esc)</button></div>
+    </div>
+  </div>
+
+  <!-- Mapa grande -->
+  <div id="telaMapa" class="tela escondida">
+    <div class="mapaBox">
+      <canvas id="mapaGrande"></canvas>
+      <button class="botao" hidden id="cancelarTp">TP · Toque no mapa ou cancele aqui</button><div class="mapaLegenda">Clique numa cidade para traçar a rota no GPS · <kbd>M</kbd> ou <kbd>Esc</kbd> fecha · roda do mouse: zoom</div>
+    </div>
+  </div>
+
+  <!-- ================= GARAGEM 3D ================= -->
+  <div id="hudGaragem" class="escondida">
+    <aside id="gLateral" class="vidro">
+      <div class="gCabecalho">
+        <h2>🏁 Garagem 3D</h2>
+        <button class="gMiniBtn" id="gRecolher" title="Recolher/expandir catálogo">◀</button>
+      </div>
+      <div id="gConteudoCat">
+        <input type="text" id="gBusca" placeholder="Buscar marca, modelo ou ano…" autocomplete="off" spellcheck="false">
+        <div id="gGrupos"></div>
+        <div id="gLista"></div>
+      </div>
+    </aside>
+    <div id="gAjuda" class="vidro"></div>
+    <div id="gInteracao" class="vidro escondida"></div>
+    <div id="gBarra" class="vidro">
+      <div class="gInfo">
+        <div>
+          <b id="gNome">—</b>
+          <div id="gSpecs" class="rotulo"></div>
+          <p id="gDesc" class="sub"></p>
+        </div>
+        <div class="gCorBox">
+          <span class="rotulo">Pintura</span>
+          <div id="gPaleta" class="gSwatches"></div>
+          <input type="color" id="gCor" value="#1b4f9c" title="Cor personalizada">
+        </div>
+      </div>
+      <div class="gAcoes">
+        <button class="botao sec" id="gCamPe">🚶 Andar (1)</button>
+        <button class="botao sec" id="gCamFora">🔄 360° Fora (2)</button>
+        <button class="botao sec" id="gCamDentro">🪑 360° Dentro (3)</button>
+        <button class="botao sec" id="gPorta">🚪 Abrir porta</button>
+        <button class="botao" id="gEntrar">🚗 Entrar e sair dirigindo</button>
+        <button class="botao sec" id="gFechar">Voltar (Esc)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="carregando" class="tela escondida"><div class="caixa"><h1>Carregando o interior paulista…</h1><div class="progresso"><div id="progBarra"></div></div><p class="sub" id="progTexto">Iniciando...</p><button id="progRetry" class="botao escondida" onclick="location.reload()">Tentar novamente</button></div></div>
+  <pre id="diagnostico"></pre>
+
+  <link rel="preload" as="script" href="libs/three.min.js?v=3b3a1c97de3c">
+  <link rel="preload" as="script" href="js/config.js?v=b9aba8bb8ba4">
+  <link rel="preload" as="script" href="js/config-ui.js?v=19f593571bee">
+  <link rel="preload" as="script" href="js/fisica.js?v=71ecb052c96c">
+  <link rel="preload" as="script" href="js/mapa.js?v=7D0ACA3AC6FF">
+  <link rel="preload" as="script" href="js/economia.js?v=4de0a01bca92">
+  <link rel="preload" as="script" href="js/gps.js?v=9de6d574478e">
+  <link rel="preload" as="script" href="js/trafego.js?v=93cc9fefde56">
+  <link rel="preload" as="script" href="js/perseguicao.js?v=cbb7917d6c79">
+  <link rel="preload" as="script" href="js/pedestres.js?v=237abcd14d61">
+  <link rel="preload" as="script" href="js/ape.js?v=046623036831">
+  <link rel="preload" as="script" href="js/audio.js?v=17bba8699bbe">
+  <link rel="preload" as="script" href="js/salvar.js?v=3f9f5b83f540">
+  <link rel="preload" as="script" href="js/rede.js?v=3618ed56be6d">
+  <link rel="preload" as="script" href="js/modelos.js?v=dc6347f32610">
+  <link rel="preload" as="script" href="js/cockpit.js?v=fe93e9c0c5e8">
+  <link rel="preload" as="script" href="js/garagem3d.js?v=78c78b97bf7d">
+  <link rel="preload" as="script" href="js/cena.js?v=37d656944e95">
+  <link rel="preload" as="script" href="js/vida.js?v=e3e8ac10d6d9">
+  <link rel="preload" as="script" href="js/celular.js?v=brs20261215d">
+  <link rel="preload" as="script" href="js/interiores.js?v=fe703ff9aee0">
+<link rel="preload" as="script" href="js/calendario.js?v=brs20261215b">
+  <link rel="preload" as="script" href="js/jogo.js?v=a27ba12b4ccc">
+  <div id="boot" style="position:fixed;inset:0;z-index:99999;background:#08131d;color:white;display:grid;place-content:center;text-align:center;font:600 18px system-ui">
+    <p id="progresso">Carregando Brasil Road…</p>
+    <button hidden id="repetir" class="botao" onclick="location.replace('jogar.html?v='+Date.now())">Tentar novamente</button>
+  </div>
+  <script>
+    // Baixa em paralelo, mas só executa cada módulo depois das dependências.
+    function falhaInicial(e){
+      const aviso=document.getElementById("boot");
+      document.getElementById("progresso").textContent="Não foi possível abrir o jogo. "+String(e?.message||e).slice(0,160);
+      document.getElementById("repetir").hidden=false;
+      aviso.style.display="grid";
+    }
+    window.addEventListener("error",e=>{if(!window.menuPronto)falhaInicial(e);});
+    // INICIO DO CARREGADOR
+    (async()=>{
+      const status=document.getElementById('progresso');
+      const arquivos=document.querySelectorAll('link[rel=preload][as=script]');
+      let i=0;
+      for(const arquivo of arquivos){
+        status.textContent='Carregando Brasil Road… '+ (++i)+' / '+arquivos.length;
+        let ok=false;
+        for(let tentativa=0;tentativa<3 && !ok;tentativa++){
+          ok=await new Promise(resolve=>{
+            const tag=document.createElement('script');
+            tag.onload=()=>resolve(true);
+            tag.onerror=()=>{tag.remove();resolve(false);};
+            tag.src=arquivo.href+(tentativa?'&retry='+tentativa:'');
+            document.body.appendChild(tag);
+          });
+        }
+        if(!ok){
+          status.textContent='Falha ao carregar '+arquivo.pathname.split('/').pop()+'. Verifique sua conexão.';
+          document.getElementById('repetir').hidden=false;
+          return;
+        }
+      }
+      if(!window.menuPronto)throw Error('O menu não iniciou.');
+    })().catch(falhaInicial);
+  </script>
+</body>
+</html>
