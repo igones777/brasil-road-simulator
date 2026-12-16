@@ -407,13 +407,13 @@
     op = op || {};
     const q = op.graficos || "medio", ultra = q === "ultra", alta = q === "alto" || ultra;
     const renderer = new T.WebGLRenderer({ antialias: q !== "baixo", powerPreference: "high-performance", preserveDrawingBuffer: !!op.capturavel });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ultra ? 2.5 : alta ? 2 : q === "medio" ? 1.25 : 0.85));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ultra ? 1.6 : alta ? 1.15 : q === "medio" ? 1 : 0.75));
     renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.shadowMap.enabled = q !== "baixo";
+    renderer.shadowMap.enabled = alta;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     container.appendChild(renderer.domElement);
-    const VISTA = ultra ? 1900 : alta ? 1550 : q === "medio" ? 1060 : 650;
+    const VISTA = ultra ? 1650 : alta ? 1150 : q === "medio" ? 820 : 520;
 
     const scene = new T.Scene();
     scene.fog = new T.Fog(0xcfdde8, VISTA * 0.35, VISTA);
@@ -2877,8 +2877,8 @@
         cockpit.espelhos.forEach((e) => (e.malha.visible = false));
         cockpit.tela.visible = false;
         const e = cockpit.espelhos[quadro % cockpit.espelhos.length];
-        if (e) { renderer.setRenderTarget(e.rt); renderer.render(scene, e.cam); }
-        if (carro.marcha === "R" && cockpit.multimidia && (quadro % 2 === 0 || cockpit.tela.material.map !== cockpit.rtRe.texture)) { renderer.setRenderTarget(cockpit.rtRe); renderer.render(scene, cockpit.camRe); }
+        if (e && quadro % (ultra ? 1 : alta ? 2 : q === "medio" ? 3 : 5) === 0) { renderer.setRenderTarget(e.rt); renderer.render(scene, e.cam); }
+        if (carro.marcha === "R" && cockpit.multimidia && (quadro % (ultra || alta ? 2 : q === "medio" ? 3 : 5) === 0 || cockpit.tela.material.map !== cockpit.rtRe.texture)) { renderer.setRenderTarget(cockpit.rtRe); renderer.render(scene, cockpit.camRe); }
         cockpit.espelhos.forEach((e2) => (e2.malha.visible = true));
         cockpit.tela.visible = true;
         renderer.setRenderTarget(null);
