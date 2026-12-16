@@ -8,6 +8,7 @@
   let ctx = null, geral = null, mudo = false, volume = 0.7;
   let ronco, gRonco, turbo, gTurbo, gFreio, gAmb, proxAmb = 0;
   let proximoCorte=0,proximoPulsoDiesel=0,chuvisco,gMultidao=null,proximoGrito=0;
+  const audiosManifestacao={pt:null,pl:null};
   let motorA, motorB, filtro, gMotor, gVento, fVento, gPneu, buzinaO, gBuzina, gSirene, sirene, gArranque;
 
   function ruidoBuffer(seg) {
@@ -230,18 +231,26 @@
   const passo = (forte) => estalo(forte ? 0.32 : 0.18, 380 + Math.random() * 160, 0.035);
 
   // Multidão: murmúrio contínuo, palmas e gritos curtos, sem fala política gravada.
+  function prepararAudiosManifestacao(){
+    if(audiosManifestacao.pt)return;
+    audiosManifestacao.pt=new Audio("assets/audio/carreata do lula.mpeg");
+    audiosManifestacao.pl=new Audio("assets/audio/carreata do bolsonaro.mpeg");
+    for(const a of Object.values(audiosManifestacao)){a.loop=true;a.preload="auto";a.volume=0;}
+  }
   function somManifestacao(intensidade,passo,tipo){
-    if(!ctx||!gMultidao)return;
-    const v=Math.max(0,Math.min(1,intensidade)),t=ctx.currentTime;
-    gMultidao.gain.setTargetAtTime(v*.095,t,.28);
-    if(v<.04)return;
-    if(passo%5===0){estalo(.09*v,1250+Math.random()*900,.12);estalo(.055*v,700+Math.random()*600,.08);}
-    if(t>proximoGrito){
-      proximoGrito=t+2.1+Math.random()*2.6;
-      const base=tipo==="lgbtqia"?470:tipo==="pl"?350:390;
-      tom(base+Math.random()*100,.38,.055*v,"triangle");
-      tom(base*1.28+Math.random()*130,.3,.035*v,"sine",.08);
-      if(Math.random()>.3)estalo(.13*v,1900+Math.random()*1700,.15);
+    if(!ctx)return;
+    const v=Math.max(0,Math.min(1,intensidade));
+    if(gMultidao)gMultidao.gain.setTargetAtTime(v*.02,ctx.currentTime,.3);
+    prepararAudiosManifestacao();
+    const chave=tipo==="pl"?"pl":tipo==="pt"?"pt":null;
+    for(const [nome,a] of Object.entries(audiosManifestacao)){
+      if(nome===chave && v>.025 && !mudo){
+        if(a.paused)a.play().catch(()=>{});
+        a.volume=Math.min(1,volume*v*.9);
+      }else{
+        a.volume=0;
+        if(!a.paused){a.pause();a.currentTime=0;}
+      }
     }
   }
   function alternarMudo() { mudo = !mudo; if (geral) geral.gain.value = mudo ? 0 : volume; return mudo; }
