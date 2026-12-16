@@ -47,5 +47,22 @@
     c.confirmados.push(t);
     return true;
   }
-  g.Calendario={iniciar,data,avancar,turno,finalistas,opcoes,confirmar,nomes};
+  const clubes=[
+    {nome:"São Paulo",estadio:"Estádio do Morumbi",serie:"A"},
+    {nome:"Corinthians",estadio:"Neo Química Arena",serie:"A"},
+    {nome:"Palmeiras",estadio:"Allianz Parque",serie:"A"},
+    {nome:"Santos",estadio:"Vila Belmiro",serie:"A"},
+    {nome:"Ponte Preta",estadio:"Moisés Lucarelli",serie:"B"},
+    {nome:"Guarani",estadio:"Brinco de Ouro da Princesa",serie:"B"}
+  ];
+  const adversarios=["Flamengo","Cruzeiro","Fluminense","Bahia","Athletico-PR","Red Bull Bragantino","Vasco","Atlético-MG","Coritiba","Vitória"];
+  function jogos(d){
+    const data=new Date(Date.UTC(2026,9,4)+Math.max(0,d)*86400000),semana=data.getUTCDay();
+    if(semana!==0&&semana!==6)return [];
+    const rodada=Math.floor((d+2)/7);
+    return clubes.map((c,i)=>({mandante:c.nome,visitante:adversarios[(rodada*3+i*2)%adversarios.length],estadio:c.estadio,serie:c.serie,horario:semana===6?"16:00":"18:30",dia:semana===6?"Sábado":"Domingo",data:String(data.getUTCDate()).padStart(2,"0")+"/"+String(data.getUTCMonth()+1).padStart(2,"0")+"/2026",simulado:true}));
+  }
+  const classificacao={A:[["Palmeiras",2,75],["Santos",7,56],["São Paulo",11,49],["Corinthians",12,47]],B:[["Ponte Preta",20,15]]};
+  function tabela(){return classificacao;}
+  g.Calendario={iniciar,data,avancar,turno,finalistas,opcoes,confirmar,nomes,jogos,tabela,clubes};
 })(globalThis);

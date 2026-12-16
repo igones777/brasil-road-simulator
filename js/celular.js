@@ -2,9 +2,9 @@
   "use strict";
   function criar(api) {
     const $=id=>document.getElementById(id), tela=$("apps"), grana=Economia.reais;
-    const apps={zap:["💬","WhatsZap"],radio:["🎵","Som do carro"],mod:["⚡","Mod Menu"],tigre:["🐯","Tigrinho"],armas:["🎯","Loja de armas"],banco:["💳","Banco"],pix:["◆","Pix"],usados:["🚙","Classificados"],novos:["🔑","Loja 0 km"],frota:["🅿️","Meus veículos"],oficina:["🔧","Oficina"],tuning:["🏎️","Preparação"],empresa:["🏪","Empresas"],imoveis:["🏠","Imóveis"],eventos:["📣","Convites"],manifestacoes:["📢","Manifestações"],perfil:["★","Reputação"],gps:["📍","GPS"],trabalho:["💼","Trabalhos"],garagem:["🏁","Garagem 3D"]};
+    const apps={zap:["💬","WhatsZap"],radio:["🎵","Som do carro"],mod:["⚡","Mod Menu"],tigre:["🐯","Tigrinho"],armas:["🎯","Loja de armas"],banco:["💳","Banco"],pix:["◆","Pix"],usados:["🚙","Classificados"],novos:["🔑","Loja 0 km"],frota:["🅿️","Meus veículos"],oficina:["🔧","Oficina"],tuning:["🏎️","Preparação"],empresa:["🏪","Empresas"],imoveis:["🏠","Imóveis"],eventos:["📣","Convites"],manifestacoes:["📢","Manifestações"],google:["🌐","Google"],perfil:["★","Reputação"],gps:["📍","GPS"],trabalho:["💼","Trabalhos"],garagem:["🏁","Garagem 3D"]};
     const simbolos=["🐯","🍊","⭐","🍒"];
-    let musica=true, pulso=null, girando=false;
+    let musica=true, pulso=null, girando=false, pesquisaGoogle="tabela do brasileirão";
     function trilha(ligar){
       clearInterval(pulso); pulso=null;
       if(!ligar || !musica)return;
@@ -210,7 +210,22 @@
           const n=v.pontos[a.id]||0;
           h+=bloco(a.nome+" · "+n+" pts",nivel(n)+" · bônus de "+Math.max(0,n/5).toFixed(1)+"%");
         }
-      } else if(pagina==="manifestacoes") {
+      } else if(pagina==="google") {
+        const q=pesquisaGoogle.toLocaleLowerCase("pt-BR"),tab=Calendario.tabela(),lista=Calendario.jogos(j.calendario.dia);
+        h=saldo+'<section class="bloco"><h3>🌐 Google</h3><input id="googleBusca" value="'+pesquisaGoogle.replace(/"/g,"&quot;")+'" placeholder="Pesquisar"><button data-op="searchGoogle">Pesquisar</button><p><button data-op="googleAtalho" data-id="tabela do brasileirão">Brasileirão</button> <button data-op="googleAtalho" data-id="jogos do fim de semana">Jogos</button></p></section>';
+        if(q.includes("tabela")||q.includes("brasileir")||q.includes("série")||q.includes("serie")){
+          h+='<section class="bloco"><h3>Série A · 2026</h3><small>Classificação final oficial · CBF</small>'+tab.A.map(x=>'<p>'+x[1]+'º · '+x[0]+' · '+x[2]+' pontos</p>').join("")+'<a href="https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-a" target="_blank" rel="noopener">Tabela oficial da CBF ↗</a></section>';
+          h+='<section class="bloco"><h3>Série B · 2026</h3><p>20º · Ponte Preta · 15 pontos</p><p>O Guarani não disputou a Série B oficial de 2026; aparece na agenda fictícia do simulador.</p><a href="https://www.cbf.com.br/futebol-brasileiro/tabelas/campeonato-brasileiro/serie-b/2026" target="_blank" rel="noopener">Tabela oficial da CBF ↗</a></section>';
+        }
+        if(q.includes("jogo")||q.includes("partida")||q.includes("agenda")||q.includes("sábado")||q.includes("domingo")||q.includes("sabado")){
+          h+='<section class="bloco"><h3>Jogos no simulador · '+Calendario.data(j.calendario.dia)+'</h3><small>Agenda fictícia, não é calendário oficial.</small>'+(lista.length?lista.map(x=>'<p><b>'+x.mandante+' x '+x.visitante+'</b><br>'+x.estadio+' · '+x.dia+' '+x.horario+'</p>').join(""):'<p>Sem partidas hoje. Haverá jogos no próximo sábado e domingo.</p>')+'</section>';
+        }
+        if(q.includes("são paulo")||q.includes("sao paulo"))h+='<p>São Paulo · Morumbi · 11º na Série A.</p>';
+        if(q.includes("corinthians"))h+='<p>Corinthians · Neo Química Arena · 12º na Série A.</p>';
+        if(q.includes("palmeiras"))h+='<p>Palmeiras · Allianz Parque · 2º na Série A.</p>';
+        if(q.includes("santos"))h+='<p>Santos · Vila Belmiro · 7º na Série A.</p>';
+        if(q.includes("ponte"))h+='<p>Ponte Preta · Moisés Lucarelli · 20º na Série B.</p>';
+        if(q.includes("guarani"))h+='<p>Guarani · Brinco de Ouro · agenda fictícia do simulador.</p>';      } else if(pagina==="manifestacoes") {
         const atos=m.manifestacoes||[];
         h=saldo+bloco("Manifestações da cidade","Escolha um evento para ir direto até o local. O teleporte posiciona você na via mais próxima.");
         h+=atos.map((a,i)=>bloco(a.titulo,a.cidade+" · "+(a.tipo==="pl"?"Ato do PL":a.tipo==="pt"?"Ato do PT":"Parada do Orgulho"),botao("tpEvento","📍 Ir para o local",String(i)))).join("");
@@ -289,6 +304,8 @@
       const {j,c,m,cidade}=api.estado(), v=j.vida;
       if(op==="livre") return api.livre(id);
       if(op==="tpEvento") return api.tpManifestacao(Number(id));
+      if(op==="googleAtalho"){pesquisaGoogle=id;return render();}
+      if(op==="searchGoogle"){pesquisaGoogle=($("googleBusca")?.value||"").trim()||"tabela do brasileirão";return render();}
       if(op==="credito"){ j.dinheiro+=10000; api.salvar(); return render("R$ 10.000 adicionados."); }
       if(op==="enviar"){
         const input=$("mensagem"),p=$("para").value;
