@@ -642,7 +642,7 @@
           const esq = Math.min(largura,1+i,2+n-1-i);
           const dir = Math.min(largura,1+Math.floor(i*0.85),1+n-1-i);
           // Pequena variação angular abre as quadras em leque.
-          const k = (estreito ? 0.08 : 0.18)*Math.cos(0.55*i+bairro+c.porte);
+          const k = 0; // alinhamento ortogonal das quadras
           linhas.push({u,esq,dir,k});
           u += [64,73,58,68,62][(i+bairro+c.porte)%5];
         }
