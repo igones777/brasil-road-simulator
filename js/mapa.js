@@ -1,4 +1,4 @@
-﻿// =====================================================================
+// =====================================================================
 //  MAPA — o interior paulista em escala reduzida (1:6).
 //  Cidades nas posições reais (latitude/longitude), ligadas por
 //  rodovias com curvas, faixas, acostamento, rotatórias, semáforos,
@@ -835,9 +835,9 @@
     function pontoEvento(lat,lon,tipo,titulo,partido,cor){
       const alvo=xy(lat,lon);let melhor=null,dist=Infinity;
       for(const rua of ruasSP){const dx=alvo.x-rua.x0,dz=alvo.z-rua.z0,s=Math.max(18,Math.min(rua.L-18,dx*rua.tx+dz*rua.tz)),p=M.pontoEm(rua,s),d=Math.hypot(p.x-alvo.x,p.z-alvo.z);
-        if(d<dist){dist=d;const lado=Math.sign((alvo.x-p.x)*p.nx+(alvo.z-p.z)*p.nz)||1;melhor={rua,p,lado};}}
-      if(!melhor)return null;const {rua,p,lado}=melhor,off=rua.hw+18;
-      return {tipo,titulo,partido,cor,x:p.x+p.nx*off*lado,z:p.z+p.nz*off*lado,ang:Math.atan2(p.tz,p.tx),rx:p.nx*lado,rz:p.nz*lado,cidade:"São Paulo"};
+        if(d<dist){dist=d;const lado=Math.sign((alvo.x-p.x)*p.nx+(alvo.z-p.z)*p.nz)||1;melhor={rua,p,lado,s};}}
+      if(!melhor)return null;const {rua,p,lado,s}=melhor,off=rua.hw+18;
+      return {tipo,titulo,partido,cor,x:p.x+p.nx*off*lado,z:p.z+p.nz*off*lado,ang:Math.atan2(p.tz,p.tx),rx:p.nx*lado,rz:p.nz*lado,cidade:"São Paulo",rua,s};
     }
     M.manifestacoes=[
       pontoEvento(-23.5613,-46.6565,"pl","Ato público · PL / Jair Bolsonaro","PL",0x263d78),

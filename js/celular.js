@@ -2,7 +2,7 @@
   "use strict";
   function criar(api) {
     const $=id=>document.getElementById(id), tela=$("apps"), grana=Economia.reais;
-    const apps={zap:["💬","WhatsZap"],radio:["🎵","Som do carro"],mod:["⚡","Mod Menu"],tigre:["🐯","Tigrinho"],armas:["🎯","Loja de armas"],banco:["💳","Banco"],pix:["◆","Pix"],usados:["🚙","Classificados"],novos:["🔑","Loja 0 km"],frota:["🅿️","Meus veículos"],oficina:["🔧","Oficina"],tuning:["🏎️","Preparação"],empresa:["🏪","Empresas"],imoveis:["🏠","Imóveis"],eventos:["📣","Convites"],perfil:["★","Reputação"],gps:["📍","GPS"],trabalho:["💼","Trabalhos"],garagem:["🏁","Garagem 3D"]};
+    const apps={zap:["💬","WhatsZap"],radio:["🎵","Som do carro"],mod:["⚡","Mod Menu"],tigre:["🐯","Tigrinho"],armas:["🎯","Loja de armas"],banco:["💳","Banco"],pix:["◆","Pix"],usados:["🚙","Classificados"],novos:["🔑","Loja 0 km"],frota:["🅿️","Meus veículos"],oficina:["🔧","Oficina"],tuning:["🏎️","Preparação"],empresa:["🏪","Empresas"],imoveis:["🏠","Imóveis"],eventos:["📣","Convites"],manifestacoes:["📢","Manifestações"],perfil:["★","Reputação"],gps:["📍","GPS"],trabalho:["💼","Trabalhos"],garagem:["🏁","Garagem 3D"]};
     const simbolos=["🐯","🍊","⭐","🍒"];
     let musica=true, pulso=null, girando=false;
     function trilha(ligar){
@@ -210,6 +210,11 @@
           const n=v.pontos[a.id]||0;
           h+=bloco(a.nome+" · "+n+" pts",nivel(n)+" · bônus de "+Math.max(0,n/5).toFixed(1)+"%");
         }
+      } else if(pagina==="manifestacoes") {
+        const atos=m.manifestacoes||[];
+        h=saldo+bloco("Manifestações da cidade","Escolha um evento para ir direto até o local. O teleporte posiciona você na via mais próxima.");
+        h+=atos.map((a,i)=>bloco(a.titulo,a.cidade+" · "+(a.tipo==="pl"?"Ato do PL":a.tipo==="pt"?"Ato do PT":"Parada do Orgulho"),botao("tpEvento","📍 Ir para o local",String(i)))).join("");
+        if(!atos.length)h+=bloco("Nenhuma manifestação disponível","Não há eventos cadastrados neste mapa.");
       } else if(pagina==="eventos") {
         if(!e) h=bloco("Nenhum convite agora","Continue jogando. Novas propostas chegam enquanto você circula.");
         else {
@@ -283,6 +288,7 @@
     function agir(op,id) {
       const {j,c,m,cidade}=api.estado(), v=j.vida;
       if(op==="livre") return api.livre(id);
+      if(op==="tpEvento") return api.tpManifestacao(Number(id));
       if(op==="credito"){ j.dinheiro+=10000; api.salvar(); return render("R$ 10.000 adicionados."); }
       if(op==="enviar"){
         const input=$("mensagem"),p=$("para").value;

@@ -518,6 +518,7 @@
     rede:()=>rede,livre,itens,noclip:()=>noclip,
     estado:()=>({j:J,c:carro,m:M,cidade:cidadeAtual()}),
     fechar:fecharCelular,limparEvento,
+    tpManifestacao:i=>{const ev=M.manifestacoes?.[i];if(!ev?.rua)return avisar("Manifestação não encontrada.","erro");const p=M.pontoEm(ev.rua,ev.s);fecharCelular();teleportar(p.x,p.z);},
     localizar:chave=>{guia=portas.find(a=>a.chave===chave);fecharCelular();},
     salvar:async()=>{ Interiores.atualizar(portas,J,cena.scene); if (!await salvarJogo(true) && !modoTeste) $("celAviso").textContent="Falha ao salvar. Tente salvar pelo menu."; },
     rota:d=>{ Vida.exigir(!J.trabalho,"Termine o trabalho atual primeiro."); fecharCelular(); definirDestino(d); },
