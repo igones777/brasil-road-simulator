@@ -1960,7 +1960,7 @@
         rede.enviar(carro,{custom:{...acabamento(),compras:undefined},fm:celular.emitindo(),altura:altura(),baixo:baixo(),policia:busca.viaturas.map(({x,z,ang,v})=>({x,z,ang,v})),nome:nomeOnline,cor:corDoVeiculo(carro.modeloId),aPe:!!ape,px:ape?.x,pz:ape?.z,carona:ape?.carona?.id});
       }
       if(!rede?.pronto&&!urna.open&&!dormindo&&(interior||(!emGaragem&&!pausado&&!telaAberta()))){
-        const dia=Math.floor(J.minutos/1440);J.minutos+=dt*144;
+        const dia=Math.floor(J.minutos/1440);J.minutos+=dt*2.4;
         if(Math.floor(J.minutos/1440)>dia)Calendario.avancar(J,1);
       }
       diaEleitoral();
