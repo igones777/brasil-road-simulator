@@ -447,18 +447,30 @@
     const plano = (w, h, x, y, z, ang) => { const passo=y===.01?24:4; const g = new T.PlaneGeometry(w,h,Math.ceil(w/passo),Math.ceil(h/passo)); g.rotateX(-PI / 2); if (ang) g.rotateY(-ang); g.translate(x, y, z); return g; };
     // ---------- rios e pontes do interior paulista ----------
     for(const rio of (M.rios||[])){
-      const pos=[],idx=[],uv=[];
-      rio.pts.forEach((p,i)=>{
-        const a=rio.pts[Math.max(0,i-1)],b=rio.pts[Math.min(rio.pts.length-1,i+1)];
-        const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1,nx=-dz/L,nz=dx/L,w=rio.largura/2;
-        pos.push(p.x+nx*w,-.22,p.z+nz*w,p.x-nx*w,-.22,p.z-nz*w);
-        uv.push(0,i,1,i);
-        if(i){const k=(i-1)*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}
-      });
-      const geo=new T.BufferGeometry();
-      geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));
-      geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
-      geo.setIndex(idx);geo.computeVertexNormals();
+      // Divide a agua em trechos curtos e omite os que cruzam pistas ou pontes.
+      const pos=[],idx=[],uv=[];let uvN=0;
+      const pertoDeVia=(x,z)=>{
+        const rod=M.localizar?.(x,z,3);
+        if(rod&&rod.e&&rod.dist<=rod.e.hw+rio.largura/2+3)return true;
+        const rua=M.localizarRua?.(x,z);
+        if(rua&&rua.e&&rua.dist<=rua.e.hw+rio.largura/2+3)return true;
+        return (M.pontes||[]).some(p=>p.rio===rio.id&&Math.hypot(x-p.x,z-p.z)<p.comprimento/2+rio.largura+5);
+      };
+      for(let i=1;i<rio.pts.length;i++){
+        const a=rio.pts[i-1],b=rio.pts[i],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1;
+        const passos=Math.max(1,Math.ceil(L/4)),nx=-dz/L,nz=dx/L,w=rio.largura/2;
+        for(let j=0;j<passos;j++){
+          const t0=j/passos,t1=(j+1)/passos,tm=(t0+t1)/2,mx=a.x+dx*tm,mz=a.z+dz*tm;
+          if(pertoDeVia(mx,mz))continue;
+          const x0=a.x+dx*t0,z0=a.z+dz*t0,x1=a.x+dx*t1,z1=a.z+dz*t1,k=pos.length/3;
+          pos.push(x0+nx*w,-.22,z0+nz*w,x0-nx*w,-.22,z0-nz*w,x1+nx*w,-.22,z1+nz*w,x1-nx*w,-.22,z1-nz*w);
+          uv.push(0,uvN,1,uvN,0,uvN+1,1,uvN+1);uvN++;
+          idx.push(k,k+1,k+2,k+1,k+3,k+2);
+        }
+      }
+      if(!idx.length)continue;
+      const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+      geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
       const agua=new T.Mesh(geo,new T.MeshStandardMaterial({color:rio.id==="tiete"?0x477d91:0x4b91a0,roughness:.24,metalness:.08,transparent:true,opacity:.88,side:T.DoubleSide}));
       agua.receiveShadow=true;mundo.add(agua);
     }
