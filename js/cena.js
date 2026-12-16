@@ -1026,7 +1026,7 @@
     malha(bancos,mat("tronco"),true);
     // ---------- rotatórias ----------
     const discos = [], ilhas = [], guias = [];
-    for (const c of M.cidades) {
+    for (const c of M.cidades.filter(c=>c.id!=="sp")) {
       const d = new T.CircleGeometry(M.R_ROT + 4, 48); d.rotateX(-PI / 2); d.translate(c.x, 0.015, c.z); discos.push(d);
       const il = new T.CylinderGeometry(M.ILHA - 0.3, M.ILHA - 0.3, 0.3, 40); il.translate(c.x, 0.15, c.z); ilhas.push(il);
       const gu = new T.CylinderGeometry(M.ILHA, M.ILHA, 0.25, 40, 1, true); gu.translate(c.x, 0.12, c.z); guias.push(gu);
@@ -1035,7 +1035,7 @@
     malha(ilhas, mat("grama"));
     malha(guias, new T.MeshStandardMaterial({ color: 0xe6e2da, side: T.DoubleSide, roughness: 0.8 }));
     // monumento com o nome da cidade no meio da rotatória
-    for (const c of M.cidades) {
+    for (const c of M.cidades.filter(c=>c.id!=="sp")) {
       const tx = texTexto(c.nome.toUpperCase(), "#ffffff", "#1d4f91", 1024, 160, 96);
       const g = new T.Group(); g.position.set(c.x, 0, c.z);
       const base = new T.Mesh(new T.BoxGeometry(9, 1.6, 0.6), mat("concreto")); base.position.y = 1.1; g.add(base);

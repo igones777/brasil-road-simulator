@@ -1,4 +1,4 @@
-// =====================================================================
+﻿// =====================================================================
 //  MAPA — o interior paulista em escala reduzida (1:6).
 //  Cidades nas posições reais (latitude/longitude), ligadas por
 //  rodovias com curvas, faixas, acostamento, rotatórias, semáforos,
@@ -337,7 +337,7 @@
       const lon = (x - p.x) * p.tx + (z - p.z) * p.tz;
       return { e, i: k, s: Math.max(0, Math.min(e.L, p.s + lon)), lat, dist: Math.hypot(lat, Math.max(0, -p.s-lon, p.s+lon-e.L)), p };
     };
-    M.cidadeEm = (x, z, raio) => M.cidades.find((c) => Math.hypot(c.x - x, c.z - z) < (raio || R_ROT));
+    M.cidadeEm = (x, z, raio) => M.cidades.find((c) => c.id !== "sp" && Math.hypot(c.x - x, c.z - z) < (raio || R_ROT));
     // distância (descontada a meia-largura) até a estrada mais próxima
     M.folgaEstrada = function (x, z) {
       const l = M.localizar(x, z, 2);
@@ -594,6 +594,30 @@
       }).sort((a,b) => b.abertura - a.abertura);
 
       // Sao Paulo: seis setores urbanos de malha metropolitana.
+      if (c.id === "sp") {
+        const EXT=450, step=90, offsets=Array.from({length:11},(_,i)=>(i-5)*step), vias=[];
+        function criar(eixo,off,a0,b0,avenida,nome){
+          const horiz=eixo==="x",a=horiz?{x:c.x+a0,z:c.z+off}:{x:c.x+off,z:c.z+a0},b=horiz?{x:c.x+b0,z:c.z+off}:{x:c.x+off,z:c.z+b0};
+          const L=Math.hypot(b.x-a.x,b.z-a.z),tx=(b.x-a.x)/L,tz=(b.z-a.z)/L,hw=avenida?2*LW:3.1,pts=[],n=Math.ceil(L/2);
+          for(let i=0;i<=n;i++){const d=i*L/n;pts.push({s:d,x:a.x+tx*d,z:a.z+tz*d,tx,tz,nx:-tz,nz:tx});}
+          const r={id:"sp-grid-"+vias.length,nome,cidade:c,A:c,B:c,tipo:"rua",avenida,acessoRodovia:nome.startsWith("Acesso"),x0:a.x,z0:a.z,tx,tz,nx:-tz,nz:tx,pts,L,faixas:avenida?2:1,hw,hwPista:hw,med:0,vel:avenida?50:40,curva:0,cortes:[],paradas:{1:[],"-1":[]},balao:{...b,r:hw+3.4}};
+          M.ruas.push(r);M.porId[r.id]=r;M.indexarRua(r);vias.push({r,eixo,off});
+          if(avenida&&Math.abs(off)<.01)adicionarSemaforo(r,L*.5,c);
+          for(let d=35;d<L-20;d+=90){const q=M.pontoEm(r,d);M.postes.push({ruaFio:M.ruas.length,x:q.x+q.nx*(hw+1.5),z:q.z+q.nz*(hw+1.5),ang:Math.atan2(-q.nz,-q.nx)});}
+          const q=M.pontoEm(r,Math.min(35,L*.35));M.plaquinhas.push({nome,x:q.x+q.nx*(hw+1),z:q.z+q.nz*(hw+1),ang:Math.atan2(tz,tx)});
+        }
+        // Avenida central e ruas paralelas formam quadras retangulares.
+        criar("x",0,-R_ROT,EXT,true,"Avenida Central de São Paulo");
+        for(const z of offsets.filter(v=>v!==0))criar("x",z,-EXT,EXT,Math.abs(z)===180,"Rua transversal de São Paulo");
+        for(const x of offsets)criar("z",x,-EXT,EXT,Math.abs(x)===180,"Avenida longitudinal de São Paulo");
+        // Cada rodovia entra por uma avenida curta e independente, conectada à malha.
+        for(const ref of c.estradas){const p=ref.ponta==="ini"?ref.e.pts[0]:ref.e.pts.at(-1),dx=p.x-c.x,sign=dx<0?-1:1,target=sign*360;criar("x",p.z-c.z,p.x-c.x,target,true,"Acesso de São Paulo");}
+        // Cruzamentos ortogonais e linhas de retenção nas ruas locais.
+        for(const a of vias)for(const b of vias){if(a.eixo===b.eixo)continue;const h=a.eixo==="x"?a:b,v=a.eixo==="z"?a:b,hs=c.x+v.off-h.r.x0,vs=c.z+h.off-v.r.z0;if(hs<0||hs>h.r.L||vs<0||vs>v.r.L)continue;h.r.cortes.push({s:hs,hw:v.r.hw});v.r.cortes.push({s:vs,hw:h.r.hw});for(const [r,d] of [[h.r,hs],[v.r,vs]])if(!r.avenida)for(const sentido of [-1,1]){const stop=d-sentido*(r.hw+2.5);if(stop<5||stop>r.L-5)continue;r.paradas[sentido].push(stop);const q=M.pontoEm(r,stop),off=(r.hw+1.4)*sentido;M.pares.push({x:q.x+off*q.nx,z:q.z+off*q.nz,ang:Math.atan2(q.tz*sentido,q.tx*sentido),rua:r,s:stop,sentido});}}
+        // Praças de bairro ocupam quadras livres, sem invadir ruas.
+        for(const [px,pz] of [[-135,-135],[135,-135],[-135,135],[135,135],[-315,135],[315,-135]]){const q={x:c.x+px,z:c.z+pz,cidade:c,ang:0};M.pracas.push(q);reservar(q.x,q.z,25);M.circulos.push({...q,r:3.2,tipo:"fonte"});for(const dx of [-12,12])for(const dz of [-12,12])M.arvores.push({tipo:"comum",s:1.6,x:q.x+dx,z:q.z+dz});}
+        continue;
+      }
       if (c.id === "sp") setores.splice(0, setores.length, ...Array.from({length:6},(_,i)=>({abertura:PI/3,ang:(i+.5)*PI/3}))); // seis bairros em setores recortados, sem grades sobrepostas
       if(CIDADES_COMPACTAS.has(c.id))setores.splice(1);
       // Campinas ocupa dois setores radiais com avenidas independentes.
@@ -1035,7 +1059,7 @@
     M.arvores=M.arvores.filter(a=>{const via=M.localizarRua(a.x,a.z);return !via||via.dist>=via.e.hw+(a.tipo==="laranja"?.9:.45)+.35;});
     M.arvores.forEach((a) => M.circulos.push({ x: a.x, z: a.z, r: a.tipo === "laranja" ? 0.9 : 0.45, tipo: "arvore" }));
     // canteiro das rotatórias
-    M.cidades.forEach((c) => M.circulos.push({ x: c.x, z: c.z, r: ILHA, tipo: "rotatoria" }));
+    M.cidades.filter(c=>c.id!=="sp").forEach((c) => M.circulos.push({ x: c.x, z: c.z, r: ILHA, tipo: "rotatoria" }));
     // postes também batem
     // Remove postes, placas e PARE que ficariam dentro de outra rua nas quadras densas.
     const foraDasRuas=(o,raio=0.1)=>{const l=M.localizarRua(o.x,o.z);return !l||l.dist>=l.e.hw+raio-0.1;};
@@ -1079,11 +1103,11 @@
       if(cidade.id==="sp"){
         const id=(cat==="banco"||["construtor","paguemenos","variedade","crocase","prefeitura","giro"].includes(marca))?marca+"_"+cidade.id:marca;
         const def={comp:cat==="banco"?12:14,larg:9,alt:cat==="banco"?8.2:6.8};
-        const demais=M.ruas.filter(r=>r.cidade===cidade&&r.acessoRodovia&&r!==ruaPreferida).sort((a,b)=>b.L-a.L);
+        const demais=M.ruas.filter(r=>r.cidade===cidade&&r!==ruaPreferida).sort((a,b)=>b.L-a.L);
         const ruas=ruaPreferida?[ruaPreferida,...demais]:demais;
         let escolhido=null;
         for(const rua of ruas){
-          for(const delta of [0,20,-20,40,-40,60,-60,80,-80,100,-100]){
+          for(const delta of Array.from({length:41},(_,i)=>(i-20)*20)){
             const ss=Math.max(35,Math.min(rua.L-35,s+delta));
             for(const side of [lado,-lado]){
               const q=lote(rua,ss,side,def,2);
@@ -1149,7 +1173,7 @@
     filial(avenida.cidade,"magalu","Magazine Luiza","loja",308,1,"#0173d8");
     filial(avenida.cidade,"ws","WS · Troca de óleo","oleo",431,1,"#b81e32");
     for(const cidade of M.cidades){
-      const coords={an:[234,476],co:[194,431],pa:[188,430],ca:[107,431],ho:[151,431],ja:[106,430],sp:[180,450],in:[180,430],it:[180,430],at:[180,430]}[cidade.id]; if(!coords)continue; const [i,n]=coords;
+      const coords={an:[234,476],co:[194,431],pa:[188,430],ca:[107,431],ho:[151,431],ja:[106,430],sp:[180,850],in:[180,430],it:[180,430],at:[180,430]}[cidade.id]; if(!coords)continue; const [i,n]=coords;
       filial(cidade,"itau","Itaú","banco",i,-1,"#ed6408");
       filial(cidade,"nubank","Nubank","banco",n,1,"#7408b7");
     }
@@ -1646,4 +1670,3 @@
 
   global.Mapa = { criar, estadoSemaforo, CIDADES, ESTRADAS, xy, CALCADA };
 })(typeof window !== "undefined" ? window : globalThis);
-
