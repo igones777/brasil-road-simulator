@@ -86,7 +86,7 @@
           for(const u of [1.25,3.45,5.49])p(inox,k*u,1.86,4.55,.075,3.65,.09);
           p(inox,k*.13,1.5,4.56,.055,.72,.06);
           for(const u of [2.42,4.38]){
-            if(l.marca==="prefeitura"){
+            if(l.cat==="prefeitura"){
               p(0xf7efd9,k*u,1.87,4.92,.44,3.74,.48);
               p(0xbca985,k*u,.22,4.92,.66,.44,.66);
               continue;
@@ -135,7 +135,7 @@
         p(l.marca==="buena"?0x493c36:inox,0,3.69,5.31,12.3,.26,1.8);
         for(const k of [-1,1])p(inox,k*5.76,1.84,5.89,.13,3.65,.13);
       }
-      if(l.marca==="prefeitura"){
+      if(l.cat==="prefeitura"){
         for(const y of [3.74,h])p(0xf7efd9,0,y,4.78,12.3,.18,1.35);
         p(inox,0,h+1.25,4,.065,2.5,.065);
         p(0x19804d,.85,h+1.9,4,1.7,1,.04);
@@ -162,7 +162,7 @@
         }else if(ws){
           txt("WS",242,152,180);txt("Troca de Óleo",777,81,72);txt("e Lubrificantes",777,151,65);
           txt("Nacionais e",1310,81,43);txt("Importados",1310,137,43);
-        }else if(l.marca==="prefeitura"){
+        }else if(l.cat==="prefeitura"){
           txt("PREFEITURA MUNICIPAL",768,155,92);
           txt(l.cidade.nome.toUpperCase(),768,297,113);
         }else if(l.marca.startsWith("marson")){
@@ -924,11 +924,22 @@
         const tabuleiro=new T.Mesh(new T.BoxGeometry(40,1.4,7),new T.MeshStandardMaterial({color:0x9da8b4,metalness:.25}));tabuleiro.position.y=9;marco.add(tabuleiro);
         for(const x of [-9,9]){const torre=new T.Mesh(new T.BoxGeometry(1.6,26,1.6),new T.MeshStandardMaterial({color:0xd6dbe0}));torre.position.set(x,13,0);marco.add(torre);}
         const caboMat=new T.LineBasicMaterial({color:0xdde4eb});for(const x of [-9,9])for(const lado of [-1,1])for(let k=0;k<4;k++){const fimX=x+lado*(k+1)*4.2;const geo=new T.BufferGeometry().setFromPoints([new T.Vector3(x,25,0),new T.Vector3(fimX,10,0)]);marco.add(new T.Line(geo,caboMat));}
+      }else if(em.cat==="parque-aquatico"){
+        const base=new T.Mesh(new T.PlaneGeometry(b.comp,b.larg),new T.MeshStandardMaterial({color:0x58a66b,roughness:1}));base.rotation.x=-PI/2;base.position.y=.08;marco.add(base);
+        for(const [x,z,w,d] of [[-24,-12,32,22],[20,-15,34,24],[-18,20,28,18],[22,19,25,18]]){const borda=new T.Mesh(new T.BoxGeometry(w+2,.65,d+2),new T.MeshStandardMaterial({color:0xe7e5df}));borda.position.set(x,.36,z);marco.add(borda);const agua=new T.Mesh(new T.BoxGeometry(w,.12,d),new T.MeshStandardMaterial({color:0x20a9cf,roughness:.2,metalness:.08}));agua.position.set(x,.72,z);marco.add(agua);}
+        for(let i=0;i<5;i++){const torre=new T.Mesh(new T.CylinderGeometry(1.1,1.5,9+i%2*3,12),new T.MeshStandardMaterial({color:0xe6e7e4}));torre.position.set(-35+i*17,5,-31);marco.add(torre);const escorrega=new T.Mesh(new T.TorusGeometry(5+i%3,1.15,8,28,Math.PI*1.25),new T.MeshStandardMaterial({color:[0xe43d36,0xf0c83d,0x248bd0,0x27a46a][i%4],roughness:.35}));escorrega.rotation.set(Math.PI/2,0,i*.38);escorrega.position.set(-35+i*17,7,-15);marco.add(escorrega);}
+      }else if(em.cat==="rodeio"){
+        const arena=new T.Mesh(new T.CylinderGeometry(31,33,1.4,64),new T.MeshStandardMaterial({color:0xc7a16d,roughness:1}));arena.position.y=.7;marco.add(arena);
+        const pista=new T.Mesh(new T.CylinderGeometry(23,23,.12,64),new T.MeshStandardMaterial({color:0xd9bd8d,roughness:1}));pista.position.y=1.48;marco.add(pista);
+        for(let i=0;i<48;i++){const a=i*Math.PI/24,x=Math.cos(a)*24,z=Math.sin(a)*24;const poste=new T.Mesh(new T.BoxGeometry(.35,2.4,.35),mat("metal"));poste.position.set(x,2.6,z);marco.add(poste);}
+        for(let y=1.8;y<=3.4;y+=.65){const anel=new T.Mesh(new T.TorusGeometry(24,.13,5,64),mat("metal"));anel.rotation.x=Math.PI/2;anel.position.y=y;marco.add(anel);}
+        for(let lado of [-1,1])for(let k=0;k<8;k++){const arquib=new T.Mesh(new T.BoxGeometry(46,1.1,4),new T.MeshStandardMaterial({color:0x7b858c}));arquib.position.set(0,2+k*.7,lado*(30+k*2.3));marco.add(arquib);}
+        const placaR=new T.Mesh(new T.PlaneGeometry(28,3),new T.MeshBasicMaterial({map:texTexto("BARRETOS · RODEIO","#ffffff","#8a4b28",1024,160,70),toneMapped:false,side:T.DoubleSide}));placaR.position.set(0,8,-39);marco.add(placaR);
       }else if(em.cat==="parque"){
         const gramado=new T.Mesh(new T.PlaneGeometry(b.comp,b.larg),new T.MeshStandardMaterial({color:0x4d8c4c,roughness:1}));gramado.rotation.x=-PI/2;gramado.position.y=.12;marco.add(gramado);
         for(let x=-b.comp/2+6;x<b.comp/2;x+=11)for(let z=-b.larg/2+6;z<b.larg/2;z+=10){const tronco=new T.Mesh(new T.CylinderGeometry(.22,.32,2.4,7),mat("tronco"));tronco.position.set(x,1.2,z);marco.add(tronco);const copa=new T.Mesh(new T.SphereGeometry(2.2,8,7),new T.MeshStandardMaterial({color:0x367b3b}));copa.position.set(x,3.2,z);marco.add(copa);}
       }
-      if(["estadio","masp","copan","ponte","parque"].includes(em.cat))mundo.add(marco);
+      if(["estadio","masp","copan","ponte","parque","parque-aquatico","rodeio"].includes(em.cat))mundo.add(marco);
       // fachada: faixa de vidro, porta e o letreiro virado para a rua
       const frente = (d) => ({ x: b.x - em.rx * (b.larg / 2 + d), z: b.z - em.rz * (b.larg / 2 + d) });
       const rotF = Math.atan2(-em.rx, -em.rz);
@@ -966,6 +977,19 @@
       }
     }
 
+    // Camelôs e barracas de comércio popular na Rua 25 de Março.
+    for(const b of M.camelôs||[]){
+      const g=new T.Group();g.position.set(b.x,.02,b.z);g.rotation.y=-b.ang;
+      const mesa=new T.Mesh(new T.BoxGeometry(3.2,.18,1.5),new T.MeshStandardMaterial({color:0x80522f}));mesa.position.y=.85;g.add(mesa);
+      const lona=new T.Mesh(new T.BoxGeometry(3.6,.12,2.1),new T.MeshStandardMaterial({color:["#d84343","#e9c43c","#287bb7","#278b58"][M.camelôs.indexOf(b)%4],roughness:.8}));lona.position.y=2.35;g.add(lona);
+      for(const x of [-1.65,1.65])for(const z of [-.9,.9]){const p=new T.Mesh(new T.CylinderGeometry(.045,.045,2.25,6),mat("metal"));p.position.set(x,1.15,z);g.add(p);}
+      mundo.add(g);
+    }
+    // Praia do Guarujá: faixa de areia seguida pelo mar.
+    for(const p of M.praias||[]){
+      const areia=new T.Mesh(new T.PlaneGeometry(p.areiaComp,p.areiaLarg),new T.MeshStandardMaterial({color:0xe5cf9a,roughness:1}));areia.rotation.set(-PI/2,-p.ang,0);areia.position.set(p.x,0.06,p.z);mundo.add(areia);
+      const mar=new T.Mesh(new T.PlaneGeometry(p.marComp,p.marLarg),new T.MeshStandardMaterial({color:0x238fbd,roughness:.24,metalness:.05}));mar.rotation.set(-PI/2,-p.ang,0);mar.position.set(p.x+Math.sin(p.ang)*(p.areiaLarg/2+p.marLarg/2),-.02,p.z+Math.cos(p.ang)*(p.areiaLarg/2+p.marLarg/2));mundo.add(mar);
+    }
     // Praças de bairro com caminhos cruzados, bancos e chafariz central.
     const caminhos = [], bancos = [], agua = [], meioFio = [];
     for (const pr of M.pracas) {
@@ -1014,6 +1038,7 @@
     // ---------- pátios: postos e centros de entrega ----------
     const patios = [];
     for (const a of M.postos.concat(M.lotes, M.hoteis)) patios.push(plano(a.comp, a.larg + 2, a.x, 0.025, a.z, a.ang));
+    for(const p of M.estacionamentosGrandes||[])patios.push(plano(p.comp,p.larg,p.x,.028,p.z,p.ang));
     // ligação do pátio até o acostamento
     for (const a of M.postos.concat(M.lotes, M.hoteis)) {
       const p = M.pontoEm(a.e, a.s), off = a.e.hw * a.lado * (a.lado ? 1 : 1);
@@ -1037,6 +1062,7 @@
         linhasVaga.push(plano(0.12, 5.4, l.x + fx * a + rx * 4, 0.035, l.z + fz * a + rz * 4, l.ang));
       }
     }
+    for(const v of (M.vagasEstacionamento||[])){const fx=Math.cos(v.ang),fz=Math.sin(v.ang);for(const lado of [-1,1])linhasVaga.push(plano(.11,v.comp,v.x+fx*lado*v.larg/2,.04,v.z+fz*lado*v.larg/2,v.ang));}
     // hotéis: vagas apertadas dos clientes e a vaga do manobrista
     const linhasAmarelas = [];
     for (const h of M.hoteis) {

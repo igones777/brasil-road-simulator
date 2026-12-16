@@ -3,7 +3,7 @@
   const T=Modelos.T;
   function enderecos(m){
     const portas=m.empresas.filter(e=>["prefeitura","mercado","loja","banco","lanche","farmacia","padaria","pecas","academia","shopping","escola","universidade"].includes(e.cat))
-      .map(e=>({loja:e.marca || (e.vitrine?e.id:null),nome:e.nome,app:({banco:"banco",pecas:"tuning",shopping:"shopping"})[e.cat],cidade:e.cidade,x:e.x-e.rx*(e.larg/2+1),z:e.z-e.rz*(e.larg/2+1),cor:e.fundo}));
+      .map(e=>({loja:e.cat==="prefeitura"?"prefeitura":e.marca || (e.vitrine?e.id:null),nome:e.nome,prefeito:e.prefeito||e.cidade?.prefeito,app:({banco:"banco",pecas:"tuning",shopping:"shopping",mercadoSP:"shopping"})[e.cat],cidade:e.cidade,x:e.x-e.rx*(e.larg/2+1),z:e.z-e.rz*(e.larg/2+1),cor:e.fundo}));
     for(const cidade of m.cidades){
       const lotes=m.casas.filter(b=>b.cidade===cidade.id).sort((a,b)=>Math.hypot(a.x-cidade.x,a.z-cidade.z)-Math.hypot(b.x-cidade.x,b.z-cidade.z));
       for(const [i,b] of lotes.entries()){
@@ -244,6 +244,11 @@
       }
     }
     if(a.loja==="prefeitura"){
+      if(a.prefeito){
+        const gestor=Modelos.criarPessoa("#1d3654",{detalhe:true,aparencia:{camisa:"#1d3654",calca:"#252b35",tenis:"#202020",cabelo:"#29201b",corte:"curto"}});
+        gestor.grupo.position.set(0,0,-3.75);gestor.grupo.rotation.y=0;sala.add(gestor.grupo);
+        placa(sala,"PREFEITO "+a.prefeito.toUpperCase(),"#174f3b",2.35,-4.82,8,.7);
+      }
       movel(0,.52,.35,1.55,1.04,.8,0x41505c);
       caixa(sala,0,1.23,.35,1.25,.45,.58,0xf6f5ee);
       caixa(sala,-.24,1.23,.65,.63,.31,.03,0x246373);
