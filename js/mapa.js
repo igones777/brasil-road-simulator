@@ -592,32 +592,6 @@
         const abertura = (angulos[i+1] ?? angulos[0] + 2*PI) - a;
         return { abertura, ang: a + abertura / 2 };
       }).sort((a,b) => b.abertura - a.abertura);
-
-      // Sao Paulo: seis setores urbanos de malha metropolitana.
-      if (c.id === "sp") {
-        const EXT=450, step=90, offsets=Array.from({length:11},(_,i)=>(i-5)*step), vias=[];
-        function criar(eixo,off,a0,b0,avenida,nome){
-          const horiz=eixo==="x",a=horiz?{x:c.x+a0,z:c.z+off}:{x:c.x+off,z:c.z+a0},b=horiz?{x:c.x+b0,z:c.z+off}:{x:c.x+off,z:c.z+b0};
-          const L=Math.hypot(b.x-a.x,b.z-a.z),tx=(b.x-a.x)/L,tz=(b.z-a.z)/L,hw=avenida?2*LW:3.1,pts=[],n=Math.ceil(L/2);
-          for(let i=0;i<=n;i++){const d=i*L/n;pts.push({s:d,x:a.x+tx*d,z:a.z+tz*d,tx,tz,nx:-tz,nz:tx});}
-          const r={id:"sp-grid-"+vias.length,nome,cidade:c,A:c,B:c,tipo:"rua",avenida,acessoRodovia:nome.startsWith("Acesso"),x0:a.x,z0:a.z,tx,tz,nx:-tz,nz:tx,pts,L,faixas:avenida?2:1,hw,hwPista:hw,med:0,vel:avenida?50:40,curva:0,cortes:[],paradas:{1:[],"-1":[]},balao:{...b,r:hw+3.4}};
-          M.ruas.push(r);M.porId[r.id]=r;M.indexarRua(r);vias.push({r,eixo,off});
-          if(avenida&&Math.abs(off)<.01)adicionarSemaforo(r,L*.5,c);
-          for(let d=35;d<L-20;d+=90){const q=M.pontoEm(r,d);M.postes.push({ruaFio:M.ruas.length,x:q.x+q.nx*(hw+1.5),z:q.z+q.nz*(hw+1.5),ang:Math.atan2(-q.nz,-q.nx)});}
-          const q=M.pontoEm(r,Math.min(35,L*.35));M.plaquinhas.push({nome,x:q.x+q.nx*(hw+1),z:q.z+q.nz*(hw+1),ang:Math.atan2(tz,tx)});
-        }
-        // Avenida central e ruas paralelas formam quadras retangulares.
-        criar("x",0,-R_ROT,EXT,true,"Avenida Central de São Paulo");
-        for(const z of offsets.filter(v=>v!==0))criar("x",z,-EXT,EXT,Math.abs(z)===180,"Rua transversal de São Paulo");
-        for(const x of offsets)criar("z",x,-EXT,EXT,Math.abs(x)===180,"Avenida longitudinal de São Paulo");
-        // Cada rodovia entra por uma avenida curta e independente, conectada à malha.
-        for(const ref of c.estradas){const p=ref.ponta==="ini"?ref.e.pts[0]:ref.e.pts.at(-1),dx=p.x-c.x,sign=dx<0?-1:1,target=sign*360;criar("x",p.z-c.z,p.x-c.x,target,true,"Acesso de São Paulo");}
-        // Cruzamentos ortogonais e linhas de retenção nas ruas locais.
-        for(const a of vias)for(const b of vias){if(a.eixo===b.eixo)continue;const h=a.eixo==="x"?a:b,v=a.eixo==="z"?a:b,hs=c.x+v.off-h.r.x0,vs=c.z+h.off-v.r.z0;if(hs<0||hs>h.r.L||vs<0||vs>v.r.L)continue;h.r.cortes.push({s:hs,hw:v.r.hw});v.r.cortes.push({s:vs,hw:h.r.hw});for(const [r,d] of [[h.r,hs],[v.r,vs]])if(!r.avenida)for(const sentido of [-1,1]){const stop=d-sentido*(r.hw+2.5);if(stop<5||stop>r.L-5)continue;r.paradas[sentido].push(stop);const q=M.pontoEm(r,stop),off=(r.hw+1.4)*sentido;M.pares.push({x:q.x+off*q.nx,z:q.z+off*q.nz,ang:Math.atan2(q.tz*sentido,q.tx*sentido),rua:r,s:stop,sentido});}}
-        // Praças de bairro ocupam quadras livres, sem invadir ruas.
-        for(const [px,pz] of [[-135,-135],[135,-135],[-135,135],[135,135],[-315,135],[315,-135]]){const q={x:c.x+px,z:c.z+pz,cidade:c,ang:0};M.pracas.push(q);reservar(q.x,q.z,25);M.circulos.push({...q,r:3.2,tipo:"fonte"});for(const dx of [-12,12])for(const dz of [-12,12])M.arvores.push({tipo:"comum",s:1.6,x:q.x+dx,z:q.z+dz});}
-        continue;
-      }
       if (c.id === "sp") setores.splice(0, setores.length, ...Array.from({length:6},(_,i)=>({abertura:PI/3,ang:(i+.5)*PI/3}))); // seis bairros em setores recortados, sem grades sobrepostas
       if(CIDADES_COMPACTAS.has(c.id))setores.splice(1);
       // Campinas ocupa dois setores radiais com avenidas independentes.
@@ -814,7 +788,8 @@
       const qr = M.localizarRua(x, z);
       if (qr && qr.e !== rua && qr.dist < qr.e.hw + raio * 0.6 + 3) return null;
       const terreno = Fisica.cantos(x,z,Math.atan2(rua.tz,rua.tx),def.comp,def.larg);
-      for (const r of M.ruas) {
+      // Usa o índice espacial já construído para evitar varrer todas as ruas a cada lote.
+      for (const r of M.ruasProximas(x, z, 2)) {
         if (r.cidade !== rua.cidade || r === rua) continue;
         const pista = Fisica.cantos(r.x0+r.tx*r.L/2,r.z0+r.tz*r.L/2,Math.atan2(r.tz,r.tx),r.L+2*r.hw,2*(r.hw+CALCADA));
         if (Fisica.sat(terreno,pista)) return null;
