@@ -1032,7 +1032,7 @@
       M.arvores.push({ tipo: "comum", x, z, s: 0.9 + rand() * 0.6 });
     }
     // árvores de tronco grosso são obstáculos (as dos pomares/eucaliptais também)
-    M.arvores=M.arvores.filter(a=>{const via=M.localizarRua(a.x,a.z);return !via||via.dist>=via.e.hw+(a.tipo==="laranja"?.9:.45)+.35;});
+    M.arvores=M.arvores.filter(a=>{const raio=a.tipo==="laranja"?.9:.45;const rua=M.localizarRua(a.x,a.z);const estrada=M.localizar(a.x,a.z,2);const foraRua=!rua||rua.dist>=rua.e.hw+raio+1.1;const foraEstrada=!estrada||estrada.dist>=estrada.e.hw+raio+1.1;return foraRua&&foraEstrada;});
     M.arvores.forEach((a) => M.circulos.push({ x: a.x, z: a.z, r: a.tipo === "laranja" ? 0.9 : 0.45, tipo: "arvore" }));
     // canteiro das rotatórias
     M.cidades.filter(c=>c.id!=="sp").forEach((c) => M.circulos.push({ x: c.x, z: c.z, r: ILHA, tipo: "rotatoria" }));
