@@ -704,6 +704,24 @@
         }
       }
     }
+    // Reposicionar praças que invadem ruas ou calçadas em quadras densas.
+    for(const p of M.pracas){
+      if(M.folgaEstrada(p.x,p.z)>20)continue;
+      const ox=p.x,oz=p.z;let melhor=null;
+      for(const d of [24,36,48,64,80,96,120,144,180,220])for(let i=0;i<16;i++){
+        const a=i*Math.PI/8,x=ox+Math.cos(a)*d,z=oz+Math.sin(a)*d,folga=M.folgaEstrada(x,z);
+        if(!melhor||folga>melhor.folga)melhor={x,z,folga};
+      }
+      if(!melhor||melhor.folga<=20)continue;
+      const dx=melhor.x-ox,dz=melhor.z-oz;p.x=melhor.x;p.z=melhor.z;
+      const fonte=M.circulos.find(o=>o.tipo==="fonte"&&Math.hypot(o.x-ox,o.z-oz)<4);
+      if(fonte){fonte.x+=dx;fonte.z+=dz;}
+      const reserva=M.reservas.find(o=>o.r===24&&Math.hypot(o.x-ox,o.z-oz)<1);
+      if(reserva){reserva.x+=dx;reserva.z+=dz;}
+      for(const a of M.arvores)if(Math.hypot(a.x-ox,a.z-oz)<19){a.x+=dx;a.z+=dz;}
+    }
+    // Recuar placas de PARE para fora da faixa de avenidas largas.
+    for(const p of M.pares){const via=M.localizarRua(p.x,p.z);if(via&&via.dist<via.e.hw+1.2){const lado=via.lat>=0?1:-1,extra=via.e.hw+1.3-Math.abs(via.lat);p.x+=via.e.nx*lado*extra;p.z+=via.e.nz*lado*extra;}}
     M.pares.forEach(p=>M.circulos.push({x:p.x,z:p.z,r:0.1,tipo:"placa"}));
     // Posiciona o córrego atravessando a malha de Artur Nogueira para criar travessias urbanas reais.
     const rioAN=M.rios.find(r=>r.id==="corrego-nogueira"),ruaAN=M.ruas.find(r=>r.id==="r8");
@@ -1044,6 +1062,7 @@
     M.pares=M.pares.filter(p=>{const l=M.localizarRua(p.x,p.z);return !l||l.e===p.rua||l.dist>=l.e.hw+.1;});
     M.circulos=M.circulos.filter(o=>!(["placa","poste"].includes(o.tipo))||foraDasRuas(o,o.r||.1));
     M.postes.forEach((p) => M.circulos.push({ x: p.x, z: p.z, r: 0.18, tipo: "poste" }));
+    M.placas=M.placas.filter(p=>foraDasRuas(p,.25)); // placas rodoviárias não podem ficar dentro das ruas urbanas
     M.placas.forEach((p) => M.circulos.push({ x: p.x, z: p.z, r: 0.15, tipo: "placa" }));
 
     // Lote vazio na avenida do bairro. Não altera o sorteio dos imóveis.
