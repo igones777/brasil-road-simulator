@@ -1652,8 +1652,9 @@
       }
     }
     M.inicioCidade=id=>{const c=M.porId[id];if(!c)return M.inicio;const ruas=M.ruas.filter(r=>r.cidade===c&&r.acessoRodovia).sort((a,b)=>b.L-a.L);const r=ruas[0]||M.ruas.find(v=>v.cidade===c);if(!r)return M.inicio;const p=M.pontoEm(r,Math.min(70,r.L*.45));return {x:p.x+p.nx*r.hwPista*.34,z:p.z+p.nz*r.hwPista*.34,ang:Math.atan2(p.tz,p.tx)};};
-    // ponto de partida: na rotatória de saída de Artur Nogueira, no acostamento da SP-332 sentido Cosmópolis
-    const e0 = M.porId.zv1, p0 = M.pontoFaixa(e0, 70, 1, 0), q0 = M.pontoEm(e0, 70);
+    // ponto de partida: no acostamento da SP-332, antes do viaduto de saída de Artur Nogueira.
+    // O s=70 coincidia com o viaduto e suas defensas laterais, deixando um obstáculo colado ao spawn.
+    const e0 = M.porId.zv1, sInicio = 35, p0 = M.pontoFaixa(e0, sInicio, 1, 0), q0 = M.pontoEm(e0, sInicio);
     M.inicio = { x: q0.x + q0.nx * (e0.hwPista + 1.2), z: q0.z + q0.nz * (e0.hwPista + 1.2), ang: p0.ang };
     return M;
   }
