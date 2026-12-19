@@ -1602,13 +1602,14 @@
       for (const p of M.postos) if (Fisica.pontoNaCaixa(x, z, p, 2)) return { tipo: "posto", posto: p, asfalto: true, cidade: p.cidade };
       for (const l of M.lotes) if (Fisica.pontoNaCaixa(x, z, l, 2)) return { tipo: "lote", lote: l, asfalto: true, cidade: l.cidade };
       for (const h of M.hoteis) if (Fisica.pontoNaCaixa(x, z, h, 2)) return { tipo: "hotel", hotel: h, asfalto: true, cidade: h.cidade };
+      // Em cruzamentos urbanos, a rua local tem prioridade sobre a rodovia próxima.
+      const lr = M.localizarRua(x, z);
+      if (lr && lr.dist <= lr.e.hw + 0.4) return { tipo: "rua", rua: lr.e, loc: lr, s: lr.s, asfalto: true, cidade: lr.e.cidade };
       const l = M.localizar(x, z, 1);
       if (l && l.dist <= l.e.hw + 0.6) {
         const cid = M.cidades.find((cc) => Math.hypot(cc.x - x, cc.z - z) < cc.urbano);
         return { tipo: "estrada", loc: l, e: l.e, s: l.s, asfalto: true, acostamento: l.dist > l.e.hwPista, contramao: l.e.faixas === 1 ? null : null, cidade: cid };
       }
-      const lr = M.localizarRua(x, z);
-      if (lr && lr.dist <= lr.e.hw + 0.4) return { tipo: "rua", rua: lr.e, loc: lr, s: lr.s, asfalto: true, cidade: lr.e.cidade };
       if (lr && lr.dist <= lr.e.hw + CALCADA) return { tipo: "calcada", rua: lr.e, asfalto: true, cidade: lr.e.cidade };
       for(const praia of M.praias||[]){const dx=x-praia.x,dz=z-praia.z,c=Math.cos(praia.ang),sn=Math.sin(praia.ang),u=dx*c+dz*sn,v=-dx*sn+dz*c;if(Math.abs(u)<praia.areiaComp/2&&Math.abs(v)<praia.areiaLarg/2)return {tipo:"areia",nome:praia.nome,cidade:praia.cidade,asfalto:false};if(Math.abs(u)<praia.marComp/2&&v>praia.areiaLarg/2&&v<praia.areiaLarg/2+praia.marLarg)return {tipo:"agua",nome:"Mar do Guarujá",cidade:praia.cidade,asfalto:false};}
       for(const agua of M.aguas)if(Math.hypot(x-agua.x,z-agua.z)<agua.r)return {tipo:"agua",nome:"Córrego Nogueira",cidade:M.porId.an,asfalto:false};

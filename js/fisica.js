@@ -783,12 +783,7 @@
     let desacel = MOTOR.rolamento + MOTOR.arrasto * (S.arrasto || 1) * c.v * c.v + freioMotor + (amb.terra ? (MOTOR.terra + av * 0.03) * terra : 0);
     desacel += Math.min(ader, MOTOR.freio * (1-.23*pesoCarga) * (S.freio || 1) * (amb.pecas?.freios ? 1.15 : 1) * freioPedal);
     if (c.freioMao) desacel += Math.min(ader * 0.6, MOTOR.freioMao);
-    // Em curva fechada, alivie a velocidade progressivamente para não abrir a trajetória.
-    const batente = Math.abs(c.direcao) / maxDir;
-    if (!amb.terra && !c.grau && av>7) {
-      const assistencia = Math.max(0,(batente-0.55)/0.45) * urbano;
-      desacel += assistencia * Math.min(4.8,(av-7)*1.3);
-    }
+    // A aderência dos pneus controla a curva; sem freio invisível ao virar o volante.
     // Guarda a velocidade anterior para calcular a transferência dinâmica de carga.
     const velocidadeAntes = c.v;
     const q = desacel * dt;
@@ -828,7 +823,7 @@
     const demandaLongitudinal = Math.min(.96, (forcaAceleracao + forcaFreio + forcaFreioMao) / Math.max(.1, ader));
     const reservaLateral = Math.sqrt(Math.max(.08, 1 - demandaLongitudinal * demandaLongitudinal));
     const limiteCurva = ader * reservaLateral *
-      (1 + (amb.terra ? 0 : urbano * (moto ? 0.96 : 0.81))) * (1 - 0.55 * c.grau);
+      (1 + (amb.terra ? 0 : urbano * (moto ? 0.12 : 0.08))) * (1 - 0.55 * c.grau);
     const lateral = Math.abs(c.v * giro);
     const razaoAderencia = lateral / Math.max(.1, limiteCurva);
     c.derrapando = razaoAderencia > .92;
