@@ -1168,7 +1168,7 @@
     filial(avenida.cidade,"magalu","Magazine Luiza","loja",308,1,"#0173d8");
     filial(avenida.cidade,"ws","WS · Troca de óleo","oleo",431,1,"#b81e32");
     for(const cidade of M.cidades){
-      const coords={an:[234,476],co:[194,431],pa:[188,430],ca:[107,431],ho:[151,431],ja:[106,430],sp:[180,850],in:[180,430],it:[180,430],at:[180,430]}[cidade.id]; if(!coords)continue; const [i,n]=coords;
+      const coords={an:[234,476],co:[194,431],pa:[188,430],ca:[107,431],ho:[151,431],ja:[106,430],sp:[180,1050],in:[180,430],it:[180,430],at:[180,430]}[cidade.id]; if(!coords)continue; const [i,n]=coords;
       filial(cidade,"itau","Itaú","banco",i,-1,"#ed6408");
       filial(cidade,"nubank","Nubank","banco",n,1,"#7408b7");
     }
