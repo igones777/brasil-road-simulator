@@ -27,6 +27,28 @@ for (let i = 0; i < 180; i++) Fisica.atualizarCarro(direcaoMoto, { direita: true
 assert(direcaoMoto.limiteDirecao < 0.62, "moto deve ter batente de direção reduzido");
 console.log("OK direção mais contida para carros e motos");
 
+// Transferência de peso altera a aderência do eixo motriz de forma física.
+const fwdCarga = Fisica.criarCarro({ modelo: "clio_2004", motorLigado: true });
+fwdCarga.tracaoAtual = "dianteira";
+fwdCarga.cargaDianteira = 0.3;
+fwdCarga.cargaTraseira = 0.7;
+Fisica.atualizarCarro(fwdCarga, {}, 1 / 60, { aderencia: 8.5, consumo: false });
+const limiteFwdCarregado = fwdCarga.limiteTracao;
+fwdCarga.cargaDianteira = 0.5;
+Fisica.atualizarCarro(fwdCarga, {}, 1 / 60, { aderencia: 8.5, consumo: false });
+assert(limiteFwdCarregado < fwdCarga.limiteTracao, "FWD deve perder capacidade de tração quando o eixo dianteiro descarrega");
+
+const rwdCarga = Fisica.criarCarro({ modelo: "m3", motorLigado: true });
+rwdCarga.tracaoAtual = "traseira";
+rwdCarga.cargaTraseira = 0.7;
+rwdCarga.cargaDianteira = 0.3;
+Fisica.atualizarCarro(rwdCarga, {}, 1 / 60, { aderencia: 8.5, consumo: false });
+const limiteRwdCarregado = rwdCarga.limiteTracao;
+rwdCarga.cargaTraseira = 0.5;
+Fisica.atualizarCarro(rwdCarga, {}, 1 / 60, { aderencia: 8.5, consumo: false });
+assert(limiteRwdCarregado > rwdCarga.limiteTracao, "RWD deve ganhar capacidade de tração quando o eixo traseiro recebe carga");
+console.log("OK transferência de peso influencia a tração dianteira e traseira");
+
 // Tração traseira com acelerador e volante desenvolve deriva progressiva.
 carro.marcha = "1";
 carro.acoplamento = 1;

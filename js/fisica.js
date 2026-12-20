@@ -801,7 +801,15 @@
 
     const ader = (amb.aderencia || 8.5) * (S.grip || 1) * (amb.pecas?.pneus && !amb.terra ? 1.1 : 1);
     const tracaoAtual=c.tracaoAtual||S.tracao;
-    const limTracao = ader * (FATOR_TRACAO[tracaoAtual] || 0.9);       // na arrancada, quem limita é a tração
+    // A carga dinâmica muda a aderência do eixo que transmite a força:
+    // FWD perde tração ao acelerar (peso vai para trás); RWD ganha.
+    // No 4x4, a força é dividida entre os dois eixos.
+    const cargaEixoTracao = tracaoAtual==="dianteira" ? (c.cargaDianteira||0.5) :
+      tracaoAtual==="traseira" ? (c.cargaTraseira||0.5) : 0.5;
+    const fatorCargaTracao = tracaoAtual==="integral" ? 1 :
+      Math.sqrt(Math.max(0.2,cargaEixoTracao)/0.5);
+    const limTracao = ader * (FATOR_TRACAO[tracaoAtual] || 0.9) * fatorCargaTracao;
+    c.limiteTracao = limTracao;
     c.patinando = a > limTracao * 1.02 && av < 25;
     c.v += Math.max(-ader, Math.min(limTracao, a)) * dt;
     const terra = S.terra === undefined ? 1 : S.terra;
