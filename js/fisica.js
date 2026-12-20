@@ -414,7 +414,7 @@
     ["golf_gti","Volkswagen","Golf GTI","hatch",4.29,1.79,1.46,2.63,.323,1430,265,250,"#fafafa","dianteira"],
     ["corolla_cross","Toyota","Corolla Cross","suv",4.46,1.83,1.62,2.64,.352,1450,175,195,"#49606e","dianteira"],
     ["civic_g10","Honda","Civic G10","seda",4.64,1.80,1.43,2.70,.32,1320,173,210,"#555e6a","dianteira"],
-    ["clio_2004","Renault","Clio 2004","hatch",3.81,1.64,1.42,2.47,.288,930,70,155,"#103959","dianteira"],
+    ["clio_2004","Renault","Clio 2004 1.6 16V","hatch",3.81,1.64,1.42,2.47,.288,930,100,190,"#103959","dianteira"],
     ["polo_gts","Volkswagen","Polo GTS","hatch",4.08,1.75,1.47,2.56,.312,1210,150,206,"#214899","dianteira"]
   ];
   for(const [id,marca,modeloNome,forma,comp,larg,altura,entreEixos,raioRoda,peso,cv,vmax,corPadrao,tracao] of modernos){
@@ -426,7 +426,8 @@
     [.2,.36,.53,.69,.85,1].forEach((v,i)=>relacoes[i+1]={vmax:vmax*v/3.6,forca:forca*[1,.77,.6,.49,.41,.36][i]});
     if(id==="clio_2004"){
       delete relacoes[6];
-      [.25,.46,.68,.86,1].forEach((v,i)=>relacoes[i+1].vmax=v*vmax/3.6);
+      // Escalonamento próximo ao câmbio manual do Clio 1.6 16V: 1ª curta e 5ª longa.
+      [.24,.43,.64,.84,1].forEach((v,i)=>relacoes[i+1].vmax=v*vmax/3.6);
     }
     CARROS[id]={modelo:id,nome:marca+" "+modeloNome,marca,modeloNome,grupo,forma,altura,comp,larg,entreEixos,raioRoda,peso,corPadrao,tracao,
       tipo:moto?"moto":sport?"esportivo":"carro",potencia:cv+" cv",desc:cv+" cv · "+tracao+" · máxima simulada de "+vmax+" km/h",
@@ -435,7 +436,10 @@
       suspensao:alto?1.18:sport? .79:1,tanque:moto?17:alto?78:54,consumo:moto? .48:peso/1190,somGrave:cv>240,diesel};
   }
   // RAM 3500 HD: direção mais pesada, suspensão de carga firme e frenagem dimensionada para 3,9 t.
-  Object.assign(CARROS.ram3500,{direcaoMax:.50,grip:.96,arrasto:1.12,freio:.92,suspensao:1.08});
+  Object.assign(CARROS.ram3500,{direcaoMax:.48,grip:.96,arrasto:1.12,freio:.84,suspensao:1.12,alturaCG:1.02});
+  // Clio 1.6 16V 2004: 100 cv, leve, tração dianteira e suspensão de hatch compacto.
+  Object.assign(CARROS.clio_2004,{grip:1.02,arrasto:.82,freio:1.04,suspensao:.96});
+  for(const rel of Object.values(CARROS.clio_2004.relacoes)) rel.forca*=.72; // calibra 0–100 para um hatch 1.6 aspirado de época.
   const ehMoto = (id) => !!(CARROS[id] && CARROS[id].tipo === "moto");
 
   const MOTOR = {
@@ -808,7 +812,7 @@
     giro *= 1 - 0.65 * c.grau;
 
     // Transferência de carga: frear carrega a dianteira; acelerar carrega a traseira.
-    const alturaCG = S.altura || (S.tipo === "moto" ? 0.72 : 0.56);
+    const alturaCG = S.alturaCG || (S.altura ? S.altura * 0.48 : (S.tipo === "moto" ? 0.72 : 0.56));
     const transferencia = Math.max(-0.22, Math.min(0.22,
       -aceleracaoLongitudinal * alturaCG / (9.81 * Math.max(1.2, S.entreEixos)) * (S.suspensao || 1)));
     c.transferenciaPeso = transferencia;
@@ -838,7 +842,9 @@
     const rwd=tracaoAtual==="traseira",awd=tracaoAtual==="integral";
     const comandoDrift=Math.max(Math.abs(c.direcao)/Math.max(.01,maxDir),c.freioMao?0.95:0);
     const torqueDrift=acelPedal*(engatado?1:0)*(rwd?1:awd ? .48 : 0);
-    const alvoDeriva=av>3.5?Math.min(.30,Math.max(0,(comandoDrift-.22)*torqueDrift*.34 + (c.freioMao?comandoDrift*.18:0))):0;
+    // Só inicia deriva de potência com esterço significativo; tração dianteira não ganha drift artificial.
+    // Freio de mão pode soltar a traseira apenas em velocidade suficiente.
+    const alvoDeriva=av>3.5?Math.min(.30,Math.max(0,(comandoDrift-.55)*torqueDrift*.55 + (c.freioMao&&av>8?comandoDrift*.18:0))):0;
     const taxaDeriva=alvoDeriva>(c.deriva||0)?5.2:3.1;
     c.deriva=(c.deriva||0)+(alvoDeriva-(c.deriva||0))*Math.min(1,dt*taxaDeriva);
     const ladoDeriva=-Math.sign(c.direcao||0)*Math.abs(c.v)*c.deriva;
