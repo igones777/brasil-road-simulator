@@ -194,6 +194,16 @@
         g.fillStyle = "#0b8a3e"; g.fillRect(0, 0, w, h);
         g.fillStyle = "#fff"; g.font = "bold 54px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("SAÍDA ➜", w / 2, h / 2 + 3);
       }); break;
+      case "placaMercosul": t = texturaCanvas(256, 80, (g, w, h) => {
+        g.fillStyle = "#f5f6f6"; g.fillRect(0, 0, w, h);
+        g.strokeStyle = "#303943"; g.lineWidth = 5; g.strokeRect(2.5, 2.5, w - 5, h - 5);
+        g.fillStyle = "#164b91"; g.fillRect(5, 5, w - 10, 17);
+        g.fillStyle = "#fff"; g.font = "bold 10px Arial"; g.textAlign = "left"; g.fillText("BRASIL", 13, 17);
+        g.textAlign = "right"; g.fillText("BR", w - 13, 17);
+        g.fillStyle = "#101820"; g.font = "bold 43px Arial"; g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText("BRA2S24", w / 2, 51);
+        g.fillStyle = "#b9c1c8"; g.fillRect(12, 30, 3, 3); g.fillRect(w - 15, 30, 3, 3);
+      }); break;
       case "elevador": t = texturaCanvas(128, 256, (g, w, h) => {
         g.fillStyle = "#6d7378"; g.fillRect(0, 0, w, h);
         g.fillStyle = "#b9c0c6"; g.fillRect(14, 30, 48, 220); g.fillRect(66, 30, 48, 220);
@@ -267,7 +277,7 @@
       case "farol": m = S({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 1.2 }); break;
       case "lanterna": m = S({ color: 0x7a0b0b, emissive: 0xff1a1a, emissiveIntensity: 0.5 }); break;
       case "re": m = S({ color: 0xbbbbbb, emissive: 0xffffff, emissiveIntensity: 0 }); break;
-      case "placa": m = S({ color: 0xf2f2f2, roughness: 0.5 }); break;
+      case "placa": m = S({ map: tex("placaMercosul"), color: 0xffffff, metalness: 0.08, roughness: 0.48 }); break;
       case "interior": m = S({ color: 0x141518, roughness: 0.9 }); break;
       case "pneu": m = S({ color: 0x141414, roughness: 0.95 }); break;
       case "aro": m = S({ map: tex("aro"), roughness: 0.5, metalness: 0.3 }); break;
@@ -318,7 +328,15 @@
   }
   function matPintura(cor) {
     const k = "pintura" + cor;
-    if (!MAT[k]) { MAT[k] = new T.MeshStandardMaterial({ color: new T.Color(cor), metalness: 0.41, roughness: 0.27 }); reflexoEm(MAT[k], 1); }
+    // Verniz automotivo: reflexo largo na lataria e brilho concentrado no clearcoat.
+    if (!MAT[k]) {
+      MAT[k] = new T.MeshPhysicalMaterial({
+        color: new T.Color(cor), metalness: 0.48, roughness: 0.24,
+        clearcoat: 0.82, clearcoatRoughness: 0.19,
+        envMapIntensity: 1
+      });
+      reflexoEm(MAT[k], 1);
+    }
     return MAT[k];
   }
 
@@ -732,6 +750,24 @@
     const m=new T.MeshStandardMaterial({map,metalness:.26,roughness:.38});
     reflexoEm(m,.75);arosPorTipo.set(chave,m);return m;
   }
+  // Geometrias de freio e aro compartilhadas entre carros iguais para poupar CPU e memória.
+  const GEO_DETALHE_RODA = new Map();
+  function detalheRoda3D(raio, largura, raios, face) {
+    const chave=[raio.toFixed(3),largura.toFixed(3),raios,face].join("/");
+    if(GEO_DETALHE_RODA.has(chave))return GEO_DETALHE_RODA.get(chave);
+    const zFace=face*(largura/2+.012),partes=[];
+    for(let j=0;j<raios;j++){
+      const a=j*2*PI/raios;
+      partes.push(caixaGeo(raio*.47,raio*.075,.025,Math.cos(a)*raio*.39,Math.sin(a)*raio*.39,zFace,a,0));
+    }
+    partes.push(new T.TorusGeometry(raio*.68,.012,6,32).translate(0,0,zFace));
+    partes.push(new T.CylinderGeometry(raio*.16,raio*.16,.045,20).rotateX(PI/2).translate(0,0,face*(largura/2+.025)));
+    const disco=new T.CylinderGeometry(raio*.69,raio*.69,.014,32).rotateX(PI/2).translate(0,0,face*(largura*.34));
+    const pinca=new T.BoxGeometry(raio*.20,raio*.42,.055).translate(-raio*.53,raio*.10,face*(largura*.43));
+    const dados={aro:fundir(partes),freio:fundir([disco,pinca])};
+    GEO_DETALHE_RODA.set(chave,dados);
+    return dados;
+  }
   function geometriasCarro(modelo) {
     if (GEO_CARRO[modelo]) return GEO_CARRO[modelo];
     const p = PERFIS[modelo];
@@ -820,6 +856,13 @@
       caixaGeo(p.eixo-2*ra, 0.08, W + 0.005, 0, B + 0.06, 0),                                         // saia lateral
     ];
     const listaPintura = [], listaCromo = [];
+    // Palhetas duplas apoiadas na base do para-brisa, em escala com a largura do carro.
+    if(p.novo){
+      for(const lado of [-1,1]){
+        listaEscuro.push(caixaGeo(.025,.018,W*.34,p.xPB-.19,p.capo+.075,lado*W*.17));
+        listaEscuro.push(caixaGeo(.12,.014,.018,p.xPB-.25,p.capo+.078,lado*W*.17,.10));
+      }
+    }
     // Thin door seams, aligned to the side surface of each vehicle.
     // Keep seams inside the usable body panel and clear of wheel arches.
     {
@@ -1417,14 +1460,26 @@
     }
     const rodas = [], pivos = [];
     const aro=aroModelo(modelo,p,op.aro),matsRoda=[mat("pneu"),aro,aro];
+    const estiloAro=AROS_20[Math.max(0,Math.min(19,Number(op.aro)||0))];
+    const raios=Math.max(5,Math.min(12,estiloAro[1]));
+    const materialRaios=mat("cromado"), materialDisco=mat("metalEscuro");
     const eixos = G.rodas ? G.rodas.map((r) => r[0]) : [p.eixo / 2, -p.eixo / 2];
     eixos.forEach((x, i) => {
       for (const lado of G.moto ? [0] : [1, -1]) {
         const pivo = new T.Group();
-        pivo.position.set(x, p.r, lado * (p.W / 2 - (extra ? 0.25 : (p.lr || 0.22) / 2 + 0.02)));
+        const larguraRoda=extra ? .35 : (p.lr || .22);
+        pivo.position.set(x, p.r, lado * (p.W / 2 - (extra ? 0.25 : larguraRoda / 2 + 0.02)));
         const r = new T.Mesh(G.roda, matsRoda);
         r.castShadow = true;
         pivo.add(r);
+        // Disco, pinça e raios tridimensionais: o aro deixa de parecer apenas uma textura plana.
+        if(!G.moto){
+          const detalhe=detalheRoda3D(p.r,larguraRoda,raios,lado);
+          const freio=new T.Mesh(detalhe.freio,materialDisco);
+          const aro3D=new T.Mesh(detalhe.aro,materialRaios);
+          aro3D.castShadow=true;
+          pivo.add(freio,aro3D);
+        }
         (i>=3?carreta:grupo).add(pivo); rodas.push(r);
         if (i === 0) pivos.push(pivo);
       }
