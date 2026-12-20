@@ -856,12 +856,10 @@
       caixaGeo(p.eixo-2*ra, 0.08, W + 0.005, 0, B + 0.06, 0),                                         // saia lateral
     ];
     const listaPintura = [], listaCromo = [];
-    // Palhetas duplas apoiadas na base do para-brisa, em escala com a largura do carro.
-    if(p.novo){
-      for(const lado of [-1,1]){
-        listaEscuro.push(caixaGeo(.025,.018,W*.34,p.xPB-.19,p.capo+.075,lado*W*.17));
-        listaEscuro.push(caixaGeo(.12,.014,.018,p.xPB-.25,p.capo+.078,lado*W*.17,.10));
-      }
+    // Palhetas duplas apoiadas na base do para-brisa de todos os modelos.
+    for(const lado of [-1,1]){
+      listaEscuro.push(caixaGeo(.025,.018,W*.34,p.xPB-.19,p.capo+.075,lado*W*.17));
+      listaEscuro.push(caixaGeo(.12,.014,.018,p.xPB-.25,p.capo+.078,lado*W*.17,.10));
     }
     // Thin door seams, aligned to the side surface of each vehicle.
     // Keep seams inside the usable body panel and clear of wheel arches.
