@@ -256,6 +256,18 @@
       marchas: 6, tanque: 17, consumo: 0.6,
     },
   };
+  // Massa e potência de referência dos modelos legados (usados também em colisões e telemetria).
+  // Os valores de desempenho do motor continuam definidos pelas relações de cada modelo.
+  const FICHA_BASE = {
+    hatch: [980, "70 cv"], cupe: [1450, "220 cv"], muscle: [1650, "350 cv"], super: [1500, "600 cv"],
+    besouro: [780, "46 cv"], quadrado: [850, "60 cv"], classico: [1340, "121 cv"], perua: [1250, "50 cv"],
+    sedajp: [1350, "150 cv"], turbojp: [1550, "330 cv"], hothatch: [1450, "245 cv"],
+    picapeus: [2200, "360 cv"], mini: [1050, "100 cv"]
+  };
+  for (const [id, ficha] of Object.entries(FICHA_BASE)) {
+    CARROS[id].peso = CARROS[id].peso || ficha[0];
+    CARROS[id].potencia = CARROS[id].potencia || ficha[1];
+  }
   // Carros antigos da Etapa 1 ficam só para trânsito, manobrista, saves antigos e testes
   for (const [id, f] of Object.entries(CARROS)) if (f.naGaragem === undefined) f.naGaragem = false;
 
@@ -440,6 +452,15 @@
   // Clio 1.6 16V 2004: 100 cv, leve, tração dianteira e suspensão de hatch compacto.
   Object.assign(CARROS.clio_2004,{grip:1.02,arrasto:.82,freio:1.04,suspensao:.96});
   for(const rel of Object.values(CARROS.clio_2004.relacoes)) rel.forca*=.72; // calibra 0–100 para um hatch 1.6 aspirado de época.
+  // Completa parâmetros físicos ausentes nos modelos antigos sem sobrescrever calibrações individuais.
+  for (const [id, f] of Object.entries(CARROS)) {
+    if (!Number.isFinite(f.grip)) f.grip = 1;
+    if (!Number.isFinite(f.arrasto)) f.arrasto = 1;
+    if (!Number.isFinite(f.terra)) f.terra = 1;
+    if (!Number.isFinite(f.freio)) f.freio = 1;
+    if (!Number.isFinite(f.suspensao)) f.suspensao = 1;
+    if (!Number.isFinite(f.direcaoMax)) f.direcaoMax = f.tipo === "moto" ? 0.72 : 0.56;
+  }
   const ehMoto = (id) => !!(CARROS[id] && CARROS[id].tipo === "moto");
 
   const MOTOR = {
@@ -985,12 +1006,13 @@
         let rx = px - c.x, rz = pz - c.z; const rl = Math.hypot(rx, rz) || 1, lim = S.comp / 2;
         if (rl > lim) { rx *= lim / rl; rz *= lim / rl; }
         const torque = rx * m.nz - rz * m.nx;
-        const massa = S.massa || 1;
+        const massa = S.massa || Math.max(0.55, (S.peso || 1000) / 1000);
         c.giroImpacto = Math.max(-2.6, Math.min(2.6, (c.giroImpacto || 0) + (torque * impacto * 0.32) / (S.comp * massa)));
         c.empX = (c.empX || 0) + m.nx * impacto * 0.3; c.empZ = (c.empZ || 0) + m.nz * impacto * 0.3;
         // o outro veículo é jogado para o lado oposto (mais leve = vai mais longe)
         if (outro) {
-          const aJ = S.comp * S.larg * massa, aO = outro.comp * outro.larg * (outro.tipo === "caminhao" || outro.tipo === "onibus" ? 3 : 1);
+          const massaOutro = Math.max(0.55, (outro.peso || 1000) / 1000);
+          const aJ = S.comp * S.larg * massa, aO = outro.comp * outro.larg * massaOutro;
           const k = Math.min(1.4, (1.6 * aJ) / (aJ + aO));
           outro.vbx = (outro.vbx || 0) - m.nx * impacto * k; outro.vbz = (outro.vbz || 0) - m.nz * impacto * k;
           const ox = c.x - outro.x, oz = c.z - outro.z;
