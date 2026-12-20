@@ -217,6 +217,15 @@ code { background: #1a2638; padding: 1px 5px; border-radius: 4px; }
 .escapeEscolha span{display:flex;justify-content:center;height:22px}
 .escapeEscolha i{border:4px solid var(--metal);background:#13151a;border-radius:50%;width:19px;height:19px;box-sizing:border-box}
 .escapeEscolha small{display:block;color:#6fffc4}
+.arosGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:9px;margin:12px 0 18px}
+.aroCard{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:9px 6px;border:1px solid #40536a;border-radius:12px;background:linear-gradient(160deg,#182536,#0b1421);color:#eef7ff;cursor:pointer;transition:border-color .15s,transform .15s,background .15s}
+.aroCard svg{display:block;width:min(100%,94px);height:auto;filter:drop-shadow(0 4px 5px #0009)}
+.aroCard b{font-size:11px;line-height:1.25;text-align:center}
+.aroCard small{font-size:10px;color:#9eafc3}
+.aroCard.selecionado{border:2px solid #43f2be;background:linear-gradient(160deg,#16453f,#102235);box-shadow:0 0 0 2px #43f2be22}
+.aroCard.selecionado small{color:#70ffd0}
+.aroCard:active{transform:scale(.97)}
+@media(max-width:480px){.arosGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.aroCard{padding:6px 3px}.aroCard svg{width:76px}}
 @media(max-height:480px){#ruaBotoes{top:77px;left:160px}#ruaBotoes button{padding:6px}}
 #urna{background:#102235;color:#f4fbff;border:1px solid #577791;border-radius:20px;max-width:min(410px,85vw);padding:22px;max-height:83vh;overflow:auto;font:15px/1.45 system-ui}
 #urna[open]{animation:subirUrna .18s ease-out}

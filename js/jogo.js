@@ -1647,17 +1647,32 @@
     const pecas=Object.entries(Vida.catalogo).map(([k,[nome,valor,efeito]])=>
       '<div class="item"><div class="txt"><b>'+nome+'</b><br><small>'+efeito+'</small></div>'+
       (J.vida.pecas[id]?.[k]?"✓ Instalado":botao(k,reais(valor)))+'</div>').join("");
-    const opcoesRodas=Modelos.AROS_20.map((a,i)=>"<option value=\""+i+"\""+(Number(op.aro||0)===i?" selected":"")+">"+(i+1)+". "+a[0]+"</option>").join("");
+    const opcoesRodas=Modelos.AROS_20.map((a,i)=>{
+      const cor=a[3]||"#dce2e9",n=Math.max(5,Math.min(24,a[1]||5)),larg=Math.max(1.2,Math.min(5.8,a[2]||3));
+      const raios=Array.from({length:n},(_,j)=>'<path d="M 0 -15 L 0 -43" transform="rotate('+(j*360/n)+')" stroke="'+cor+'" stroke-width="'+larg+'" stroke-linecap="round"/>').join("");
+      const svg='<svg viewBox="0 0 100 100" role="img" aria-label="Prévia '+a[0]+'"><circle cx="50" cy="50" r="47" fill="#101318" stroke="#080a0d" stroke-width="5"/><circle cx="50" cy="50" r="34" fill="#252b34" stroke="'+cor+'" stroke-width="5"/><g transform="translate(50 50)">'+raios+'</g><circle cx="50" cy="50" r="14" fill="#202630" stroke="'+cor+'" stroke-width="3"/><circle cx="50" cy="50" r="5" fill="#aeb7c2"/></svg>';
+      return '<button type="button" class="aroCard'+(Number(op.aro||0)===i?' selecionado':'')+'" data-acao="aro" data-x="'+i+'" aria-pressed="'+(Number(op.aro||0)===i)+'">'+svg+'<b>'+(i+1)+'. '+a[0]+'</b><small>'+(Number(op.aro||0)===i?'Instalada':'Selecionar roda')+'</small></button>';
+    }).join("");
     abrirPainel(loja.nome,'<div class="customLoja"><b>'+Fisica.ficha(carro).nome+'</b> · '+reais(J.dinheiro)+
       '<p>Cores e acessórios básicos grátis · As alterações ficam salvas neste veículo.</p><div class="customCores">'+
       '<label>Pintura '+cores("corCustom",cor)+'</label><label>Faróis '+cores("farolCustom",op.farol||"#fff4e0")+'</label>'+
       '<label>LED '+cores("ledCustom",op.led||"#16e8b2")+'</label></div>'+
       botao("cores","Aplicar cores")+'<div class="item"><div class="txt"><b>Altura da suspensão</b><br><small id="alturaSuspensaoTxt">'+(altura()<-.005?"Elevada ":altura()>.005?"Rebaixada ":"Original ")+Math.abs(Math.round(altura()*100))+' cm</small></div><input id="alturaSuspensao" type="range" min="-8" max="30" step="1" value="'+Math.round(altura()*100)+'" aria-label="Altura da suspensão"></div>'+
       botao("neon",op.neon?"Remover neon":"Instalar neon")+botao("som",op.som?"Remover caixas":(id==="picapeus"||id==="saveiro_summer_1997"||Fisica.CARROS[id].forma==="picape")?"Paredão na caçamba":"Instalar caixas de som")+
-      '<div class="item"><div class="txt"><b>20 modelos de rodas</b><br><small>Do raio fino ao grosso, mesh, esportivas, pretas, bronze e off-road</small></div><select id="modeloAroCustom">'+opcoesRodas+'</select></div>'+
+      '<h3>Loja de rodas · 20 modelos</h3><p>Veja o desenho de cada aro antes de instalar. A roda selecionada aparece destacada.</p><div class="arosGrid">'+opcoesRodas+'</div>'+
       '<p>Com as caixas instaladas, abra Som do carro e escolha uma música. O grave acompanha a batida.</p>'+
       '<h3>Escapamentos esportivos</h3><div class="escapes">'+catalogoEscape(op)+'</div><h3>Desempenho</h3>'+pecas+'</div>');
   }
+  ACOES_PAINEL.aro=k=>{
+    if(noBox()?.cat!=="custom" || carro.motorLigado || Math.abs(carro.v)>.1)return;
+    const i=Math.max(0,Math.min(19,Number(k)||0)),id=carro.modeloId;
+    const op=J.vida.custom[id]??={};
+    op.aro=i;
+    salvarJogo(true);
+    cena.trocarVeiculo(id,corDoVeiculo(id),op);
+    abrirCustom();
+    avisar("Roda "+(i+1)+"/20 instalada: "+Modelos.AROS_20[i][0]+".","ok");
+  };
   ACOES_PAINEL.custom=k=>{
     if(noBox()?.cat!=="custom" || carro.motorLigado || Math.abs(carro.v)>.1)return;
     const id=carro.modeloId,op=J.vida.custom[id]??={};
