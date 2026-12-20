@@ -762,8 +762,8 @@
     }
     partes.push(new T.TorusGeometry(raio*.68,.012,6,32).translate(0,0,zFace));
     partes.push(new T.CylinderGeometry(raio*.16,raio*.16,.045,20).rotateX(PI/2).translate(0,0,face*(largura/2+.025)));
-    const disco=new T.CylinderGeometry(raio*.69,raio*.69,.014,32).rotateX(PI/2).translate(0,0,face*(largura*.34));
-    const pinca=new T.BoxGeometry(raio*.20,raio*.42,.055).translate(-raio*.53,raio*.10,face*(largura*.43));
+    const disco=new T.CylinderGeometry(raio*.69,raio*.69,.014,32).rotateX(PI/2).translate(0,0,face*(largura/2+.004));
+    const pinca=new T.BoxGeometry(raio*.20,raio*.42,.055).translate(-raio*.53,raio*.10,face*(largura/2+.018));
     const dados={aro:fundir(partes),freio:fundir([disco,pinca])};
     GEO_DETALHE_RODA.set(chave,dados);
     return dados;
