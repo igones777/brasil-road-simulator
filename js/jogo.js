@@ -1580,7 +1580,8 @@
     for(const c of M.cidades){
       const loja=M.comercios?.["giro_"+c.id];
       if(!loja)continue;
-      if(Fisica.pontoNaCaixa(carro.x,carro.z,loja.box)||loja.baias?.some(b=>Fisica.pontoNaCaixa(carro.x,carro.z,b)))return loja;
+      const margem=loja.cat==="custom"?3.5:0;
+      if(Fisica.pontoNaCaixa(carro.x,carro.z,loja.box,margem)||loja.baias?.some(b=>Fisica.pontoNaCaixa(carro.x,carro.z,b,margem)))return loja;
     }
     const ws=M.comercios?.ws;
     return ws?.baias?.some(b=>Fisica.pontoNaCaixa(carro.x,carro.z,b))?ws:null;
