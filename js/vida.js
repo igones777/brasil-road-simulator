@@ -63,7 +63,7 @@
   }
   function comprar(j,id,usado,ativo) {
     const v=iniciar(j), s=Fisica.CARROS[id];
-    exigir(s && !v.frota[id] && id!==ativo,"Escolha outro modelo. Troque de veículo antes de comprar o atual.");
+    exigir(s && s.naGaragem!==false && !v.frota[id] && id!==ativo,"Esse modelo não está mais disponível para compra. Escolha um veículo do catálogo atual.");
     const o=oferta(id,usado);
     pagar(j,o.valor,"Compra · "+s.nome);
     v.frota[id]={custo:o.valor,km:o.km};

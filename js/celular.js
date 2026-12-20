@@ -287,7 +287,7 @@
       } else {
         const usado=pagina==="usados";
         h=saldo+"<p>Compre um modelo e encontre-o em Meus veículos. Uma unidade por modelo.</p>";
-        for(const id of Object.keys(Fisica.CARROS).sort((a,b)=>Vida.oferta(a,usado).valor-Vida.oferta(b,usado).valor)) {
+        for(const id of Object.keys(Fisica.CARROS).filter(id=>Fisica.CARROS[id].naGaragem!==false).sort((a,b)=>Vida.oferta(a,usado).valor-Vida.oferta(b,usado).valor)) {
           const o=Vida.oferta(id,usado);
           h+=bloco(nome(id),o.km.toLocaleString("pt-BR")+" km · lataria "+o.dano+"% e motor "+o.danoMotor+"% de dano",v.frota[id]?"Na sua frota":id===c.modeloId?"Em uso · troque antes de comprar":botao("comprar","Comprar · "+grana(o.valor),id));
         }

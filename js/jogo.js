@@ -591,7 +591,9 @@
   let garagem3d = null, emGaragem = false, garagemVoltar = null, garagemGrupo = "todos", garagemBusca = "";
 
   function catalogoGaragem() {
-    return Object.entries(Fisica.CARROS);
+    // Modelos antigos da Etapa 1 continuam carregáveis por saves/trânsito,
+    // mas não aparecem mais como opção de garagem ou veículo online.
+    return Object.entries(Fisica.CARROS).filter(([, ficha]) => ficha.naGaragem !== false);
   }
   function fichaTexto(S) {
     const extras = [S.potencia, S.peso ? S.peso + " kg" : null, S.marchas + " marchas", "tração " + (S.tracao || "dianteira"), "tanque " + S.tanque + " L"].filter(Boolean);
