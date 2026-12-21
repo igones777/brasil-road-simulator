@@ -407,7 +407,7 @@
     op = op || {};
     const q = op.graficos || "medio", ultra = q === "ultra", alta = q === "alto" || ultra;
     const renderer = new T.WebGLRenderer({ antialias: q !== "baixo", powerPreference: "high-performance", preserveDrawingBuffer: !!op.capturavel });
-    const pixelRatioMax=Math.min(window.devicePixelRatio||1,ultra?1.6:alta?1.15:q==="medio"?1:0.75);
+    const pixelRatioMax=Math.min(window.devicePixelRatio||1,ultra?1.35:alta?1.05:q==="medio"?0.85:0.65);
     let pixelRatioAtual=pixelRatioMax,tempoRenderAnterior=0,mediaRender=16.7;
     renderer.setPixelRatio(pixelRatioAtual);
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -2971,10 +2971,11 @@
       if(tempoRenderAnterior){
         const intervalo=Math.min(80,agoraRender-tempoRenderAnterior);
         mediaRender=mediaRender*.9+intervalo*.1;
-        if(quadro%90===0){
+        if(quadro%30===0){
           let alvo=pixelRatioAtual;
-          if(mediaRender>23)alvo=Math.max(.6,pixelRatioAtual-.1);
-          else if(mediaRender<16.5)alvo=Math.min(pixelRatioMax,pixelRatioAtual+.05);
+          if(mediaRender>28)alvo=Math.max(.5,pixelRatioAtual-.18);
+          else if(mediaRender>20)alvo=Math.max(.5,pixelRatioAtual-.12);
+          else if(mediaRender<15.5)alvo=Math.min(pixelRatioMax,pixelRatioAtual+.025);
           if(Math.abs(alvo-pixelRatioAtual)>=.049){
             pixelRatioAtual=alvo;
             renderer.setPixelRatio(pixelRatioAtual);
@@ -2995,8 +2996,8 @@
         cockpit.espelhos.forEach((e) => (e.malha.visible = false));
         cockpit.tela.visible = false;
         const e = cockpit.espelhos[quadro % cockpit.espelhos.length];
-        if (e && quadro % (ultra ? 1 : alta ? 2 : q === "medio" ? 3 : 5) === 0) { renderer.setRenderTarget(e.rt); renderer.render(scene, e.cam); }
-        if (carro.marcha === "R" && cockpit.multimidia && (quadro % (ultra || alta ? 2 : q === "medio" ? 3 : 5) === 0 || cockpit.tela.material.map !== cockpit.rtRe.texture)) { renderer.setRenderTarget(cockpit.rtRe); renderer.render(scene, cockpit.camRe); }
+        if (e && quadro % (ultra ? 2 : alta ? 4 : q === "medio" ? 6 : 8) === 0) { renderer.setRenderTarget(e.rt); renderer.render(scene, e.cam); }
+        if (carro.marcha === "R" && cockpit.multimidia && (quadro % (ultra || alta ? 4 : q === "medio" ? 6 : 8) === 0 || cockpit.tela.material.map !== cockpit.rtRe.texture)) { renderer.setRenderTarget(cockpit.rtRe); renderer.render(scene, cockpit.camRe); }
         cockpit.espelhos.forEach((e2) => (e2.malha.visible = true));
         cockpit.tela.visible = true;
         renderer.setRenderTarget(null);
