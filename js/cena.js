@@ -407,7 +407,9 @@
     op = op || {};
     const q = op.graficos || "medio", ultra = q === "ultra", alta = q === "alto" || ultra;
     const renderer = new T.WebGLRenderer({ antialias: q !== "baixo", powerPreference: "high-performance", preserveDrawingBuffer: !!op.capturavel });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ultra ? 1.6 : alta ? 1.15 : q === "medio" ? 1 : 0.75));
+    const pixelRatioMax=Math.min(window.devicePixelRatio||1,ultra?1.6:alta?1.15:q==="medio"?1:0.75);
+    let pixelRatioAtual=pixelRatioMax,tempoRenderAnterior=0,mediaRender=16.7;
+    renderer.setPixelRatio(pixelRatioAtual);
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = alta;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -2939,6 +2941,24 @@
     let quadro = 0;
     function renderizar(modo, carro) {
       quadro++;
+      // Resolução adaptativa: se o tempo de quadro sobe, reduz pixels renderizados;
+      // quando sobra desempenho, recupera qualidade gradualmente sem recarregar.
+      const agoraRender=performance.now();
+      if(tempoRenderAnterior){
+        const intervalo=Math.min(80,agoraRender-tempoRenderAnterior);
+        mediaRender=mediaRender*.9+intervalo*.1;
+        if(quadro%90===0){
+          let alvo=pixelRatioAtual;
+          if(mediaRender>23)alvo=Math.max(.6,pixelRatioAtual-.1);
+          else if(mediaRender<16.5)alvo=Math.min(pixelRatioMax,pixelRatioAtual+.05);
+          if(Math.abs(alvo-pixelRatioAtual)>=.049){
+            pixelRatioAtual=alvo;
+            renderer.setPixelRatio(pixelRatioAtual);
+            renderer.setSize(container.clientWidth,container.clientHeight,false);
+          }
+        }
+      }
+      tempoRenderAnterior=agoraRender;
       const cam = /^pe[0-2]$/.test(modo) ? camPe : CAMERAS.find((c) => c.id === modo).cam;
       const interna = modo === "interna";
       const portaAberta = !!(jogador && jogador.porta && jogador.porta.aberta > 0.05);
