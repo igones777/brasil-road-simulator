@@ -2938,9 +2938,33 @@
     }
 
     // ---------- desenhar ----------
-    let quadro = 0;
+    // Contador de FPS da partida: overlay leve, sem capturar cliques.
+    const visorFPS=document.createElement("div");
+    visorFPS.id="brs-fps";
+    visorFPS.textContent="FPS --";
+    Object.assign(visorFPS.style,{
+      position:"fixed",top:"12px",right:"14px",zIndex:"10000",
+      padding:"6px 10px",borderRadius:"7px",
+      background:"rgba(8,15,24,.78)",border:"1px solid rgba(255,255,255,.18)",
+      color:"#62e6a5",font:"700 13px/1.2 monospace",
+      letterSpacing:".4px",pointerEvents:"none",userSelect:"none",
+      textShadow:"0 1px 2px #000",backdropFilter:"blur(4px)"
+    });
+    document.getElementById("brs-fps")?.remove();
+    (document.body||container).appendChild(visorFPS);
+    let quadro = 0, fpsQuadros=0, fpsInicio=performance.now(), fpsAtual=0;
     function renderizar(modo, carro) {
       quadro++;
+      fpsQuadros++;
+      const agoraFPS=performance.now();
+      const janelaFPS=agoraFPS-fpsInicio;
+      if(janelaFPS>=500){
+        fpsAtual=Math.round(fpsQuadros*1000/janelaFPS);
+        visorFPS.textContent="FPS "+fpsAtual;
+        visorFPS.style.color=fpsAtual>=50?"#62e6a5":fpsAtual>=30?"#ffd166":"#ff6b6b";
+        fpsQuadros=0;
+        fpsInicio=agoraFPS;
+      }
       // Resolução adaptativa: se o tempo de quadro sobe, reduz pixels renderizados;
       // quando sobra desempenho, recupera qualidade gradualmente sem recarregar.
       const agoraRender=performance.now();
