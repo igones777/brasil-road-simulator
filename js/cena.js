@@ -903,9 +903,9 @@
         const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
       }
       const texBandeira=texturaBandeira(ev.tipo);
-      const totalPessoas=ev.tipo==="pl"?64:64;
+      const totalPessoas=42;
       for(let i=0;i<totalPessoas;i++){
-        const colunas=10;
+        const colunas=7;
         const x=(i%colunas-(colunas-1)/2)*2.7,z=(Math.floor(i/colunas)-(Math.ceil(totalPessoas/colunas)-1)/2)*2.8-2;
         const cor=ev.tipo==="pl"?"#263d78":i%3===0?"#c62835":"#f1f1f1";
         const boneco=MD.criarPessoa(cor,{aparencia:{pele:tons[(i+ei)%tons.length],camisa:cor,calca:i%2?"#303a4c":"#4b5360",tenis:"#eeeeee",cabelo:"#241a15",corte:i%4===0?"cacheado":"curto"}});

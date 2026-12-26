@@ -954,8 +954,8 @@
     }
     // Atos próximos ao centro da malha, fáceis de localizar.
     M.manifestacoes=[
-      pontoEvento(-23.5505,-46.6333,"pl","ATO DO PL · JAIR BOLSONARO","PL",0x263d78),
-      pontoEvento(-23.5530,-46.6360,"pt","ATO DO PT · LUIZ INÁCIO LULA","PT",0xc62835)
+      pontoEvento(-23.5450,-46.6250,"pl","ATO DO PL · JAIR BOLSONARO","PL",0x263d78),
+      pontoEvento(-23.5650,-46.6500,"pt","ATO DO PT · LUIZ INÁCIO LULA","PT",0xc62835)
     ].filter(Boolean);
     M.manifestacao=M.manifestacoes[0]||null;
     // ---------- postes de luz (zonas urbanas) ----------
