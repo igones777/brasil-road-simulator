@@ -898,16 +898,16 @@
         }else if(tipo==="pt"){
           x.fillStyle="#e21b2d";x.fillRect(0,0,256,160);x.fillStyle="#ffffff";x.font="bold 92px Arial";x.textAlign="center";x.textBaseline="middle";x.fillText("PT",128,80);x.fillStyle="#ffdf00";x.beginPath();x.arc(128,18,7,0,Math.PI*2);x.fill();
         }else{
-          const cores=["#e40303","#ff8c00","#ffed00","#008026","#004dff","#750787"];cores.forEach((cor,i)=>{x.fillStyle=cor;x.fillRect(0,i*160/6,256,160/6+1);});
+          x.fillStyle=tipo==="pl"?"#009b3a":"#c62835";x.fillRect(0,0,256,160);x.fillStyle="#ffffff";x.font="bold 78px Arial";x.textAlign="center";x.textBaseline="middle";x.fillText(tipo==="pl"?"BRASIL":"PT",128,80);
         }
         const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
       }
       const texBandeira=texturaBandeira(ev.tipo);
-      const totalPessoas=ev.tipo==="pl"?84:ev.tipo==="pt"?14:24;
+      const totalPessoas=ev.tipo==="pl"?64:64;
       for(let i=0;i<totalPessoas;i++){
-        const colunas=ev.tipo==="pl"?12:7;
+        const colunas=10;
         const x=(i%colunas-(colunas-1)/2)*2.7,z=(Math.floor(i/colunas)-(Math.ceil(totalPessoas/colunas)-1)/2)*2.8-2;
-        const cor=ev.tipo==="lgbtqia"?["#e74c3c","#f39c12","#27ae60","#2980b9","#8e44ad","#f1c40f"][i%6]:ev.tipo==="pl"?"#263d78":i%3===0?"#c62835":"#f1f1f1";
+        const cor=ev.tipo==="pl"?"#263d78":i%3===0?"#c62835":"#f1f1f1";
         const boneco=MD.criarPessoa(cor,{aparencia:{pele:tons[(i+ei)%tons.length],camisa:cor,calca:i%2?"#303a4c":"#4b5360",tenis:"#eeeeee",cabelo:"#241a15",corte:i%4===0?"cacheado":"curto"}});
         boneco.grupo.position.set(x,.08,z);boneco.grupo.rotation.y=(i%2?Math.PI:0);grupo.add(boneco.grupo);pessoas.push(boneco);
         const haste=new T.Mesh(new T.CylinderGeometry(.018,.025,.98,7),new T.MeshStandardMaterial({color:0x777777,metalness:.55,roughness:.4}));haste.position.set(.28,1.35,.12);boneco.grupo.add(haste);
@@ -919,7 +919,7 @@
         if(ev.tipo==="lgbtqia"){for(let k=0;k<6;k++){const tira=new T.Mesh(new T.PlaneGeometry(3.5,.28),new T.MeshBasicMaterial({color:paleta[k],side:T.DoubleSide}));tira.position.set(x,3.12-k*.29,z);grupo.add(tira);}}
         else {const placa=new T.Mesh(new T.PlaneGeometry(4.3,1.45),new T.MeshBasicMaterial({map:texTexto(ev.tipo==="pl"?"PL · ATO PÚBLICO":"PT · ATO PÚBLICO","#ffffff",ev.tipo==="pl"?"#263d78":"#c62835",512,160,60),toneMapped:false,side:T.DoubleSide}));placa.position.set(x,3.2,z);grupo.add(placa);}
       }
-      const titulo=new T.Mesh(new T.PlaneGeometry(12,1.4),new T.MeshBasicMaterial({map:texTexto(ev.titulo.toUpperCase(),"#ffffff",ev.tipo==="lgbtqia"?"#6b348b":ev.tipo==="pl"?"#263d78":"#b51f2a",1024,160,54),toneMapped:false,side:T.DoubleSide}));titulo.position.set(0,5.4,-12);grupo.add(titulo);
+      const titulo=new T.Mesh(new T.PlaneGeometry(12,1.4),new T.MeshBasicMaterial({map:texTexto(ev.titulo.toUpperCase(),"#ffffff",ev.tipo==="pl"?"#263d78":"#b51f2a",1024,160,54),toneMapped:false,side:T.DoubleSide}));titulo.position.set(0,5.4,-12);grupo.add(titulo);
       gruposManifestacao.push({pessoas,bandeiras,grupo,tipo:ev.tipo});
     }
     const moinhos = [];

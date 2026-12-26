@@ -933,18 +933,28 @@
       em.predio=caixa({tipo:"empresa",x:q.x,z:q.z,ang:q.ang,comp:edif.comp,larg:edif.larg,alt:edif.alt});
       reservar(q.x,q.z,q.raio*.9);M.empresas.push(em);
     }
-    // Atos públicos em três pontos distintos da capital, sem preferência partidária.
+    // Manifestações políticas permanentes da simulação: PL/Bolsonaro e PT/Lula.
+    // A busca usa as ruas da capital; se alguma rua não estiver indexada com o ID esperado,
+    // usa a malha viária mais próxima para nunca deixar o evento vazio.
     function pontoEvento(lat,lon,tipo,titulo,partido,cor){
       const alvo=xy(lat,lon);let melhor=null,dist=Infinity;
-      for(const rua of ruasSP){const dx=alvo.x-rua.x0,dz=alvo.z-rua.z0,s=Math.max(18,Math.min(rua.L-18,dx*rua.tx+dz*rua.tz)),p=M.pontoEm(rua,s),d=Math.hypot(p.x-alvo.x,p.z-alvo.z);
-        if(d<dist){dist=d;const lado=Math.sign((alvo.x-p.x)*p.nx+(alvo.z-p.z)*p.nz)||1;melhor={rua,p,lado,s};}}
-      if(!melhor)return null;const {rua,p,lado,s}=melhor,off=rua.hw+18;
+      const candidatas=ruasSP.length?ruasSP:M.ruas;
+      for(const rua of candidatas){
+        if(!rua?.pts?.length||rua.L<36)continue;
+        const dx=alvo.x-rua.x0,dz=alvo.z-rua.z;
+        const s=Math.max(18,Math.min(rua.L-18,dx*rua.tx+dz*rua.tz));
+        const p=M.pontoEm(rua,s),d=Math.hypot(p.x-alvo.x,p.z-alvo.z);
+        if(d<dist){dist=d;const lado=Math.sign((alvo.x-p.x)*p.nx+(alvo.z-p.z)*p.nz)||1;melhor={rua,p,lado,s};}
+      }
+      const cidade=M.porId.sp;
+      if(!melhor&&cidade)return {tipo,titulo,partido,cor,x:cidade.x,z:cidade.z,ang:0,rx:1,rz:0,cidade:"São Paulo",rua:null,s:0};
+      if(!melhor)return null;
+      const {rua,p,lado,s}=melhor,off=rua.hw+13;
       return {tipo,titulo,partido,cor,x:p.x+p.nx*off*lado,z:p.z+p.nz*off*lado,ang:Math.atan2(p.tz,p.tx),rx:p.nx*lado,rz:p.nz*lado,cidade:"São Paulo",rua,s};
     }
     M.manifestacoes=[
-      pontoEvento(-23.5613,-46.6565,"pl","Ato público · PL / Jair Bolsonaro","PL",0x263d78),
-      pontoEvento(-23.5489,-46.6388,"pt","Ato público · PT / Luiz Inácio Lula da Silva","PT",0xc62835),
-      pontoEvento(-23.5650,-46.6510,"lgbtqia","Parada do Orgulho LGBTQIA+","Orgulho",0x8e44ad)
+      pontoEvento(-23.5613,-46.6565,"pl","ATO DO PL · JAIR BOLSONARO","PL",0x263d78),
+      pontoEvento(-23.5489,-46.6388,"pt","ATO DO PT · LUIZ INÁCIO LULA","PT",0xc62835)
     ].filter(Boolean);
     M.manifestacao=M.manifestacoes[0]||null;
     // ---------- postes de luz (zonas urbanas) ----------
