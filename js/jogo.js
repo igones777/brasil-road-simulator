@@ -328,7 +328,7 @@
     if(ficha && ficha.tipo!=="moto") opcao.textContent+=Cockpit.temMultimidia(ficha.modelo)?" · Multimídia":" · Rádio";
   }
   $("mNovo").onclick = () => {
-    const cidades=$("nCidade");cidades.replaceChildren();for(const c of M.cidades)cidades.add(new Option(c.nome,c.id));cidades.value="an";
+    const cidades=$("nCidade");cidades.replaceChildren();const cidadesPermitidas=new Set(["an","co","pa","ca","ho","sp"]);for(const c of M.cidades)if(cidadesPermitidas.has(c.id))cidades.add(new Option(c.nome,c.id));cidades.value="an";
     $("nNome").value = cfg.op.nome;
     const vSel = $("nVeiculo").value, S = Fisica.CARROS[vSel];
     $("nCor").value = (S && S.corPadrao) || cfg.op.cor;
