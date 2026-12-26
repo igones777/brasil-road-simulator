@@ -227,6 +227,16 @@
       g.fillStyle = "#ffffff"; g.beginPath(); g.arc(X, Y, 4, 0, 7); g.fill();
       g.fillText(c.nome, X, Y - 9);
     }
+    // Atos políticos destacados diretamente no GPS.
+    for (const ev of (M.manifestacoes || [])) {
+      const [X, Y] = tr(ev.x, ev.z);
+      if (X < -30 || X > W + 30 || Y < -30 || Y > H + 30) continue;
+      g.beginPath(); g.arc(X, Y, 9, 0, 7);
+      g.fillStyle = ev.tipo === "pl" ? "#244b91" : "#c62835"; g.fill();
+      g.lineWidth = 2; g.strokeStyle = "#ffffff"; g.stroke();
+      g.fillStyle = "#ffffff"; g.font = "bold 10px Arial"; g.fillText(ev.tipo === "pl" ? "PL" : "PT", X, Y + 3);
+      g.font = "bold 13px Arial";
+    }
     // carro
     g.fillStyle = "#ffcc00"; g.beginPath(); g.moveTo(cx, cy - 11); g.lineTo(cx + 8, cy + 8); g.lineTo(cx, cy + 4); g.lineTo(cx - 8, cy + 8); g.closePath(); g.fill();
     // faixa de cima: instrução

@@ -607,8 +607,8 @@
         const ux = Math.cos(setor.ang), uz = Math.sin(setor.ang);
         const pos = (u,v) => ({x:c.x + ux*u - uz*v, z:c.z + uz*u + ux*v});
         const estreito = setor.abertura < 2.45;
-        const largura = c.id==="sp" ? 25 : CIDADES_COMPACTAS.has(c.id) ? (c.porte>=2?2:1) : estreito ? 2 : c.porte + 2;
-        const n = c.id==="sp" ? 53 : c.id==="ca" ? 12+bairro : CIDADES_COMPACTAS.has(c.id) ? (c.porte>=2?9:7) : c.porte===2 ? 13 : 8;
+        const largura = c.id==="sp" ? 13 : CIDADES_COMPACTAS.has(c.id) ? (c.porte>=2?2:1) : estreito ? 2 : c.porte + 2;
+        const n = c.id==="sp" ? 29 : c.id==="ca" ? 12+bairro : CIDADES_COMPACTAS.has(c.id) ? (c.porte>=2?9:7) : c.porte===2 ? 13 : 8;
         const local = 3.1, avenida = 2*LW;
         const inicio = estreito ? 145 : 116;
         const linhas = [];
@@ -952,9 +952,10 @@
       const {rua,p,lado,s}=melhor,off=rua.hw+13;
       return {tipo,titulo,partido,cor,x:p.x+p.nx*off*lado,z:p.z+p.nz*off*lado,ang:Math.atan2(p.tz,p.tx),rx:p.nx*lado,rz:p.nz*lado,cidade:"São Paulo",rua,s};
     }
+    // Atos próximos ao centro da malha, fáceis de localizar.
     M.manifestacoes=[
-      pontoEvento(-23.5613,-46.6565,"pl","ATO DO PL · JAIR BOLSONARO","PL",0x263d78),
-      pontoEvento(-23.5489,-46.6388,"pt","ATO DO PT · LUIZ INÁCIO LULA","PT",0xc62835)
+      pontoEvento(-23.5505,-46.6333,"pl","ATO DO PL · JAIR BOLSONARO","PL",0x263d78),
+      pontoEvento(-23.5530,-46.6360,"pt","ATO DO PT · LUIZ INÁCIO LULA","PT",0xc62835)
     ].filter(Boolean);
     M.manifestacao=M.manifestacoes[0]||null;
     // ---------- postes de luz (zonas urbanas) ----------
